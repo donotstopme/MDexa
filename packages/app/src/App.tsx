@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { datosCopia, loteDuplicar,
+import { borrarAviso, firmaAviso, guardarAviso, marcarAviso, type Aviso, type DatosAviso, datosCopia, loteDuplicar,
   ESTADOS, SIN_NEGOCIO, toMD, carpetaImagenes, datosAvance, agregarNota, analizarMeta, armarBloques, backlogOculto, claveNota, conColorEtiqueta, conEstado, conMeta, conSubtareas, estadoEscritura, mencionesEn,
   gruposDe, NOMBRE_APP, nombreEnConfig, ponerNombreApp, hitosVisibles, moverHito, borrarEtiqueta, crearSprint, documentoNuevo, normaliza, renombrarEtiqueta, renombrarNegocio, type OpcionesSprint,
   aplicarImportacion, bloqueadasAlMover, exportarCsv, loteEliminar, loteEstado, loteFechas, loteNegocio, lotePrioridad, loteResponsable, loteTamano, rangoSeleccion, type Estado, type Prioridad, type Tamano, type FilaImp, type Mapa,
@@ -25,6 +25,7 @@ import { IconoBloque, Lista } from './vistas/Lista';
 import { Mias } from './vistas/Mias';
 import { BarraMasiva } from './componentes/BarraMasiva';
 import { DialogoHitos } from './componentes/DialogoHitos';
+import { DialogoAvisos } from './componentes/DialogoAvisos';
 import { FormHito } from './componentes/FormHito';
 import { DialogoExportar } from './componentes/DialogoExportar';
 import { DialogoImportar } from './componentes/DialogoImportar';
@@ -72,7 +73,9 @@ export function App() {
   const editando = modo === 'edicion';
   const ed = editando ? sesion : undefined;
   const ui = useUI(e.nombre, doc?.meta.proyecto ?? '');
-  const [dlg, setDlg] = useState<'novedades' | 'respaldos' | 'bitacora' | 'reporte' | 'semanal' | 'importar' | 'exportar' | 'renombrar' | 'etqadmin' | 'sprint' | 'ics' | 'atajos' | 'manual' | 'hitos' | null>(null);
+  const [dlg, setDlg] = useState<'novedades' | 'respaldos' | 'bitacora' | 'reporte' | 'semanal' | 'importar' | 'exportar' | 'renombrar' | 'etqadmin' | 'sprint' | 'ics' | 'atajos' | 'manual' | 'hitos' | 'avisos' | null>(null);
+  /** Avisos que había sin ver al abrir el tablón (para marcarlos «Nuevo» aunque ya se den por vistos) */
+  const [avisosNuevos, setAvisosNuevos] = useState<ReadonlySet<string>>(new Set());
   const [bitAct, setBitAct] = useState<number | null>(null);
   const [seleccion, setSeleccion] = useState<Set<number>>(new Set());
   const ultimoSel = useRef<number | null>(null);
@@ -195,6 +198,28 @@ export function App() {
     grupo: ids => setSeleccion(s => { const n = new Set(s), todas = ids.every(i => s.has(i)); ids.forEach(i => (todas ? n.delete(i) : n.add(i))); return n; }),
   } : undefined;
   const hitosVista = doc ? hitosVisibles(doc.hitos, ui.filtros.neg, ui.filtros.hito) : [];
+  const abrirAvisos = () => {
+    if (dlg === 'avisos') { setDlg(null); return; }
+    setAvisosNuevos(new Set(e.novedades.avisos.map(firmaAviso)));
+    setDlg('avisos'); sesion.marcarAvisosVistos();
+  };
+  // Con el tablón abierto, lo que llega se ve en la lista (marcado «Nuevo») y no queda pendiente en el globo
+  useEffect(() => {
+    if (dlg !== 'avisos' || !e.novedades.avisos.length) return;
+    setAvisosNuevos(s => new Set([...s, ...e.novedades.avisos.map(firmaAviso)])); sesion.marcarAvisosVistos();
+  }, [dlg, e.novedades.avisos, sesion]);
+  const guardarAvisoApp = async (datos: DatosAviso) => {
+    if (!doc) return false;
+    const r = guardarAviso(doc, datos, e.usuario);
+    if ('error' in r) { window.alert(r.error); return false; }
+    const ok = await sesion.editarSinTomar(d => { const x = guardarAviso(d, datos, e.usuario); return 'doc' in x ? x.doc : d; }, 'el aviso');
+    if (ok) sesion.avisar(datos.id ? 'Aviso guardado' : 'Aviso agregado');
+    return ok;
+  };
+  const borrarAvisoApp = (a: Aviso) => {
+    if (!window.confirm(`¿Eliminar este aviso de «${a.categoria}»?\n\n${a.texto.split('\n')[0]!.slice(0, 120)}\n\nSe puede recuperar con Respaldos.`)) return;
+    void sesion.editarSinTomar(d => borrarAviso(d, a.id, e.usuario), 'el cambio').then(ok => { if (ok) sesion.avisar('Aviso eliminado'); });
+  };
   const abrirHito = (id: number) => { if (editando) setFormHito({ id }); else setDlg('hitos'); };
   const cambiarFechaHito = (id: number, fecha: string) => {
     const h = doc?.hitos.find(x => x.id === id);
@@ -417,7 +442,7 @@ export function App() {
   const cabecera = <Cabecera estado={banner}
         logo={marca.logo} titulo={doc?.meta.proyecto || (e.nombre ? e.nombre.replace(/\.md$/i, '') : 'Sin proyecto abierto')} archivo={e.nombre} hayArchivo={!!doc} usuario={e.usuario}
         novedades={e.novedades.total} menciones={e.novedades.menciones.length} tema={ui.tema}
-        onAbrir={() => sesion.abrir()} onRefrescar={() => sesion.refrescar()} onNovedades={() => setDlg(dlg === 'novedades' ? null : 'novedades')} onBitacora={() => { setBitAct(null); setDlg('bitacora'); }} onHitos={() => setDlg('hitos')} onManual={() => setDlg('manual')}
+        onAbrir={() => sesion.abrir()} onRefrescar={() => sesion.refrescar()} onNovedades={() => setDlg(dlg === 'novedades' ? null : 'novedades')} avisos={e.novedades.avisos.length} avisosMen={e.novedades.avisosMenciones.length > 0} onAvisos={abrirAvisos} onBitacora={() => { setBitAct(null); setDlg('bitacora'); }} onHitos={() => setDlg('hitos')} onManual={() => setDlg('manual')}
         onReporte={async () => { if (modo === 'lectura') await sesion.refrescar({ silencioso: true }); setDlg('reporte'); }}
         onTema={ui.setTema} onUsuario={() => sesion.cambiarUsuario()}
         extras={[{ titulo: 'Nuevo .md', desc: 'Archivo vacío para un proyecto nuevo', onClick: () => setFormMeta('nuevo') }, ...(doc ? [{ titulo: 'Nuevo sprint', desc: 'Copia actividades elegidas a un archivo nuevo', onClick: () => setDlg('sprint') }, { titulo: 'Importar desde Excel o CSV', desc: 'Carga actividades de un archivo o pegadas de Excel', onClick: () => setDlg('importar') }, { titulo: 'Exportar a CSV', desc: 'Las actividades en un archivo para Excel', onClick: () => setDlg('exportar') }, { titulo: 'Reporte semanal', desc: 'Resumen de la semana listo para un correo', onClick: () => setDlg('semanal') }, { titulo: 'Exportar al calendario (.ics)', desc: 'Fechas fin para Outlook, Google o Apple', onClick: () => setDlg('ics') }, { titulo: 'Renombrar negocio', desc: 'Cambia el nombre en todas sus actividades', onClick: () => abrirRenombrar() }, { titulo: 'Administrar etiquetas', desc: 'Renombrar, recolorear o borrar etiquetas', onClick: () => setDlg('etqadmin') }, { titulo: 'Respaldos', desc: 'Ver o restaurar versiones anteriores', onClick: () => setDlg('respaldos') }, { titulo: 'Descargar copia .md', desc: 'Guarda la versión actual en tu computadora', onClick: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toMD(doc)], { type: 'text/markdown' })); a.download = e.nombre || 'actividades.md'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); } }] : []), { titulo: 'Atajos de teclado', desc: 'Tecla ? en cualquier momento', onClick: () => setDlg('atajos') }]} />;
@@ -472,7 +497,7 @@ export function App() {
         onAgregar={t => agregarNotaA(notasId, t)} onBorrar={borrarNota} onCerrar={() => setNotasId(null)} />}
       {doc && dlg === 'novedades' && <DialogoNovedades doc={doc} nov={e.novedades} usuario={e.usuario} vistoFecha={e.vistoFecha} acc={acc}
         onVisto={id => sesion.marcarVisto(id)} onNotaVista={n => sesion.marcarNotasVistas([n])} onTodo={() => { sesion.marcarVisto(); setDlg(null); sesion.avisar('Todo marcado como visto'); }}
-        onBitacora={() => { setBitAct(null); setDlg('bitacora'); }} onSoloNovedades={() => { ui.setFiltros({ est: ['Con novedades'] }); setDlg(null); sesion.avisar('Mostrando solo actividades con novedades'); }} onCerrar={() => setDlg(null)} />}
+        onAvisos={abrirAvisos} onBitacora={() => { setBitAct(null); setDlg('bitacora'); }} onSoloNovedades={() => { ui.setFiltros({ est: ['Con novedades'] }); setDlg(null); sesion.avisar('Mostrando solo actividades con novedades'); }} onCerrar={() => setDlg(null)} />}
       {doc && imgId !== null && <DialogoImagenes key={imgId} doc={doc} id={imgId} archivo={e.nombre} almacen={sesion.almacen} escritura={escritura}
         onAgregar={f => sesion.agregarImagenes(imgId, f)} onBorrar={img => { if (window.confirm(`¿Eliminar la imagen "${img.nombre}"?\n\nTambién se borra el archivo de la carpeta ${carpetaImagenes(e.nombre)}.`)) void sesion.borrarImagen(img.archivo); }} onCerrar={() => setImgId(null)} />}
       {doc && dlg === 'bitacora' && <DialogoBitacora key={String(bitAct)} doc={doc} act={bitAct} onIr={irA} onCerrar={() => setDlg(null)} />}
@@ -480,6 +505,7 @@ export function App() {
       {doc && dlg === 'semanal' && <DialogoSemanal doc={doc} archivo={e.nombre} aviso={m => sesion.avisar(m)} onCerrar={() => setDlg(null)} />}
       {doc && dlg === 'ics' && <DialogoIcs doc={doc} archivo={e.nombre} usuario={e.usuario} visibles={lista} onCerrar={() => setDlg(null)}
         onExportar={(nombre, contenido, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenido], { type: 'text/calendar' })); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); setDlg(null); sesion.avisar(`${n} ${n === 1 ? 'evento' : 'eventos'} en ${nombre}. Ábrelo para agregarlo a Outlook`); }} />}
+      {doc && dlg === 'avisos' && <DialogoAvisos doc={doc} usuario={e.usuario} hoy={hoy} escritura={escritura} nuevos={avisosNuevos} onGuardar={guardarAvisoApp} onMarcar={(id, h) => void sesion.editarSinTomar(d => marcarAviso(d, id, h, e.usuario), 'el cambio')} onBorrar={borrarAvisoApp} onCerrar={() => setDlg(null)} />}
       {doc && dlg === 'hitos' && <DialogoHitos doc={doc} usuario={e.usuario} editando={editando} onNuevo={() => setFormHito({ id: null })} onEditarHito={id => setFormHito({ id })} onEditar={fn => sesion.editar(fn)} aviso={m => sesion.avisar(m)} onCerrar={() => setDlg(null)} />}
       {doc && formHito && editando && <FormHito key={formHito.id ?? 'nuevo'} doc={doc} id={formHito.id} usuario={e.usuario} onGuardar={fn => sesion.editar(fn)} aviso={m => sesion.avisar(m)} onCerrar={() => setFormHito(null)} />}
       {dlg === 'manual' && <DialogoManual onCerrar={() => setDlg(null)} />}

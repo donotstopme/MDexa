@@ -8,6 +8,8 @@ import { EST, limpiaSub, normaliza, subtareasDe } from './utilidades';
 
 const LINEA_HITO = /^[-*]\s*H(\d+)\s*\|\s*(\d{4}-\d{2}-\d{2})?\s*\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*(?:\|\s*(\d{4}-\d{2}-\d{2})?\s*(?:\|(.*))?)?$/;
 
+const LINEA_AVISO = /^[-*]\s*A(\d+)\s*\|\s*([^|]+?)\s*\|\s*(\d{4}-\d{2}-\d{2})?\s*\|\s*(\d{4}-\d{2}-\d{2})?\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|\s*(pendiente|hecha)\s*\|(.*)$/i;
+
 const LINEA_COLOR_HITO = /^[-*]\s*H(\d+)\s*\|\s*(\w+)\s*$/;
 
 const LINEA_DEP_HITO = /^[-*]\s*H(\d+)\s*\|\s*(H\d+(?:\s*,\s*H\d+)*)\s*$/;
@@ -33,6 +35,7 @@ export const versionDe = (d: Pick<Documento, 'hitos' | 'actividades'>): number =
  *   - En edición: Nombre | desde | último latido     (sólo mientras alguien edita)
  *   ## Hitos: - H1 | fecha | nombre | negocio; negocio | cumplido | descripción  (y aparte: ## Colores de hitos, ## Dependencias de hitos, ## Historial de hitos)  (y columna "Hito" en la tabla, sólo si hay hitos)
  *   | ID | Negocio | Actividad | Tamaño | Prioridad | Responsable | Inicio | Fin | Estado | Terminada | Etiquetas | Depende de | Repite |
+ *   ## Avisos: - A1 | categoría | desde | hasta | autor | fecha y hora | pendiente o hecha | texto  (notas globales del equipo; sin subir de versión)
  *   ## Etiquetas · ## Notas · ## Subtareas · ## Imágenes · ## Bitácora · (otras ## se conservan)
  */
 export function parseMD(txt: string): Documento {
@@ -41,10 +44,10 @@ export function parseMD(txt: string): Documento {
   const coloresEtq: Record<string, ColorEtiqueta> = {}, imagenes: Documento['imagenes'] = [];
   const subsPorAct: Record<number, { t: string; ok: boolean }[]> = {};
   let candado: Documento['candado'] = null, cols: string[] | null = null;
-  let enNotas = false, enBit = false, enEtq = false, enImg = false, enSub = false, enHitos = false, enColores = false, enDepH = false, enHist = false, enOtra = false;
+  let enNotas = false, enBit = false, enEtq = false, enImg = false, enSub = false, enHitos = false, enColores = false, enDepH = false, enHist = false, enAvisos = false, enOtra = false;
   const depsHito: Record<number, number[]> = {}, cambiosHito: Record<number, NonNullable<Documento['hitos'][number]['cambios']>> = {};
   const coloresHito: Record<number, ColorEtiqueta> = {};
-  const hitos: Documento['hitos'] = [], lineas = txt.split(/\r?\n/);
+  const hitos: Documento['hitos'] = [], avisos: Documento['avisos'] = [], lineas = txt.split(/\r?\n/);
 
   for (let num = 0; num < lineas.length; num++) {
     const linea = lineas[num], l = linea.trim();
@@ -56,11 +59,17 @@ export function parseMD(txt: string): Documento {
       enColores = /^##\s+colores de hitos\s*$/.test(t) && esSeccionDe(LINEA_COLOR_HITO, lineas, num + 1);
       enDepH = /^##\s+dependencias de hitos\s*$/.test(t) && esSeccionDe(LINEA_DEP_HITO, lineas, num + 1);
       enHist = /^##\s+historial de hitos\s*$/.test(t) && esSeccionDe(LINEA_CAMBIO_HITO, lineas, num + 1);
-      enOtra = /^##\s/.test(l) && !enNotas && !enBit && !enEtq && !enImg && !enSub && !enHitos && !enColores && !enDepH && !enHist;
+      enAvisos = /^##\s+avisos\s*$/.test(t) && esSeccionDe(LINEA_AVISO, lineas, num + 1);
+      enOtra = /^##\s/.test(l) && !enAvisos && !enNotas && !enBit && !enEtq && !enImg && !enSub && !enHitos && !enColores && !enDepH && !enHist;
       if (enOtra) extra.push(linea.replace(/\s+$/, ''));
       continue;
     }
     if (enOtra) { extra.push(linea.replace(/\s+$/, '')); continue; }
+    if (enAvisos) {
+      const ma = l.match(LINEA_AVISO);
+      if (ma) avisos.push({ id: +ma[1], categoria: ma[2], desde: ma[3] || '', hasta: ma[4] || '', autor: ma[5] || 'Sin nombre', fecha: ma[6], hecha: /^hecha$/i.test(ma[7]), texto: (ma[8] || '').trim().replace(/<br\s*\/?>/gi, '\n') });
+      continue;
+    }
     if (enDepH) {
       const md = l.match(LINEA_DEP_HITO);
       if (md) depsHito[+md[1]] = [...new Set(md[2].split(',').map(x => +x.trim().slice(1)))];
@@ -156,11 +165,11 @@ export function parseMD(txt: string): Documento {
   let max = Math.max(0, ...acts.map(a => a.id));
   acts.forEach(a => { if (!a.id) a.id = ++max; });
   while (extra.length && !extra[extra.length - 1].trim()) extra.pop();
-  return { actividades: acts, meta, candado, notas, bitacora, extra, coloresEtq, imagenes, hitos };
+  return { actividades: acts, meta, candado, notas, bitacora, extra, coloresEtq, imagenes, hitos, avisos };
 }
 
 export function toMD(doc: Documento, version: { num: number; txt: string } = { num: versionDe(doc), txt: VERSION_TXT }): string {
-  const { actividades, meta, candado, notas, bitacora, extra, coloresEtq, imagenes, hitos } = doc;
+  const { actividades, meta, candado, notas, bitacora, extra, coloresEtq, imagenes, hitos, avisos } = doc;
   const conHitos = versionDe(doc) === VERSION_MDEXA;
   const limpia = (s: unknown) => String(s ?? '').replace(/\|/g, '/').trim().replace(/\r?\n/g, '<br>');
   let md = `# ${limpia(meta.proyecto) || 'Actividades'}\n\n`;
@@ -183,6 +192,8 @@ export function toMD(doc: Documento, version: { num: number; txt: string } = { n
   const colores = Object.entries(coloresEtq).filter(([k]) => usadas.has(k));
   if (colores.length) md += '\n## Etiquetas\n\n' + colores.map(([k, c]) => `- ${limpia(todas.find(t => normaliza(t) === k) || k)} | ${c}`).join('\n') + '\n';
   if (extra.length) md += '\n' + extra.join('\n') + '\n';
+  if (avisos.length) md += '\n## Avisos\n\n' + [...avisos].sort((a, b) => a.id - b.id)
+    .map(a => `- A${a.id} | ${limpia(a.categoria)} | ${a.desde || ''} | ${a.hasta || ''} | ${limpia(a.autor)} | ${a.fecha} | ${a.hecha ? 'hecha' : 'pendiente'} | ${String(a.texto).trim().replace(/\r?\n/g, '<br>')}`).join('\n') + '\n';
   const ids = new Set(actividades.map(a => a.id)), nv = notas.filter(n => ids.has(n.act));
   if (nv.length) {
     md += '\n## Notas\n\n';

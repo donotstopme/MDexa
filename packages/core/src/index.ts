@@ -3,6 +3,7 @@ export * from './constantes';
 export * from './utilidades';
 export * from './etiquetas';
 export * from './hitos';
+export * from './avisos';
 export * from './dependencias';
 export * from './recurrencia';
 export * from './bitacora';

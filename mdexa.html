@@ -188,6 +188,31 @@
   .ms-fecha input[type=number]{width:76px}
   .ms-fecha button{margin-left:auto;padding:5px 12px;font-size:13px}
   .ms-ayuda{font-size:11.5px;color:var(--muted);padding:0 6px 6px 58px}
+  /* ---- Avisos: notas globales del equipo ---- */
+  .av-cont{display:flex;flex-direction:column;gap:14px}
+  .av-filtros{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+  .av-cats{display:flex;flex-wrap:wrap;gap:6px}
+  .av-cat{padding:4px 11px;font-size:13px;border-radius:99px;background:var(--bg);gap:6px}
+  .av-cat.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .av-cat.on .nd{color:rgba(255,255,255,.85)}
+  .av-form{border:1px solid var(--line2);border-radius:12px;padding:12px 14px;background:var(--bg)}
+  .av-form h3{margin:0 0 4px;font-size:15px}
+  .av-form .grid{margin:8px 0 10px}
+  .av-form .men-sug{bottom:auto;top:calc(100% + 4px);max-width:340px;z-index:5}
+  .av-fechas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .av-grupo h3{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:14px}
+  .av-fila{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:6px}
+  .av-fila.me-mencionan{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--card))}
+  .av-fila.av-hecho .av-txt,.av-fila.av-vencido .av-txt{color:var(--muted)}
+  .av-fila.av-hecho .av-txt{text-decoration:line-through}
+  .av-fila.av-vencido,.av-fila.av-hecho{background:var(--bg)}
+  .av-ok{width:17px;height:17px;margin:2px 0 0;accent-color:var(--ok);flex-shrink:0}
+  .av-cuerpo{flex:1;min-width:0}
+  .av-txt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;line-height:1.45}
+  .av-meta{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:5px;font-size:12px}
+  .av-fecha{display:inline-flex;align-items:center;gap:4px;font-weight:600}
+  .av-avatar{width:18px;height:18px;font-size:9px}
+  .av-acc{display:flex;gap:4px;flex-shrink:0}
   /* ---- Duplicar ---- */
   .ms-dup{display:flex;flex-direction:column;gap:5px;width:300px;max-width:100%;padding:0 6px 4px}
   .ms-dup-tit{font-size:12px;font-weight:600;color:var(--muted)}
@@ -507,8 +532,8 @@
   }
 
   .buscar{position:relative;flex:1.5;min-width:170px}
-  .buscar>svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
-  .buscar input{padding-left:34px}
+  .buscar>svg{position:absolute;left:9px;width:15px;height:15px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+  .buscar input{padding:5px 8px 5px 30px;font-size:13px}
   .ico-btn{padding:5px 7px}
   .b-ico{display:flex;flex-shrink:0;color:var(--muted)}
   .banner.libre .b-ico{color:var(--accent)} .banner.otro .b-ico{color:var(--warn)} .banner.mio .b-ico{color:var(--ok)}
@@ -678,19 +703,20 @@
   .ritmo{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid currentColor;margin-top:12px}
 
   /* Tabla */
-  /* Barra en dos secciones separadas por una línea punteada: vistas, búsqueda, opciones y «Nueva» en un renglón · filtros */
+  /* Barra en dos secciones: vistas, búsqueda, opciones y «Nueva» en un renglón · filtros */
   .filtros{margin-bottom:12px}
-  .f-sec{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0}
+  .f-sec{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 0}
   .f-sec:first-child{padding-top:0}
   .f-sec:last-child{padding-bottom:0}
-  .f-sec+.f-sec{border-top:2px dashed var(--line2)}
   .f-linea{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
   .f-linea>.buscar{flex:1 1 90px;min-width:90px;max-width:none}
   /* Sólo la vista activa muestra su nombre; las demás, el ícono (el nombre sale al pasar el cursor) */
-  .f-linea>.seg button{padding:6px 9px}
+  .f-linea>.seg button{padding:4px 9px}
+  .f-linea>.f-fin,.f-linea>.f-ico{padding-top:5px;padding-bottom:5px;font-size:13.5px}
+  .f-linea>.f-fin svg{width:15px;height:15px}
   .f-linea>.seg button:not(.on) span{display:none}
   .f-linea .check select{width:auto}
-  .f-sec>.msel{flex:1 1 130px;min-width:110px;max-width:250px}
+  .f-sec>.msel{flex:1 1 112px;min-width:96px;max-width:230px}
   .f-linea>.f-fin{margin-left:auto}
   .f-linea>.f-ico{padding:7px 10px;align-self:stretch}
   .f-linea>select{flex:0 0 auto;min-width:0;width:auto}
@@ -918,7 +944,7 @@
   .etq-crear{display:flex;align-items:center;gap:6px;width:100%;justify-content:flex-start;background:transparent;border:0;padding:6px 4px;font-size:13px;color:var(--text)}
   .etq-crear:hover{background:var(--bg)}
   .etq-ayuda{font-size:11.5px;color:var(--muted);margin:6px 4px 0}
-  .msel-btn{width:100%;min-width:0;overflow:hidden;justify-content:space-between;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-weight:400;color:var(--text);text-align:left}
+  .msel-btn{width:100%;min-width:0;overflow:hidden;justify-content:space-between;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:13px;font-weight:400;color:var(--text);text-align:left}
   .msel-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .msel-car{color:var(--muted);font-size:12px;flex:none}
   .msel.activo .msel-btn{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--bg));color:var(--accent);font-weight:600}
@@ -1230,6 +1256,7 @@
       <button id="btnAbrir" aria-label="Abrir .md"><span class="pista" role="tooltip"><b>Abrir .md</b><small>Elegir otro archivo de proyecto</small></span></button>
       <button id="btnRefrescar" aria-label="Refrescar"><span class="pista" role="tooltip"><b>Refrescar</b><small>Volver a leer el archivo para ver los cambios de otras personas</small></span></button>
       <button id="btnNovedades" aria-label="Novedades"><span class="nov-badge" id="novBadge" hidden></span><span class="pista" role="tooltip"><b>Novedades</b><small id="novPista">Sin cambios desde tu última visita</small></span></button>
+      <button id="btnAvisos" aria-label="Avisos"><span class="nov-badge" id="avBadge" hidden></span><span class="pista" role="tooltip"><b>Avisos</b><small id="avPista">Notas del equipo: vacaciones, guardias y recordatorios</small></span></button>
       <button id="btnBitacora" aria-label="Bitácora"><span class="pista" role="tooltip"><b>Bitácora</b><small>Quién cambió qué y cuándo</small></span></button>
       <button id="btnHitos" aria-label="Hitos"><span class="pista" role="tooltip"><b>Hitos</b><small>Fechas, avance y estado de los hitos y fases</small></span></button>
       <button id="btnReporte" aria-label="Reporte"><span class="pista" role="tooltip"><b>Reporte</b><small>Avance del proyecto para ver, imprimir o descargar</small></span></button>
@@ -1535,6 +1562,7 @@
     <div class="s-sec"><div class="s-tit">Opciones</div>
       <div class="s-opc">
         <label class="check"><input type="checkbox" id="sNotas" checked> Copiar sus notas</label>
+        <label class="check" id="sAvisosLbl"><input type="checkbox" id="sAvisos" checked> Copiar los avisos vigentes del equipo <span class="nd" id="sAvisosN"></span></label>
         <label class="check"><input type="checkbox" id="sFechas"> Quitar fechas de inicio y fin para volver a planearlas</label>
         <label class="check"><input type="checkbox" id="sReiniciar"> Regresar las "En progreso" a "Planeado"</label>
       </div>
@@ -1586,6 +1614,20 @@
     </div>
     <div class="pie"><span class="ayuda">* Obligatorio</span><div class="barra"><button type="button" id="hitoCancelar">Cancelar</button><button type="submit" class="prim" id="hitoGuardar">Guardar hito</button></div></div>
   </form>
+</dialog>
+
+<!-- Ventana: avisos del equipo -->
+<dialog id="dlgAvisos" class="grande">
+  <div class="rep-barra">
+    <strong id="avTitulo"></strong>
+    <div class="barra"><button type="button" id="avNuevo" data-ico="mas">Nuevo aviso</button><button class="prim" id="avCerrar">Cerrar</button></div>
+  </div>
+  <div class="contenido av-cont">
+    <p class="nd" id="avSoloLectura" hidden></p>
+    <div id="avFormBox"></div>
+    <div class="av-filtros" id="avFiltros"></div>
+    <div id="avLista"></div>
+  </div>
 </dialog>
 
 <!-- Ventana: bitácora -->
@@ -1780,7 +1822,7 @@ const colorEstado = v => (ESTADOS.find(e => e.v === (ALIAS_ESTADO[normaliza(v ||
 // sólo sube cuando cambia lo que se guarda en el .md. VERSION_TXT es la versión que se muestra.
 // Nombre que se muestra (mdexa-config.js): sin caracteres de HTML ni de control y no demasiado largo
 const limpiaMarca = v => (typeof v === 'string' ? v.replace(/[<>"`\u0000-\u001f]/g, '').trim().slice(0, 40).trim() : '') || 'MDexa';
-const NOMBRE_APP = limpiaMarca(window.MDEXA_CONFIG?.nombre), VERSION_MDEXA = 19, VERSION_TXT = '1.37.1', VERSION_FECHA = '27 nov 2026';
+const NOMBRE_APP = limpiaMarca(window.MDEXA_CONFIG?.nombre), VERSION_MDEXA = 19, VERSION_TXT = '1.38.0', VERSION_FECHA = '27 nov 2026';
 const VERSION_SIN_HITOS = 18, SIN_HITO = 'Sin hito';   // sin hitos el archivo se guarda como 18, para que las versiones anteriores lo sigan editando
 const verTxt = n => n >= 14 ? `v1.${n}.0` : `v${n}`;
 let versionArchivo = 0, versionArchivoTxt = '';
@@ -1882,6 +1924,7 @@ const IC = {
   usuario:  'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   archivo:  'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4',
   bandera:  'M5 21V4M5 4h12l-2.5 4L17 12H5',
+  aviso:    'M9 3.5h6l-1 6 3.5 3H6.5l3.5-3zM12 12.5V21',
   calendario:'M4 6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M8 3v4M16 3v4',
   lista:    'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   alerta:   'M12 3.5L22 20H2zM12 10v4M12 17h.01',
@@ -1913,7 +1956,7 @@ function iconizar(root = document) {
 const ICO_DOC = '<svg class="ico-doc" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
 
 let fileHandle = null, nombreArchivo = '', textoCargado = '', copiaLocal = false, ultimoPendiente = null, recientes = [];
-let actividades = [], meta = { proyecto: '', inicio: '', fin: '' }, candado = null, notas = [], bitacora = [], imagenes = [], hitos = [];
+let actividades = [], meta = { proyecto: '', inicio: '', fin: '' }, candado = null, notas = [], bitacora = [], imagenes = [], hitos = [], avisos = [];
 let modo = 'lectura', editId = null, sucio = false, ultimoGuardado = null;
 let orden = { k: 'inicio', asc: true };
 const colapsados = new Set();
@@ -1940,7 +1983,7 @@ const esFav = a => favs.has(a.id);
 
 /* ---- Menciones en notas: escribir @Nombre ---- */
 function personasConocidas() {
-  return unicos([usuario, ...actividades.map(a => a.responsable), ...notas.map(n => n.autor), ...bitacora.map(e => e.autor)]
+  return unicos([usuario, ...actividades.map(a => a.responsable), ...notas.map(n => n.autor), ...avisos.map(a => a.autor), ...bitacora.map(e => e.autor)]
     .filter(x => x && x !== 'Sin nombre')).sort((a, b) => a.localeCompare(b, 'es'));
 }
 const normTxt = t => [...String(t)].map(normCh).join('');      // misma longitud que el texto: sirve para ubicar
@@ -1983,19 +2026,19 @@ let mencionesAvisadas = new Set();
 const CAMPOS_NOV = { estado: 'Estado', responsable: 'Responsable', fin: 'Fin', inicio: 'Inicio', tamano: 'Tamaño', prioridad: 'Prioridad', etiquetas: 'Etiquetas', depende: 'Depende de', subtareas: 'Subtareas', repite: 'Se repite', negocio: 'Negocio', actividad: 'Actividad', hito: 'Hito' };
 const VISITA_MIN = 60e3;   // si estuviste al menos 1 minuto en el archivo, al salir las novedades se dan por vistas
 const foto = (acts, hs = hitos) => Object.fromEntries(acts.map(a => [a.id, Object.fromEntries(Object.keys(CAMPOS_NOV).map(k => [k, k === 'estado' ? EST(a) : k === 'etiquetas' ? etqs(a).join(', ') : k === 'depende' ? txtDeps(a) : k === 'subtareas' ? txtSubs(a) : k === 'repite' ? (REPITE[a.repite] || '') : k === 'hito' ? (hs.find(h => h.id === a.hito)?.nombre || '') : (a[k] || '')]))]));
-let visto = null, vistoFecha = '', previoLocal = {}, inicioVisita = 0, notasVistas = new Set();
-let novedades = { nuevas: [], cambios: [], borradas: [], notas: [], total: 0 }, novIds = new Map(), notasNuevasPorAct = new Map();
+let visto = null, vistoFecha = '', previoLocal = {}, inicioVisita = 0, notasVistas = new Set(), avisosVistos = new Set(), firmasAvisos = new Set();
+let novedades = { nuevas: [], cambios: [], borradas: [], notas: [], avisos: [], avisosMenciones: [], total: 0 }, novIds = new Map(), notasNuevasPorAct = new Map();
 const claveVisto = () => `mdexa.visto|${nombreArchivo}`;
 const claveNota = n => `${n.act}|${n.fecha}|${n.autor}`;
-function guardarVisto() { try { localStorage.setItem(claveVisto(), JSON.stringify({ fecha: vistoFecha, acts: visto, notas: [...notasVistas] })); } catch {} }
+function guardarVisto() { try { localStorage.setItem(claveVisto(), JSON.stringify({ fecha: vistoFecha, acts: visto, notas: [...notasVistas], avisos: [...avisosVistos] })); } catch {} }
 function cargarVisto(reiniciar = false) {
-  visto = null; notasVistas = new Set();
+  visto = null; notasVistas = new Set(); avisosVistos = new Set();
   if (!reiniciar) try {
     const v = JSON.parse(localStorage.getItem(claveVisto()) || 'null');
-    if (v && v.acts) { visto = v.acts; vistoFecha = v.fecha; notasVistas = new Set(v.notas || notas.filter(n => n.fecha <= v.fecha).map(claveNota)); }
+    if (v && v.acts) { visto = v.acts; vistoFecha = v.fecha; notasVistas = new Set(v.notas || notas.filter(n => n.fecha <= v.fecha).map(claveNota)); avisosVistos = new Set(v.avisos || avisos.map(firmaAviso)); }
   } catch {}
   // Primera vez con este archivo: lo que hay ahora es la base, sin novedades
-  if (!visto) { visto = foto(actividades); vistoFecha = new Date().toISOString(); notasVistas = new Set(notas.map(claveNota)); guardarVisto(); }
+  if (!visto) { visto = foto(actividades); vistoFecha = new Date().toISOString(); notasVistas = new Set(notas.map(claveNota)); avisosVistos = new Set(avisos.map(firmaAviso)); guardarVisto(); }
   previoLocal = foto(actividades); inicioVisita = Date.now();
   mencionesAvisadas = new Set();
 }
@@ -2034,7 +2077,7 @@ const JUNTAR_BIT = 3 * 60e3;        // cambios seguidos a la misma actividad en 
 const ETQ_BIT = { ...CAMPOS_NOV, proyecto: 'Proyecto', metaInicio: 'Meta inicio', metaFin: 'Meta fin' };
 const ACCIONES_BIT = { 'creó': { ic: 'mas', c: 'verde', t: 'Creó' }, 'cambió': { ic: 'lapiz', c: 'amar', t: 'Cambió' }, 'eliminó': { ic: 'basura', c: 'rojo', t: 'Eliminó' }, 'meta': { ic: 'bandera', c: 'azul', t: 'Cambió la meta' },
   'restauró': { ic: 'reloj', c: 'azul', t: 'Restauró un respaldo' }, 'sprint': { ic: 'nuevo', c: 'azul', t: 'Creó el sprint' },
-  'recuperó': { ic: 'reloj', c: 'verde', t: 'Recuperó' }, 'imagen': { ic: 'imagen', c: 'azul', t: 'Imagen' }, 'hito': { ic: 'bandera', c: 'azul', t: 'Hito' } };
+  'recuperó': { ic: 'reloj', c: 'verde', t: 'Recuperó' }, 'imagen': { ic: 'imagen', c: 'azul', t: 'Imagen' }, 'hito': { ic: 'bandera', c: 'azul', t: 'Hito' }, 'aviso': { ic: 'aviso', c: 'azul', t: 'Aviso' } };
 const valBit = v => (v === '' || v == null) ? '—' : String(v).replace(/[|;\r\n]+/g, ' ').replace(/→/g, '->').trim().slice(0, 140);
 const nombreDe = d => d ? `${d.negocio || SIN_NEGOCIO} · ${String(d.actividad || '').split('\n')[0]}` : '';
 function detalleBit(e) {
@@ -2082,7 +2125,7 @@ function autoresDesde(id, desde) {
 // Siguiente número de actividad sin reutilizar los de actividades borradas
 const siguienteId = () => Math.max(0, ...actividades.map(a => a.id), ...bitacora.map(e => e.act || 0), ...notas.map(n => n.act)) + 1;
 function calcularNovedades() {
-  novIds = new Map(); const r = { nuevas: [], cambios: [], borradas: [], total: 0 };
+  novIds = new Map(); const r = { nuevas: [], cambios: [], borradas: [], avisos: [], avisosMenciones: [], total: 0 };
   if (!visto) { novedades = r; return; }
   const actual = foto(actividades);
   for (const a of actividades) {
@@ -2104,12 +2147,19 @@ function calcularNovedades() {
     const x = sinAvisar[0], a = actividades.find(y => y.id === x.act);
     setTimeout(() => aviso(sinAvisar.length === 1 ? `@ ${x.autor} te mencionó en #${x.act}${a ? ' «' + nomCorto(a).slice(0, 40) + '»' : ''} · revisa Novedades` : `@ Te mencionaron ${sinAvisar.length} veces · revisa Novedades`), 50);
   }
-  r.total = r.nuevas.length + r.cambios.length + r.borradas.length + r.notas.length;
+  r.avisos = avisos.filter(a => estadoAviso(a) === 'vigente' && !avisosVistos.has(firmaAviso(a)));
+  r.avisosMenciones = r.avisos.filter(a => mencionaA(a, usuario));
+  const avSinAvisar = r.avisosMenciones.filter(a => !mencionesAvisadas.has('aviso|' + firmaAviso(a)));
+  if (avSinAvisar.length) {
+    avSinAvisar.forEach(a => mencionesAvisadas.add('aviso|' + firmaAviso(a)));
+    setTimeout(() => aviso(avSinAvisar.length === 1 ? `@ ${avSinAvisar[0].autor} te mencionó en un aviso (${avSinAvisar[0].categoria}) · revisa Avisos` : `@ Te mencionaron en ${avSinAvisar.length} avisos · revisa Avisos`), 500);
+  }
+  r.total = r.nuevas.length + r.cambios.length + r.borradas.length + r.notas.length + r.avisos.length;
   novedades = r;
 }
 function marcarVisto(id = null) {
   const actual = foto(actividades);
-  if (id === null) { visto = actual; vistoFecha = new Date().toISOString(); notasVistas = new Set(notas.map(claveNota)); }
+  if (id === null) { visto = actual; vistoFecha = new Date().toISOString(); notasVistas = new Set(notas.map(claveNota)); avisosVistos = new Set(avisos.map(firmaAviso)); }
   else if (actual[id]) visto[id] = actual[id]; else delete visto[id];
   guardarVisto(); render();
 }
@@ -2117,7 +2167,7 @@ function marcarNotasVistas(lista) { lista.forEach(n => notasVistas.add(claveNota
 // Al salir del archivo (cerrar, recargar, abrir otro) tras un rato, lo visto se vuelve la nueva base
 function cerrarVisita() {
   if (!nombreArchivo || !visto || Date.now() - inicioVisita < VISITA_MIN) return;
-  visto = foto(actividades); vistoFecha = new Date().toISOString(); notasVistas = new Set(notas.map(claveNota)); guardarVisto();
+  visto = foto(actividades); vistoFecha = new Date().toISOString(); notasVistas = new Set(notas.map(claveNota)); avisosVistos = new Set(avisos.map(firmaAviso)); guardarVisto();
 }
 const campoNov = (a, k) => novIds.get(a.id)?.campos.some(c => c.k === k) ? ' campo-nov' : '';
 const valorNov = (k, v) => !v ? '—' : (k === 'inicio' || k === 'fin') ? fmtTxt(v) : v;
@@ -2305,6 +2355,7 @@ function setEstado(a, v, terminada) {
 
 /* ============ Markdown <-> datos ============ */
 const LINEA_HITO = /^[-*]\s*H(\d+)\s*\|\s*(\d{4}-\d{2}-\d{2})?\s*\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*(?:\|\s*(\d{4}-\d{2}-\d{2})?\s*(?:\|(.*))?)?$/;
+const LINEA_AVISO = /^[-*]\s*A(\d+)\s*\|\s*([^|]+?)\s*\|\s*(\d{4}-\d{2}-\d{2})?\s*\|\s*(\d{4}-\d{2}-\d{2})?\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|\s*(pendiente|hecha)\s*\|(.*)$/i;
 const LINEA_COLOR_HITO = /^[-*]\s*H(\d+)\s*\|\s*(\w+)\s*$/;
 const LINEA_DEP_HITO = /^[-*]\s*H(\d+)\s*\|\s*(H\d+(?:\s*,\s*H\d+)*)\s*$/;
 const LINEA_CAMBIO_HITO = /^[-*]\s*H(\d+)\s*\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*(?:→|->)\s*(\d{4}-\d{2}-\d{2})\s*$/;
@@ -2329,7 +2380,7 @@ const versionDe = (hs, acts) => hs.length || acts.some(a => a.hito) ? VERSION_MD
 //   ## Notas
 //   - #ID | fecha ISO | Autor | texto (los saltos de línea como <br>)
 function parseMD(txt) {
-  const acts = [], m = { proyecto: '', inicio: '', fin: '', version: 0 }, nts = [], bit = [], extra = [], colEtq = {}, imgs = [], subsPorAct = {}; let c = null, cols = null, enNotas = false, enBit = false, enEtq = false, enImg = false, enSub = false, enOtra = false, enHitos = false, enColores = false;
+  const acts = [], m = { proyecto: '', inicio: '', fin: '', version: 0 }, nts = [], bit = [], extra = [], colEtq = {}, imgs = [], subsPorAct = {}; let c = null, cols = null, enNotas = false, enBit = false, enEtq = false, enImg = false, enSub = false, enOtra = false, enHitos = false, enColores = false, enAvisos = false; const avs = [];
   const coloresHito = {}, depsHito = {}, cambiosHito = {};
   let enDepH = false, enHist = false;
   const hs = [], lineas = txt.split(/\r?\n/);
@@ -2342,7 +2393,8 @@ function parseMD(txt) {
       enColores = /^##\s+colores de hitos\s*$/.test(t) && esSeccionDe(LINEA_COLOR_HITO, lineas, num + 1);
       enDepH = /^##\s+dependencias de hitos\s*$/.test(t) && esSeccionDe(LINEA_DEP_HITO, lineas, num + 1);
       enHist = /^##\s+historial de hitos\s*$/.test(t) && esSeccionDe(LINEA_CAMBIO_HITO, lineas, num + 1);
-      enOtra = /^##\s/.test(l) && !enNotas && !enBit && !enEtq && !enImg && !enSub && !enHitos && !enColores && !enDepH && !enHist;
+      enAvisos = /^##\s+avisos\s*$/.test(t) && esSeccionDe(LINEA_AVISO, lineas, num + 1);
+      enOtra = /^##\s/.test(l) && !enAvisos && !enNotas && !enBit && !enEtq && !enImg && !enSub && !enHitos && !enColores && !enDepH && !enHist;
       if (enOtra) extra.push(linea.replace(/\s+$/, ''));
       continue;
     }
@@ -2360,6 +2412,11 @@ function parseMD(txt) {
     if (enColores) {
       const mc = l.match(LINEA_COLOR_HITO);
       if (mc && COLORES_ETQ[normaliza(mc[2])]) coloresHito[+mc[1]] = normaliza(mc[2]);
+      continue;
+    }
+    if (enAvisos) {
+      const ma = l.match(LINEA_AVISO);
+      if (ma) avs.push({ id: +ma[1], categoria: ma[2], desde: ma[3] || '', hasta: ma[4] || '', autor: ma[5] || 'Sin nombre', fecha: ma[6], hecha: /^hecha$/i.test(ma[7]), texto: (ma[8] || '').trim().replace(/<br\s*\/?>/gi, '\n') });
       continue;
     }
     if (enHitos) {
@@ -2432,7 +2489,7 @@ function parseMD(txt) {
   let max = Math.max(0, ...acts.map(a => a.id));
   acts.forEach(a => { if (!a.id) a.id = ++max; });
   while (extra.length && !extra[extra.length - 1].trim()) extra.pop();
-  return { actividades: acts, meta: m, candado: c, notas: nts, bitacora: bit, extra, coloresEtq: colEtq, imagenes: imgs, hitos: hs };
+  return { actividades: acts, meta: m, candado: c, notas: nts, bitacora: bit, extra, coloresEtq: colEtq, imagenes: imgs, hitos: hs, avisos: avs };
 }
 
 function toMD() {
@@ -2457,6 +2514,8 @@ function toMD() {
   const usadas = new Set(todasEtq().map(normaliza)), colores = Object.entries(coloresEtq).filter(([k]) => usadas.has(k));
   if (colores.length) md += '\n## Etiquetas\n\n' + colores.map(([k, c]) => `- ${limpia(todasEtq().find(t => normaliza(t) === k) || k)} | ${c}`).join('\n') + '\n';
   if (seccionesExtra.length) md += '\n' + seccionesExtra.join('\n') + '\n';
+  if (avisos.length) md += '\n## Avisos\n\n' + [...avisos].sort((a, b) => a.id - b.id)
+    .map(a => `- A${a.id} | ${limpia(a.categoria)} | ${a.desde || ''} | ${a.hasta || ''} | ${limpia(a.autor)} | ${a.fecha} | ${a.hecha ? 'hecha' : 'pendiente'} | ${String(a.texto).trim().replace(/\r?\n/g, '<br>')}`).join('\n') + '\n';
   const ids = new Set(actividades.map(a => a.id)), nv = notas.filter(n => ids.has(n.act));
   if (nv.length) {
     md += '\n## Notas\n\n';
@@ -2482,7 +2541,7 @@ function toMD() {
 }
 
 let seccionesExtra = [];
-function aplicar(d) { actividades = d.actividades; meta = d.meta; candado = d.candado; notas = d.notas || []; bitacora = d.bitacora || []; seccionesExtra = d.extra || []; coloresEtq = d.coloresEtq || {}; imagenes = d.imagenes || []; hitos = d.hitos || []; versionArchivo = d.meta.version || 0; versionArchivoTxt = d.meta.versionTxt || ''; previoLocal = foto(actividades); limpiarDeshacer(); }
+function aplicar(d) { actividades = d.actividades; meta = d.meta; candado = d.candado; notas = d.notas || []; bitacora = d.bitacora || []; seccionesExtra = d.extra || []; coloresEtq = d.coloresEtq || {}; imagenes = d.imagenes || []; hitos = d.hitos || []; avisos = d.avisos || []; firmasAvisos = new Set(avisos.map(firmaAviso)); versionArchivo = d.meta.version || 0; versionArchivoTxt = d.meta.versionTxt || ''; previoLocal = foto(actividades); limpiarDeshacer(); }
 
 /* ============ Archivos recientes (se guardan en este navegador) ============ */
 const idb = (() => {
@@ -2712,7 +2771,7 @@ function perderCandado(d) {
 /* ---- Deshacer / rehacer: solo mientras editas; se pierde al soltar el archivo o recargar ---- */
 let pilaDeshacer = [], pilaRehacer = [], estadoPrevio = null;
 const MAX_DESHACER = 50;
-const instantanea = () => JSON.stringify({ a: actividades, m: { proyecto: meta.proyecto, inicio: meta.inicio, fin: meta.fin }, c: coloresEtq, h: hitos });
+const instantanea = () => JSON.stringify({ a: actividades, m: { proyecto: meta.proyecto, inicio: meta.inicio, fin: meta.fin }, c: coloresEtq, h: hitos, v: avisos });
 function limpiarDeshacer() { pilaDeshacer = []; pilaRehacer = []; estadoPrevio = null; }
 function describirCambio(antes, despues) {
   const A = new Map(JSON.parse(antes).a.map(x => [x.id, x])), D = new Map(JSON.parse(despues).a.map(x => [x.id, x]));
@@ -2733,7 +2792,7 @@ function registrarDeshacer() {
   }
   estadoPrevio = ahora;
 }
-function aplicarInstantanea(s) { const o = JSON.parse(s); actividades = o.a; meta = { ...meta, ...o.m }; coloresEtq = o.c || {}; hitos = o.h || []; }
+function aplicarInstantanea(s) { const o = JSON.parse(s); actividades = o.a; meta = { ...meta, ...o.m }; coloresEtq = o.c || {}; hitos = o.h || []; avisos = o.v || []; }
 function deshacer() {
   if (modo !== 'edicion') { aviso('Toma el archivo para deshacer cambios'); return; }
   if (!pilaDeshacer.length) { aviso('No hay nada que deshacer'); return; }
@@ -2785,7 +2844,7 @@ async function nuevo() {
     catch (e) { if (e.name !== 'AbortError') alert(e.message); return; }
     nombreArchivo = fileHandle.name;
   } else nombreArchivo = 'actividades.md';
-  actividades = []; notas = []; bitacora = []; seccionesExtra = []; imagenes = []; hitos = []; versionArchivo = VERSION_MDEXA; meta = m; colapsados.clear(); limpiarDeshacer(); modo = 'edicion'; copiaLocal = false; ultimoPendiente = null;
+  actividades = []; notas = []; bitacora = []; seccionesExtra = []; imagenes = []; hitos = []; avisos = []; versionArchivo = VERSION_MDEXA; meta = m; colapsados.clear(); limpiarDeshacer(); modo = 'edicion'; copiaLocal = false; ultimoPendiente = null;
   cargarVisto(true);
   if (soportaFS) {
     const ahora = new Date().toISOString();
@@ -3238,7 +3297,7 @@ function renderEstado() {
   b.querySelectorAll('button[data-acc]').forEach(x => { if (icoAcc[x.dataset.acc]) x.dataset.ico = icoAcc[x.dataset.acc]; });
   iconizar(b);
   $('btnNuevaAct').hidden = modo !== 'edicion';
-  $('btnHitos').disabled = !nombreArchivo;
+  $('btnHitos').disabled = !nombreArchivo; $('btnAvisos').disabled = !nombreArchivo;
 }
 $('banner').addEventListener('click', e => {
   const b = e.target.closest('[data-acc]'); if (!b) return;
@@ -4753,6 +4812,171 @@ document.addEventListener('click', e => {
   e.stopPropagation(); e.preventDefault(); abrirNotas(+b.dataset.notas);
 }, true);
 
+/* ============ Avisos: notas globales del equipo ============ */
+// Categoría libre (nacen al escribirlas y desaparecen al quedarse sin avisos), fechas «desde» y «hasta» opcionales,
+// @menciones y marca de «hecho». Sección «## Avisos» del .md, sin subir la versión del formato.
+const estadoAviso = (a, hoyStr = hoy()) => a.hecha ? 'hecho' : a.hasta && a.hasta < hoyStr ? 'vencido' : 'vigente';
+const firmaAviso = a => `${a.id}|${hashTxt([a.categoria, a.desde, a.hasta, a.hecha ? 1 : 0, a.texto].join('\u0001'))}`;
+const categoriasAvisos = () => unicos(avisos.map(a => a.categoria)).sort((a, b) => a.localeCompare(b, 'es'))
+  .map(nombre => { const l = avisos.filter(a => a.categoria === nombre); return { nombre, vigentes: l.filter(a => estadoAviso(a) === 'vigente').length, total: l.length }; });
+// Primero los vigentes (por fecha de inicio; sin fecha, al final y los más recientes primero) y, si se piden, los hechos y vencidos
+function agruparAvisos(categoria, conCerrados) {
+  const orden = (a, b) => (a.desde || a.hasta || '9999').localeCompare(b.desde || b.hasta || '9999') || b.fecha.localeCompare(a.fecha), peso = a => estadoAviso(a) === 'vigente' ? 0 : 1;
+  return categoriasAvisos().filter(c => !categoria || c.nombre === categoria).map(c => ({ categoria: c.nombre,
+    avisos: avisos.filter(a => a.categoria === c.nombre && (conCerrados || estadoAviso(a) === 'vigente')).sort((a, b) => peso(a) - peso(b) || orden(a, b)) })).filter(g => g.avisos.length);
+}
+const textoFechasAviso = a => a.desde && a.hasta ? (a.desde === a.hasta ? fmtCorta(a.desde) : `${fmtCorta(a.desde)} – ${fmtCorta(a.hasta)}`) : a.desde ? `desde ${fmtCorta(a.desde)}` : a.hasta ? `hasta ${fmtCorta(a.hasta)}` : '';
+const limpiaCategoria = s => String(s).replace(/[|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+const resumenAviso = t => { const s = String(t).replace(/\s+/g, ' ').trim(); return s.length > 60 ? s.slice(0, 60) + '…' : s; };
+const anotarAviso = detalle => bitacora.push({ fecha: new Date().toISOString(), autor: usuario || 'Sin nombre', act: null, accion: 'aviso', campos: [], detalle });
+// Devuelve el mensaje de error, o '' si los datos sirven
+function errorAviso(d) {
+  if (!limpiaCategoria(d.categoria)) return 'Escribe la categoría, por ejemplo Vacaciones o Guardias.';
+  if (!d.texto.trim()) return 'Escribe el aviso.';
+  if (d.desde && d.hasta && d.hasta < d.desde) return 'La fecha «hasta» no puede ser anterior a «desde».';
+  if (d.id && !avisos.some(a => a.id === d.id)) return 'Ese aviso ya no existe.';
+  return '';
+}
+// Aplica el cambio a `avisos`. Lo que cambias tú no cuenta como novedad para ti.
+function aplicarAvisoDatos(d) {
+  const antes = new Set(avisos.map(firmaAviso)), cat = limpiaCategoria(d.categoria), texto = d.texto.trim();
+  const categoria = avisos.find(a => normaliza(a.categoria) === normaliza(cat))?.categoria ?? cat;
+  const previo = d.id ? avisos.find(a => a.id === d.id) : null;
+  if (previo) {
+    const nuevo = { ...previo, categoria, texto, desde: d.desde || '', hasta: d.hasta || '' };
+    if (firmaAviso(nuevo) !== firmaAviso(previo)) { avisos = avisos.map(a => a.id === previo.id ? nuevo : a); anotarAviso(`Editó aviso «${categoria}»: ${resumenAviso(texto)}`); }
+  } else {
+    avisos = [...avisos, { id: Math.max(0, ...avisos.map(a => a.id)) + 1, categoria, texto, desde: d.desde || '', hasta: d.hasta || '', autor: usuario || 'Sin nombre', fecha: new Date().toISOString(), hecha: false }];
+    anotarAviso(`Creó aviso «${categoria}»: ${resumenAviso(texto)}`);
+  }
+  avisos.forEach(a => { const k = firmaAviso(a); if (!antes.has(k)) avisosVistos.add(k); });
+  guardarVisto();
+}
+function aplicarMarcaAviso(id, hecha) {
+  const a = avisos.find(x => x.id === id); if (!a || a.hecha === hecha) return;
+  avisos = avisos.map(x => x.id === id ? { ...x, hecha } : x); avisosVistos.add(firmaAviso({ ...a, hecha })); guardarVisto();
+  anotarAviso(`${hecha ? 'Marcó como hecho' : 'Reabrió'} el aviso «${a.categoria}»: ${resumenAviso(a.texto)}`);
+}
+function aplicarBorradoAviso(id) {
+  const a = avisos.find(x => x.id === id); if (!a) return;
+  avisos = avisos.filter(x => x.id !== id); anotarAviso(`Eliminó aviso «${a.categoria}»: ${resumenAviso(a.texto)}`);
+}
+
+let avCat = '', avCerrados = false, avNuevos = new Set(), avForm = null;
+function abrirAvisos() {
+  if (!nombreArchivo) return;
+  if ($('dlgAvisos').open) { $('dlgAvisos').close(); return; }
+  avNuevos = new Set((novedades.avisos || []).map(firmaAviso)); avCat = ''; avCerrados = false; avForm = null; $('avFormBox').innerHTML = '';
+  avisosVistos = new Set(avisos.map(firmaAviso)); guardarVisto(); calcularNovedades(); pintarNovedadesBoton();
+  pintarAvisos(); $('dlgAvisos').showModal();
+}
+function pintarAvisos() {
+  const w = estadoEscrituraNotas(), cats = categoriasAvisos(), categoria = cats.some(c => c.nombre === avCat) ? avCat : '';
+  avCat = categoria;
+  const grupos = agruparAvisos(categoria, avCerrados), nCerrados = avisos.filter(a => estadoAviso(a) !== 'vigente').length, vigentes = avisos.length - nCerrados;
+  $('avTitulo').innerHTML = `${ico('aviso', 18)} Avisos <span class="nd" style="font-weight:400">· ${vigentes} ${vigentes === 1 ? 'vigente' : 'vigentes'}</span>`;
+  $('avNuevo').disabled = !w.ok || !!avForm;
+  $('avSoloLectura').hidden = w.ok; $('avSoloLectura').innerHTML = `${ico('candado', 13)} ${esc(w.msg)}`;
+  $('avFiltros').innerHTML = !cats.length ? '' : `<div class="av-cats" role="group" aria-label="Categorías"><button type="button" class="av-cat ${categoria ? '' : 'on'}" data-avcat="" aria-pressed="${!categoria}">Todas <span class="nd">${avCerrados ? avisos.length : vigentes}</span></button>`
+    + cats.map(c => `<button type="button" class="av-cat ${categoria === c.nombre ? 'on' : ''}" data-avcat="${esc(c.nombre)}" aria-pressed="${categoria === c.nombre}">${esc(c.nombre)} <span class="nd">${avCerrados ? c.total : c.vigentes}</span></button>`).join('') + '</div>'
+    + (nCerrados ? `<label class="check"><input type="checkbox" id="avVerCerrados" ${avCerrados ? 'checked' : ''}> Ver hechos y vencidos (${nCerrados})</label>` : '');
+  const personas = personasConocidas();
+  $('avLista').innerHTML = (!avisos.length ? `<div class="vacio">${ico('aviso', 26)}<p>Todavía no hay avisos. Aquí puedes dejar lo que todo el equipo debe saber: vacaciones, guardias, cambios de horario…</p></div>`
+    : !grupos.length ? `<div class="vacio">${ico('check', 26)}<p>No hay avisos vigentes${categoria ? ' en ' + esc(categoria) : ''}.</p></div>` : '')
+    + grupos.map(g => `<section class="av-grupo"><h3>${ico('etiqueta', 14)} ${esc(g.categoria)} <span class="m-n">${g.avisos.length}</span></h3>${g.avisos.map(a => {
+      const est = estadoAviso(a), men = !!usuario && a.autor !== usuario && mencionaA(a, usuario), fe = textoFechasAviso(a);
+      return `<div class="av-fila ${est !== 'vigente' ? 'av-' + est : ''} ${men ? 'me-mencionan' : ''}" data-aviso="${a.id}">
+        <input type="checkbox" class="av-ok" data-avok="${a.id}" ${a.hecha ? 'checked' : ''} ${w.ok ? '' : 'disabled'} aria-label="${a.hecha ? 'Marcar como pendiente' : 'Marcar como hecho'}" title="${a.hecha ? 'Reabrir' : 'Marcar como hecho'}">
+        <div class="av-cuerpo"><div class="av-txt">${textoConMenciones(a.texto)}</div>
+          <div class="av-meta">${fe ? `<span class="av-fecha">${ico('calendario', 12)} ${esc(fe)}</span>` : ''}${est === 'vencido' ? '<span class="chip venc">Vencido</span>' : ''}${est === 'hecho' ? '<span class="chip es-verde">Hecho</span>' : ''}${avNuevos.has(firmaAviso(a)) ? '<span class="nov-mark nueva">Nuevo</span>' : ''}
+            <span class="avatar av-avatar" style="--h:${colorAutor(a.autor)}" title="${esc(a.autor)}">${esc(iniciales(a.autor) || '?')}</span><span class="nd" title="${esc(fmtHora(a.fecha))}">${esc(a.autor)} · ${haceLargo(a.fecha)}</span></div></div>
+        ${w.ok ? `<div class="av-acc"><button class="ico-btn" data-avedit="${a.id}" title="Editar" aria-label="Editar aviso">${ico('lapiz', 14)}</button><button class="ico-btn peligro" data-avdel="${a.id}" title="Eliminar" aria-label="Eliminar aviso">${ico('basura', 14)}</button></div>` : ''}
+      </div>`; }).join('')}</section>`).join('');
+}
+function abrirAvForm(a) {
+  avForm = a ? { id: a.id } : { id: 0 };
+  const cats = categoriasAvisos();
+  $('avFormBox').innerHTML = `<form class="av-form" id="avForm" novalidate><h3>${a ? `Editar aviso #${a.id}` : 'Nuevo aviso'}</h3>
+    <div class="grid">
+      <label><span class="campo-tit">${ico('etiqueta', 14)}Categoría <b>*</b></span><input id="avCategoria" list="listaCatAvisos" placeholder="Ej. Vacaciones, Guardias" value="${esc(a ? a.categoria : avCat)}"><datalist id="listaCatAvisos">${cats.map(c => `<option value="${esc(c.nombre)}">`).join('')}</datalist></label>
+      <div class="av-fechas"><label><span class="campo-tit">${ico('calendario', 14)}Desde</span><input type="date" id="avDesde" value="${a ? a.desde : ''}"></label><label><span class="campo-tit">${ico('calendario', 14)}Hasta</span><input type="date" id="avHasta" value="${a ? a.hasta : ''}"></label></div>
+      <label class="todo"><span class="campo-tit">${ico('nota', 14)}Aviso <b>*</b></span><div class="men-wrap"><textarea id="avTexto" rows="3" placeholder="Qué quieres que sepa el equipo. Usa @ para mencionar a alguien. (Ctrl+Enter para guardar)">${esc(a ? a.texto : '')}</textarea><div class="men-sug" id="avMenSug" role="listbox" aria-label="Personas" hidden></div></div></label>
+    </div>
+    <div class="pie"><span class="ayuda">* Obligatorio · las fechas son opcionales; al pasar «hasta», el aviso se va solo a vencidos</span><div class="barra"><button type="button" id="avCancelar" data-ico="x">Cancelar</button><button type="submit" class="prim" data-ico="check">Guardar</button></div></div></form>`;
+  iconizar($('avFormBox')); $('avNuevo').disabled = true; $('avCategoria').focus();
+}
+function cerrarAvForm() { avForm = null; $('avFormBox').innerHTML = ''; pintarAvisos(); }
+async function guardarAvForm() {
+  if (!avForm) return;
+  const d = { id: avForm.id, categoria: $('avCategoria').value, texto: $('avTexto').value, desde: $('avDesde').value, hasta: $('avHasta').value }, err = errorAviso(d);
+  if (err) { alert(err); return; }
+  const ok = await escribirNotas(() => aplicarAvisoDatos(d), 'el aviso');
+  if (ok) { aviso(d.id ? 'Aviso guardado' : 'Aviso agregado'); cerrarAvForm(); }
+}
+// @menciones mientras escribes el aviso
+let avMenSel = 0, avMenIni = -1;
+function avSugerir() {
+  const ta = $('avTexto'), box = $('avMenSug'); if (!ta) return;
+  const antes = ta.value.slice(0, ta.selectionStart), m = antes.match(/(^|[\s(¿¡])@([^@\n]{0,30})$/);
+  if (!m) { box.hidden = true; return; }
+  const q = normaliza(m[2]); avMenIni = antes.length - m[2].length - 1;
+  const l = personasConocidas().filter(p => !q || normaliza(p).startsWith(q) || normaliza(p).split(/\s+/).some(w => w.startsWith(q))).slice(0, 8);
+  if (!l.length || (l.length === 1 && normaliza(l[0]) === q)) { box.hidden = true; return; }
+  avMenSel = 0;
+  box.innerHTML = `<div class="men-tit">Mencionar a…</div>` + l.map(p => `<button type="button" role="option" data-avmen="${esc(p)}"><span class="avatar" style="--h:${colorAutor(p)}">${esc(iniciales(p))}</span>${esc(p)}${p === usuario ? '<span class="nd"> (tú)</span>' : ''}</button>`).join('');
+  box.hidden = false; avPintarSel();
+}
+const avPintarSel = () => $('avMenSug').querySelectorAll('[data-avmen]').forEach((b, i) => b.classList.toggle('sel', i === avMenSel));
+function avElegir(nombre) {
+  if (!nombre || avMenIni < 0) return;
+  const ta = $('avTexto'), fin = ta.selectionStart, ins = '@' + nombre + ' ';
+  ta.value = ta.value.slice(0, avMenIni) + ins + ta.value.slice(fin).replace(/^ /, '');
+  const pos = avMenIni + ins.length; ta.setSelectionRange(pos, pos); ta.focus(); $('avMenSug').hidden = true;
+}
+$('btnAvisos').onclick = abrirAvisos;
+$('avCerrar').onclick = () => $('dlgAvisos').close();
+$('avNuevo').onclick = () => abrirAvForm(null);
+$('dlgAvisos').addEventListener('close', () => { avForm = null; $('avFormBox').innerHTML = ''; });
+$('avFormBox').addEventListener('submit', e => { e.preventDefault(); guardarAvForm(); });
+$('avFormBox').addEventListener('click', e => {
+  if (e.target.closest('#avCancelar')) { cerrarAvForm(); return; }
+  const m = e.target.closest('[data-avmen]'); if (m) { e.preventDefault(); avElegir(m.dataset.avmen); return; }
+  if (e.target.id === 'avTexto') avSugerir();
+});
+$('avFormBox').addEventListener('mousedown', e => { const m = e.target.closest('[data-avmen]'); if (m) { e.preventDefault(); avElegir(m.dataset.avmen); } });
+$('avFormBox').addEventListener('input', e => { if (e.target.id === 'avTexto') avSugerir(); });
+$('avFormBox').addEventListener('keydown', e => {
+  if (e.target.id !== 'avTexto') return;
+  const box = $('avMenSug');
+  if (!box.hidden) {
+    const ops = [...box.querySelectorAll('[data-avmen]')];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); avMenSel = (avMenSel + (e.key === 'ArrowDown' ? 1 : -1) + ops.length) % ops.length; avPintarSel(); return; }
+    if ((e.key === 'Enter' && !e.ctrlKey && !e.metaKey) || e.key === 'Tab') { e.preventDefault(); avElegir(ops[avMenSel]?.dataset.avmen); return; }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); box.hidden = true; return; }
+  }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); guardarAvForm(); }
+});
+$('avFormBox').addEventListener('focusout', e => { if (e.target.id === 'avTexto') setTimeout(() => { if (document.activeElement !== e.target) $('avMenSug') && ($('avMenSug').hidden = true); }, 150); });
+$('avFiltros').addEventListener('click', e => { const c = e.target.closest('[data-avcat]'); if (c) { avCat = c.dataset.avcat; pintarAvisos(); } });
+$('avFiltros').addEventListener('change', e => { if (e.target.id === 'avVerCerrados') { avCerrados = e.target.checked; pintarAvisos(); } });
+$('avLista').addEventListener('click', async e => {
+  const ed = e.target.closest('[data-avedit]');
+  if (ed) { abrirAvForm(avisos.find(a => a.id === +ed.dataset.avedit)); return; }
+  const del = e.target.closest('[data-avdel]');
+  if (del) {
+    const a = avisos.find(x => x.id === +del.dataset.avdel); if (!a) return;
+    if (!confirm(`¿Eliminar este aviso de «${a.categoria}»?\n\n${a.texto.split('\n')[0].slice(0, 120)}\n\nSe puede recuperar con Respaldos.`)) return;
+    if (await escribirNotas(() => aplicarBorradoAviso(a.id), 'el cambio')) aviso('Aviso eliminado');
+    pintarAvisos();
+  }
+});
+$('avLista').addEventListener('change', async e => {
+  const c = e.target.closest('[data-avok]'); if (!c) return;
+  const ok = await escribirNotas(() => aplicarMarcaAviso(+c.dataset.avok, c.checked), 'el cambio');
+  if (!ok) c.checked = !c.checked;
+  pintarAvisos();
+});
+
 /* ============ Imágenes: se guardan en una carpeta junto al .md ============ */
 // En el .md queda una sección "## Imágenes" con enlaces relativos, así también se ven en Obsidian, VS Code o GitHub:
 //   - #ID | fecha ISO | Autor | ![nombre original](actividades-imagenes/3-20261029-191530-ab12.png)
@@ -5708,6 +5932,7 @@ function abrirSprint() {
       <span class="chip es-${e.c}">${e.v}</span><span class="nd">${actividades.filter(a => EST(a) === e.v).length}</span></label>`).join('');
   $('sNegocios').innerHTML = unicos(actividades.map(negocioDe)).map(n => `<label class="check s-ck"><input type="checkbox" value="${esc(n)}" checked>
       ${esc(n)}<span class="nd">${actividades.filter(a => negocioDe(a) === n).length}</span></label>`).join('');
+  const nAv = avisos.filter(a => estadoAviso(a) === 'vigente').length; $('sAvisosLbl').hidden = !nAv; $('sAvisosN').textContent = nAv ? `(${nAv})` : '';
   resumenSprint(); $('dlgSprint').showModal(); $('sNom').focus();
 }
 const elegidas = sel => [...document.querySelectorAll(`#${sel} input:checked`)].map(i => i.value);
@@ -5741,6 +5966,7 @@ $('formSprint').onsubmit = async e => {
   });
   const ids = new Set(nuevas.map(a => a.id));
   const notasN = $('sNotas').checked ? notas.filter(n => ids.has(n.act)).map(n => ({ ...n })) : [];
+  const avisosN = $('sAvisos').checked ? avisos.filter(a => estadoAviso(a) === 'vigente').map(a => ({ ...a })) : [];
   const origen = meta.proyecto || nombreArchivo;
   const bitN = [{ fecha: new Date().toISOString(), autor: usuario || 'Sin nombre', act: null, accion: 'sprint', campos: [],
                   detalle: `A partir de "${origen}" (${nombreArchivo}) · ${pl(nuevas.length, 'actividad copiada', 'actividades copiadas')}` }];
@@ -5755,7 +5981,7 @@ $('formSprint').onsubmit = async e => {
   await respaldar('Antes de crear el sprint');
   if (!(await soltar())) return;
   cerrarVisita();
-  actividades = nuevas; notas = notasN; bitacora = bitN; seccionesExtra = []; imagenes = []; hitos = hitosN; versionArchivo = VERSION_MDEXA; meta = { proyecto: nom, inicio: ini, fin: fin };
+  actividades = nuevas; notas = notasN; bitacora = bitN; seccionesExtra = []; imagenes = []; hitos = hitosN; avisos = avisosN; firmasAvisos = new Set(avisos.map(firmaAviso)); versionArchivo = VERSION_MDEXA; meta = { proyecto: nom, inicio: ini, fin: fin };
   colapsados.clear(); copiaLocal = false; ultimoPendiente = null; limpiarDeshacer(); modo = 'edicion';
   if (h) {
     fileHandle = h; nombreArchivo = h.name; cargarVisto(true);
@@ -6212,7 +6438,7 @@ function pintarBitacora() {
       <div class="bit-cuerpo">
         <div class="bit-l1"><b>${esc(e.autor)}</b> <span class="bit-acc es-${acc.c}">${ico(acc.ic, 13)} ${acc.t}</span>
           ${act ? `${act.existe ? `<a href="#" data-ir-bit="${e.act}">${esc(act.nombre)}</a>` : `<span class="tachado" title="Esta actividad ya no existe">${esc(act.nombre)}</span>`} <span class="nd">${esc(act.negocio)}</span>` : ''}</div>
-        ${e.accion === 'hito' ? `<div class="nd">${esc(e.detalle)}</div>` : ''}
+        ${e.accion === 'hito' || e.accion === 'aviso' ? `<div class="nd">${esc(e.detalle)}</div>` : ''}
         ${e.campos.length ? `<ul class="nov-cambios">${e.campos.map(c => `<li>${esc(c.etq)}: <s>${fmtV(c.k, c.antes)}</s> → <b>${fmtV(c.k, c.despues)}</b></li>`).join('')}</ul>` : ''}
       </div></div>`;
   }
@@ -6252,10 +6478,22 @@ const quienTermino = id => [...bitacora].reverse().find(e => e.act === id && e.c
 
 /* ============ Ventana de novedades ============ */
 function pintarNovedadesBoton() {
+  // Con el tablón abierto, lo que llega se ve en la lista (marcado «Nuevo») y no queda pendiente en el globo
+  if ($('dlgAvisos').open && novedades.avisos?.length) {
+    novedades.avisos.forEach(a => avNuevos.add(firmaAviso(a))); avisosVistos = new Set(avisos.map(firmaAviso)); guardarVisto(); calcularNovedades();
+  }
   const n = novedades.total, b = $('novBadge'), m = novedades.menciones?.length || 0;
   b.hidden = !n; b.textContent = (m ? '@ ' : '') + (n > 99 ? '99+' : n); b.classList.toggle('con-men', !!m);
   $('btnNovedades').classList.toggle('hay', !!n);
+  pintarAvisosBoton();
+  if ($('dlgAvisos').open) pintarAvisos();
   $('novPista').textContent = n ? `${pl(n, 'novedad', 'novedades')} desde tu última visita${m ? ` · te mencionaron ${m === 1 ? 'una vez' : m + ' veces'}` : ''}` : 'Sin cambios desde tu última visita';
+}
+function pintarAvisosBoton() {
+  const n = novedades.avisos?.length || 0, m = novedades.avisosMenciones?.length || 0, b = $('avBadge');
+  b.hidden = !n; b.textContent = (m ? '@ ' : '') + (n > 99 ? '99+' : n); b.classList.toggle('con-men', !!m);
+  $('btnAvisos').classList.toggle('hay', !!n);
+  $('avPista').textContent = n ? `${pl(n, 'aviso', 'avisos')} sin ver${m ? ' · te mencionan' : ''}` : 'Notas del equipo: vacaciones, guardias y recordatorios';
 }
 function avisarNovedades() {
   if (novedades.total && !novedades.menciones?.length) aviso(`${pl(novedades.total, 'novedad', 'novedades')} desde tu última visita · revisa el botón Novedades`);
@@ -6296,6 +6534,7 @@ function pintarNovedades() {
       <div class="nov-quien">${ico('usuario', 12)} por <b>${esc(e.autor)}</b> · ${haceLargo(e.fecha)}</div>
       <ul class="nov-cambios">${e.campos.map(c => `<li>${esc(c.etq)}: <s>${esc(valorBit(c.k, c.antes))}</s> → <b>${esc(valorBit(c.k, c.despues))}</b></li>`).join('')}</ul></li>`).join('')}</ul>`;
   const otrasNotas = n.notas.filter(x => !n.menciones?.includes(x));
+  if (novedades.avisos.length) h += `<h3 class="${novedades.avisosMenciones.length ? 'nov-h-men' : ''}">${ico('aviso', 15)} Avisos <span class="m-n">${novedades.avisos.length}</span></h3><ul class="nov-lista">${novedades.avisos.map(a => { const men = novedades.avisosMenciones.includes(a); return `<li class="nov-it ${men ? 'nov-men' : ''}" data-ir-avisos><div class="nov-top"><span class="nov-mark ${men ? 'nov-m-men' : 'nueva'}">${men ? '@ Mención' : 'Aviso'}</span><b>${esc(a.categoria)}</b></div><div class="nd nov-det"><b>${esc(a.autor)}</b> · ${haceLargo(a.fecha)}</div><div class="nov-nota">${textoConMenciones(a.texto, 220)}</div></li>`; }).join('')}</ul>`;
   if (otrasNotas.length) h += `<h3>${ico('nota', 15)} Notas nuevas <span class="m-n">${otrasNotas.length}</span></h3><ul class="nov-lista">${otrasNotas.map(x => notaNov(x, false)).join('')}</ul>`;
   $('novCont').innerHTML = h;
   $('novTodo').disabled = !n.total; $('novFiltrar').disabled = !(n.nuevas.length + n.cambios.length);
@@ -6328,6 +6567,7 @@ $('novCont').addEventListener('click', e => {
   if (v) { e.stopPropagation(); marcarVisto(+v.dataset.visto); pintarNovedades(); return; }
   const vn = e.target.closest('[data-visto-nota]');
   if (vn) { e.stopPropagation(); notasVistas.add(vn.dataset.vistoNota); guardarVisto(); render(); pintarNovedades(); return; }
+  if (e.target.closest('[data-ir-avisos]')) { $('dlgNov').close(); abrirAvisos(); return; }
   const na = e.target.closest('[data-nota-act]');
   if (na) { $('dlgNov').close(); abrirNotas(+na.dataset.notaAct); return; }
   const it = e.target.closest('[data-ir]');
@@ -6343,7 +6583,7 @@ function manualBase() {
   <h1>Manual de uso</h1>
   <p class="sub" style="color:var(--muted);margin:0">${NOMBRE_APP} · versión ${VERSION_TXT} · ${VERSION_FECHA}</p>
   <p class="sub" style="color:var(--muted)">MDexa: actividades de equipo en un archivo <code>.md</code> compartido.</p>
-  <nav>${['Para qué sirve', 'Primeros pasos', 'Trabajo en equipo', 'Actividades', 'Tamaños', 'Estados y colores', 'Editar en la tabla', 'Meta del proyecto', 'Filtros', 'Reporte', 'Archivos recientes', 'Formato del archivo', 'Atajos', 'Preguntas frecuentes', 'Favoritas', 'Panel de negocios', 'Íconos', 'Línea de tiempo', 'Tablero', 'Mis actividades', 'Calendario', 'Novedades', 'Notas', 'Bitácora', 'Respaldos', 'Nuevo sprint', 'Métricas', 'Selección múltiple', 'Versiones de MDexa', 'Gráfica de avance', 'Importar y exportar', 'Prioridad y etiquetas', 'Imágenes', 'Modo claro y oscuro', 'Dependencias', 'Subtareas', 'Deshacer', 'Columnas y negocios', 'Reporte semanal', 'Administrar etiquetas', 'Menciones', 'Actividades recurrentes', 'Modo presentación', 'Carga por persona', 'Exportar al calendario', 'Hitos y fases', 'Personalizar']
+  <nav>${['Para qué sirve', 'Primeros pasos', 'Trabajo en equipo', 'Actividades', 'Tamaños', 'Estados y colores', 'Editar en la tabla', 'Meta del proyecto', 'Filtros', 'Reporte', 'Archivos recientes', 'Formato del archivo', 'Atajos', 'Preguntas frecuentes', 'Favoritas', 'Panel de negocios', 'Íconos', 'Línea de tiempo', 'Tablero', 'Mis actividades', 'Calendario', 'Novedades', 'Notas', 'Bitácora', 'Respaldos', 'Nuevo sprint', 'Métricas', 'Selección múltiple', 'Versiones de MDexa', 'Gráfica de avance', 'Importar y exportar', 'Prioridad y etiquetas', 'Imágenes', 'Modo claro y oscuro', 'Dependencias', 'Subtareas', 'Deshacer', 'Columnas y negocios', 'Reporte semanal', 'Administrar etiquetas', 'Menciones', 'Actividades recurrentes', 'Modo presentación', 'Carga por persona', 'Exportar al calendario', 'Hitos y fases', 'Personalizar', 'Avisos']
     .map((s, i) => `<a href="#man-${i}">${s}</a>`).join('')}</nav>
 
   <h2 id="man-0">Para qué sirve</h2>
@@ -6977,7 +7217,7 @@ Object.entries({ btnAbrir: 'carpeta', btnNuevo: 'nuevo', btnRefrescar: 'refresca
   btnNuevaAct: 'mas', btnEliminarForm: 'basura', btnDuplicarForm: 'copiar', btnCancelar: 'x', btnOtra: 'mas', btnGuardarForm: 'check', mCancelar: 'x',
   abrirLimpiar: 'basura', abrirCancelar: 'x', abrirExplorar: 'buscar', repImprimir: 'impresora', repHtml: 'descargar', repMd: 'descargar',
   repCerrar: 'x', manImprimir: 'impresora', manCerrar: 'x', varVarias: 'lista',
-  btnNovedades: 'campana', novTodo: 'check', novFiltrar: 'buscar', novCerrar: 'x',
+  btnNovedades: 'campana', btnAvisos: 'aviso', novTodo: 'check', novFiltrar: 'buscar', novCerrar: 'x',
   btnNotasForm: 'nota', btnImgsForm: 'imagen', imgElegir: 'subir', imgCerrar: 'x', imgDarAcceso: 'carpeta', visorAbrir: 'archivo', notaAgregar: 'mas', notasCerrar: 'x',
   btnBitacora: 'reloj', btnHistForm: 'reloj', novBit: 'reloj', bitCsv: 'descargar', bitCerrar: 'x',
   btnMas: 'puntos', btnSprint: 'sprint', btnIcs: 'calendario', icsHacer: 'descargar', icsCancelar: 'x', btnPresentar: 'presentar', btnHitos: 'bandera', hitoGuardar: 'check', hitoNuevo: 'mas', hitosCerrar: 'x', presSalir: 'salir', btnAtajos: 'teclado', atjCerrar: 'x', btnSemanal: 'correo', btnRenNeg: 'lapiz', btnEtqAdmin: 'etiqueta', repSemanal: 'correo', semCopiar: 'copiar', semCorreo: 'correo', semCerrar: 'x', negCancelar: 'x', negHacer: 'check', etqAdmCerrar: 'x', masEtq: 'etiqueta', btnRespaldos: 'capas', btnImportar: 'subir', btnExportar: 'descargar', impElegir: 'archivo', impPlantilla: 'descargar', impCerrar: 'x', impCancelar: 'x', impHacer: 'check', expHacer: 'descargar', expCancelar: 'x', respCerrar: 'x', sCrear: 'check', sCancelar: 'x',
@@ -7044,7 +7284,16 @@ function renderCarga(lista, msgVacio) {
       <label>Capacidad por persona <input type="number" id="cgCap" min="1" max="80" step="1" value="${cargaCap}"> h/semana</label>
       <label>Semanas <select id="cgSem">${[4, 6, 8, 12].map(n => `<option ${n === cargaSem ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <span class="cg-ley"><i class="c1"></i>hasta 50%<i class="c2"></i>hasta 85%<i class="c3"></i>lleno<i class="c4"></i>saturado (más de ${cargaCap} h)</span>
-    </div>`;
+   <h2 id="man-47">Avisos del equipo</h2>
+  <p>Los <b>avisos</b> son notas globales del archivo: lo que todo el equipo debe saber y que no pertenece a una actividad. Se abren con el botón ${ico('aviso', 14)} <b>Avisos</b> de la barra superior.</p>
+  <ul>
+    <li>Cada aviso tiene una <b>categoría</b> libre (por ejemplo <i>Vacaciones</i> o <i>Guardias</i>), el texto, y fechas <b>Desde</b> y <b>Hasta</b> opcionales. Las categorías no se administran: nacen al escribirlas y desaparecen cuando se quedan sin avisos.</li>
+    <li>Escribe <b>@Nombre</b> para mencionar a alguien (por ejemplo, quién cubre la guardia): le aparece en <b>Novedades</b> y en el contador del botón.</li>
+    <li>Marca la casilla cuando esté <b>hecho</b>. Si pasa su fecha «hasta», se va solo a <b>vencidos</b>. Los hechos y vencidos se ven con <b>Ver hechos y vencidos</b>.</li>
+    <li>Se puede agregar, editar, marcar y eliminar <b>sin tomar el archivo</b>, mientras nadie más lo esté editando. Cada cambio queda en la bitácora.</li>
+    <li>Al crear un <b>Nuevo sprint</b> puedes copiar los avisos que siguen vigentes.</li>
+  </ul>
+   </div>`;
   if (!filas.length) html += `<div class="vacio">${ico('check', 24)}<p>No hay actividades abiertas${lista.length < actividades.length ? ' con los filtros actuales' : ''}.</p></div>`;
   else html += `<div class="cg-tabla-w"><table class="cg-tabla"><thead><tr><th>Responsable</th><th class="cg-atr" title="Debían terminar antes de esta semana">Atrasadas</th>
       ${semanas.map(l => `<th class="${l === lunesDe(h) ? 'hoy' : ''}">Sem. ${fmtSem(l)}</th>`).join('')}<th title="Después de la última semana mostrada">Después</th><th title="Sin fecha de inicio ni fin">Sin fecha</th></tr></thead><tbody>
@@ -7293,7 +7542,7 @@ document.addEventListener('keydown', e => {
 })();
 /* ============ Botón flotante (cuando la cabecera deja de verse) ============ */
 let flotFuera = false, flotAbierto = false, flotMas = false, flotPintado = 0;
-const FLOT_BOTONES = [['btnAbrir', 'Abrir'], ['btnRefrescar', 'Refrescar'], ['btnNovedades', 'Novedades'], ['btnBitacora', 'Bitácora'], ['btnHitos', 'Hitos'],
+const FLOT_BOTONES = [['btnAbrir', 'Abrir'], ['btnRefrescar', 'Refrescar'], ['btnNovedades', 'Novedades'], ['btnAvisos', 'Avisos'], ['btnBitacora', 'Bitácora'], ['btnHitos', 'Hitos'],
   ['btnReporte', 'Reporte'], ['btnManual', 'Manual'], ['btnMas', 'Más'], ['btnTema', 'Tema'], ['btnPantalla', 'Pantalla']];
 // El panel refleja la cabecera: mismo estado, y cada botón pulsa el original
 function pintarFlotante() {
@@ -7302,14 +7551,14 @@ function pintarFlotante() {
   if (!flotFuera) { flotAbierto = flotMas = false; return; }
   const cls = ['libre', 'mio', 'otro', 'solo'].find(c => b.classList.contains(c)) || 'libre';
   const corto = cls === 'mio' ? (modo === 'edicion' ? 'Editando' : 'Tomado') : cls === 'otro' ? candado?.usuario || '' : '';
-  const nov = $('novBadge'), globo = nov.hidden ? '' : `<span class="${nov.className}">${nov.textContent}</span>`;
+  const globoDe = id => { const x = $(id); return x.hidden ? '' : `<span class="${x.className}">${x.textContent}</span>`; }, globo = globoDe('novBadge');
   const icono = b.querySelector('.b-ico')?.innerHTML || '', txt = b.querySelector('.est-txt'), acc = b.querySelector('.est-acc');
   el.className = 'flot ' + cls;
   el.innerHTML = (flotAbierto ? `<div class="flot-panel" role="dialog" aria-label="Estado y acciones">
       <div class="flot-cab">${icono}<div title="${esc(txt?.title || '')}">${txt?.innerHTML || ''}</div></div>
       ${acc ? `<div class="flot-acc">${[...acc.children].map((x, i) => `<button type="button" class="${x.className}" data-flot-acc="${i}" ${x.disabled ? 'disabled' : ''} title="${esc(x.title)}" aria-label="${esc(x.getAttribute('aria-label') || x.textContent.trim())}">${x.innerHTML}</button>`).join('')}</div>` : ''}
       ${modo === 'edicion' ? `<button type="button" class="prim flot-nueva" data-flot="btnNuevaAct">${ico('mas')} Nueva actividad</button>` : ''}
-      <div class="flot-rej">${FLOT_BOTONES.map(([id, t]) => { const o = $(id); return `<button type="button" data-flot="${id}" ${o.disabled ? 'disabled' : ''} ${id === 'btnMas' ? `aria-expanded="${flotMas}"` : ''}>${o.querySelector(':scope>svg')?.outerHTML || ico(id === 'btnNovedades' ? 'campana' : 'puntos')}<span>${t}</span>${id === 'btnNovedades' ? globo : ''}</button>`; }).join('')}</div>
+      <div class="flot-rej">${FLOT_BOTONES.map(([id, t]) => { const o = $(id); return `<button type="button" data-flot="${id}" ${o.disabled ? 'disabled' : ''} ${id === 'btnMas' ? `aria-expanded="${flotMas}"` : ''}>${o.querySelector(':scope>svg')?.outerHTML || ico(id === 'btnNovedades' ? 'campana' : id === 'btnAvisos' ? 'aviso' : 'puntos')}<span>${t}</span>${id === 'btnNovedades' ? globo : id === 'btnAvisos' ? globoDe('avBadge') : ''}</button>`; }).join('')}</div>
       ${flotMas ? `<div class="flot-mas">${[...$('menuMas').querySelectorAll('button')].map(o => `<button type="button" data-flot="${o.id}" title="${esc(o.querySelector('.menu-desc')?.textContent || '')}">${esc(o.querySelector('b')?.textContent || '')}</button>`).join('')}</div>` : ''}
       <button type="button" class="flot-arriba" data-flot-arriba>${ico('subir', 14)} Volver arriba</button>
     </div>` : '')

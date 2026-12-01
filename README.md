@@ -63,6 +63,7 @@ Para equipos de 2 a 15 personas que llevan sus pendientes en Excel, en notas sue
 | **Describir cada actividad** | Negocio, responsable, tamaño, prioridad, fechas, estado, etiquetas de color, subtareas, notas con `@menciones`, imágenes, dependencias entre actividades y repetición automática |
 | **Planear por hitos y fases** | Entregables con fecha y descripción, de uno o varios negocios; sus actividades entran solas, con avance y estado (en tiempo, en riesgo, vencido o cumplido) |
 | **Trabajar en equipo sin servidor** | Quien edita "toma" el archivo y los demás lo ven en solo lectura; la barra superior cambia de color según quién lo tiene (y se vuelve un botón flotante al bajar); los cambios ajenos aparecen solos y se resumen en **Novedades** |
+| **Avisar al equipo** | **Avisos**: notas globales con categoría libre (Vacaciones, Guardias…), fechas, `@menciones` y marca de hecho; todos las ven y los mencionados se enteran por **Novedades** |
 | **Dar seguimiento** | Avance contra la meta del proyecto con gráfica y proyección de la fecha de término, bitácora de quién cambió qué, respaldos restaurables, deshacer y rehacer |
 | **Reportar** | Reporte completo (pantalla, PDF, `.html` o `.md`), reporte semanal listo para pegar en un correo y modo **Presentar** para las juntas |
 | **Mover datos** | Importar desde Excel o CSV, exportar a CSV, exportar fechas al calendario (`.ics` para Outlook, Google o Apple), crear un sprint nuevo a partir del actual |
@@ -155,6 +156,18 @@ Los hitos se ven en la **Línea de tiempo** y el **Calendario** (arrástralos pa
   </tr>
 </table>
 
+### Avisos del equipo
+
+El botón **Avisos** de la barra superior abre un tablón de notas globales, para lo que todos deben saber y no pertenece a una actividad: vacaciones del equipo, quién tiene la guardia, cambios de horario…
+
+- Cada aviso tiene una **categoría** libre (nacen al escribirlas y se van cuando no quedan avisos), fechas **desde** y **hasta** opcionales y `@menciones`.
+- Se marcan como **hechos**; al pasar su fecha «hasta» se van solos a *vencidos*.
+- Se agregan y editan **sin tomar el archivo**, mientras nadie más lo edite, y quedan en la bitácora.
+- Los avisos nuevos (y los que te mencionan) salen en el contador del botón y en **Novedades**.
+- Al crear un **Nuevo sprint** puedes copiar los avisos que siguen vigentes.
+
+![Avisos del equipo agrupados por categoría](docs/capturas/avisos.png)
+
 ### El botón flotante
 
 Cuando bajas y la barra superior deja de verse, aparece en la esquina un botón del color del estado. Abre un panel con quién edita, tomar o soltar el archivo, **Nueva actividad**, todos los botones de la barra y **Volver arriba**.
@@ -240,6 +253,7 @@ Un `.md` normal: encabezado con el proyecto y la meta, una tabla de actividades 
 - #2 | 2026-10-20T15:30:00.000Z | Luis | Falta el logo final. @Ana ¿lo tienes?
 ```
 
+- Los avisos del equipo van en `## Avisos` (`- A1 | categoría | desde | hasta | autor | fecha y hora | pendiente o hecha | texto`), sin cambiar la versión del formato: las versiones anteriores la conservan sin tocarla.
 - Los hitos van en `## Hitos` (`- H1 | fecha | nombre | negocio; negocio | cumplido | descripción`) y la tabla gana la columna `Hito`. Un archivo con hitos se guarda con el formato **19**: las versiones anteriores a la 1.35.0 lo abren en solo lectura. Sin hitos, el formato sigue siendo el 18.
 - El color elegido para un hito va aparte, en `## Colores de hitos` (`- H1 | morado`); las versiones que no lo conocen lo conservan.
 - El orden y el historial van en `## Dependencias de hitos` (`- H2 | H1`) y `## Historial de hitos` (`- H1 | fecha y hora | quién | antes → después`); las versiones anteriores las conservan, pero no anotan cambios.

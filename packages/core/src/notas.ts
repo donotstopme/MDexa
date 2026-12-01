@@ -49,7 +49,7 @@ const normCh = (ch: string) => { const n = ch.normalize('NFD').replace(/[̀-ͯ]/
 const normTxt = (t: string) => [...String(t)].map(normCh).join('');
 
 export function personasConocidas(d: Documento, usuario = ''): string[] {
-  return unicos([usuario, ...d.actividades.map(a => a.responsable), ...d.notas.map(n => n.autor), ...d.bitacora.map(e => e.autor)]
+  return unicos([usuario, ...d.actividades.map(a => a.responsable), ...d.notas.map(n => n.autor), ...d.avisos.map(a => a.autor), ...d.bitacora.map(e => e.autor)]
     .filter(x => x && x !== 'Sin nombre')).sort((a, b) => a.localeCompare(b, 'es'));
 }
 

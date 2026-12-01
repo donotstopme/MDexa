@@ -41,6 +41,8 @@ export interface Meta {
 
 export interface Candado { usuario: string; desde: string; latido: string }
 export interface Nota { act: number; fecha: string; autor: string; texto: string }
+/** Nota global del equipo: categoría libre, fechas opcionales y marca de hecho */
+export interface Aviso { id: number; categoria: string; texto: string; desde: string; hasta: string; autor: string; fecha: string; hecha: boolean }
 export interface Imagen { act: number; fecha: string; autor: string; nombre: string; archivo: string }
 
 export interface CampoBit { k: string; etq: string; antes: string; despues: string }
@@ -66,4 +68,5 @@ export interface Documento {
   coloresEtq: Record<string, ColorEtiqueta>;
   imagenes: Imagen[];
   hitos: Hito[];
+  avisos: Aviso[];
 }

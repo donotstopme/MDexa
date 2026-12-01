@@ -14,6 +14,8 @@ export interface Props {
   estado?: React.ReactNode;
   titulo: string; archivo: string; usuario: string; hayArchivo: boolean;
   novedades: number; menciones: number; tema: Tema;
+  /** Avisos del tablón sin ver, y si alguno te menciona */
+  avisos?: number; avisosMen?: boolean; onAvisos?(): void;
   onAbrir(): void; onRefrescar(): void; onNovedades(): void; onBitacora(): void; onHitos?(): void; logo?: string; onReporte(): void; onManual(): void; onTema(t: Tema): void; onUsuario(): void;
   extras: { titulo: string; desc: string; onClick(): void }[];
   version?: string;
@@ -63,6 +65,10 @@ export function Cabecera(p: Props) {
         <button className={p.novedades ? 'hay' : ''} aria-label="Novedades" onClick={p.onNovedades}>
           <Ico n="campana" />{p.novedades > 0 && <span className={`nov-badge ${p.menciones ? 'con-men' : ''}`}>{(p.menciones ? '@ ' : '') + (p.novedades > 99 ? '99+' : p.novedades)}</span>}
           <Pista t="Novedades" d={p.novedades ? `${p.novedades} ${p.novedades === 1 ? 'novedad' : 'novedades'} desde tu última visita${p.menciones ? ` · te mencionaron ${p.menciones === 1 ? 'una vez' : `${p.menciones} veces`}` : ''}` : 'Sin cambios desde tu última visita'} />
+        </button>
+        <button className={p.avisos ? 'hay' : ''} onClick={p.onAvisos} aria-label="Avisos" disabled={!p.hayArchivo}>
+          <Ico n="aviso" />{!!p.avisos && <span className={`nov-badge ${p.avisosMen ? 'con-men' : ''}`}>{(p.avisosMen ? '@ ' : '') + (p.avisos > 99 ? '99+' : p.avisos)}</span>}
+          <Pista t="Avisos" d={p.avisos ? `${p.avisos} ${p.avisos === 1 ? 'aviso' : 'avisos'} sin ver${p.avisosMen ? ' · te mencionan' : ''}` : 'Notas del equipo: vacaciones, guardias y recordatorios'} />
         </button>
         <button onClick={p.onBitacora} aria-label="Bitácora" disabled={!p.hayArchivo}><Ico n="reloj" /><Pista t="Bitácora" d="Quién cambió qué y cuándo" /></button>
         <button onClick={p.onHitos} aria-label="Hitos" disabled={!p.hayArchivo}><Ico n="bandera" /><Pista t="Hitos" d="Fechas, avance y estado de los hitos y fases" /></button>

@@ -1,5 +1,6 @@
 import { CAMPOS_NOV } from './constantes';
-import type { Actividad, Documento, Nota } from './tipos';
+import type { Actividad, Aviso, Documento, Nota } from './tipos';
+import { estadoAviso, firmaAviso } from './avisos';
 import { mencionaA, personasConocidas } from './notas';
 import { foto, type Foto } from './sesion';
 
@@ -13,14 +14,17 @@ export interface Novedades {
   /** Notas de otras personas que aún no has visto (más recientes primero) */
   notas: Nota[];
   menciones: Nota[];
+  /** Avisos del tablón que aún no has visto (nuevos o editados) y no están hechos ni vencidos */
+  avisos: Aviso[];
+  avisosMenciones: Aviso[];
   total: number;
   /** Por actividad: qué cambió desde tu última visita */
   porId: Record<number, { tipo: 'nueva' | 'cambio'; campos: CampoCambiado[] }>;
 }
-export const sinNovedades = (): Novedades => ({ nuevas: [], cambios: [], borradas: [], notas: [], menciones: [], total: 0, porId: {} });
+export const sinNovedades = (): Novedades => ({ nuevas: [], cambios: [], borradas: [], notas: [], menciones: [], avisos: [], avisosMenciones: [], total: 0, porId: {} });
 
 /** Qué cambió respecto a lo que viste la última vez (`visto`). Tus propios cambios no cuentan. */
-export function calcularNovedades(doc: Documento, visto: Foto | null, notasVistas: Set<string>, usuario: string): Novedades {
+export function calcularNovedades(doc: Documento, visto: Foto | null, notasVistas: Set<string>, usuario: string, avisosVistos: Set<string> = new Set(), hoyStr?: string): Novedades {
   const r = sinNovedades();
   if (!visto) return r;
   const actual = foto(doc.actividades, doc.hitos);
@@ -35,7 +39,9 @@ export function calcularNovedades(doc: Documento, visto: Foto | null, notasVista
   r.notas = doc.notas.filter(n => ids.has(n.act) && n.autor !== usuario && !notasVistas.has(claveNota(n))).sort((a, b) => b.fecha.localeCompare(a.fecha));
   const personas = personasConocidas(doc, usuario);
   r.menciones = r.notas.filter(n => mencionaA(n, usuario, personas));
-  r.total = r.nuevas.length + r.cambios.length + r.borradas.length + r.notas.length;
+  r.avisos = doc.avisos.filter(a => estadoAviso(a, hoyStr) === 'vigente' && !avisosVistos.has(firmaAviso(a)));
+  r.avisosMenciones = r.avisos.filter(a => mencionaA({ act: 0, fecha: a.fecha, autor: a.autor, texto: a.texto }, usuario, personas));
+  r.total = r.nuevas.length + r.cambios.length + r.borradas.length + r.notas.length + r.avisos.length;
   return r;
 }
 

@@ -7,9 +7,9 @@ const valorNov = (k: string, v: string) => (!v ? '—' : k === 'inicio' || k ===
 const valorBit = (k: string, v: string) => (!v ? '—' : ['inicio', 'fin', 'metaInicio', 'metaFin'].includes(k) && /^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtTxt(v) : v);
 
 /** Ventana de novedades: lo que otras personas cambiaron o comentaron desde tu última visita */
-export function DialogoNovedades({ doc, nov, usuario, vistoFecha, acc, onVisto, onNotaVista, onTodo, onSoloNovedades, onBitacora, onCerrar }: {
+export function DialogoNovedades({ doc, nov, usuario, vistoFecha, acc, onVisto, onNotaVista, onTodo, onSoloNovedades, onBitacora, onCerrar, onAvisos }: {
   doc: Documento; nov: Novedades; usuario: string; vistoFecha: string;
-  acc: { ir(id: number): void; notas(id: number): void }; onVisto(id: number): void; onNotaVista(n: Nota): void; onTodo(): void; onSoloNovedades(): void; onBitacora(): void; onCerrar(): void;
+  acc: { ir(id: number): void; notas(id: number): void }; onVisto(id: number): void; onNotaVista(n: Nota): void; onTodo(): void; onSoloNovedades(): void; onBitacora(): void; onCerrar(): void; onAvisos?(): void;
 }) {
   const personas = personasConocidas(doc, usuario);
   const fmtV = (k: string, v: string) => (k === 'estado' ? <span className={`es-${colorEstado(v || 'Backlog')}`}>{v || 'Backlog'}</span> : <>{valorNov(k, v)}</>);
@@ -48,6 +48,15 @@ export function DialogoNovedades({ doc, nov, usuario, vistoFecha, acc, onVisto, 
       <div className="nov-cont">
         {!nov.total && <div className="vacio"><Ico n="check" t={26} /><p>Estás al día.</p></div>}
         {nov.menciones.length > 0 && <><h3 className="nov-h-men"><Ico n="arroba" t={15} /> Te mencionaron <span className="m-n">{nov.menciones.length}</span></h3><ul className="nov-lista">{nov.menciones.map(x => notaNov(x, true))}</ul></>}
+        {nov.avisos.length > 0 && <><h3 className={nov.avisosMenciones.length ? 'nov-h-men' : ''}><Ico n="aviso" t={15} /> Avisos <span className="m-n">{nov.avisos.length}</span></h3><ul className="nov-lista">{nov.avisos.map(a => {
+          const txt = a.texto.length > 220 ? a.texto.slice(0, 220) + '…' : a.texto, men = nov.avisosMenciones.includes(a);
+          return (
+            <li key={a.id} className={`nov-it ${men ? 'nov-men' : ''}`} onClick={() => { onCerrar(); onAvisos?.(); }}>
+              <div className="nov-top"><span className={`nov-mark ${men ? 'nov-m-men' : 'nueva'}`}>{men ? '@ Mención' : 'Aviso'}</span><b>{a.categoria}</b></div>
+              <div className="nd nov-det"><b>{a.autor}</b> · {haceLargo(a.fecha)}</div>
+              <div className="nov-nota">{mencionesEn(txt, personas).length ? <span className="mencion">{txt}</span> : txt}</div>
+            </li>);
+        })}</ul></>}
         {nov.cambios.length > 0 && <><h3><Ico n="lapiz" t={15} /> Modificadas <span className="m-n">{nov.cambios.length}</span></h3><ul className="nov-lista">{nov.cambios.map(c =>
           item(c.a, 'cambio', <ul className="nov-cambios">{c.campos.map(x => <li key={x.k}>{CAMPOS_NOV[x.k]}: <s>{fmtV(x.k, x.antes)}</s> → <b>{fmtV(x.k, x.despues)}</b></li>)}</ul>))}</ul></>}
         {nov.nuevas.length > 0 && <><h3><Ico n="mas" t={15} /> Nuevas <span className="m-n">{nov.nuevas.length}</span></h3><ul className="nov-lista">{nov.nuevas.map(a => item(a, 'nueva'))}</ul></>}

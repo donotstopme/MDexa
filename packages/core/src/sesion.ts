@@ -109,15 +109,15 @@ export function actividadNueva(doc: Pick<Documento, 'actividades' | 'bitacora' |
 
 /* ============ Deshacer / rehacer ============ */
 
-export interface Instantanea { actividades: Actividad[]; proyecto: string; inicio: string; fin: string; coloresEtq: Documento['coloresEtq']; hitos: Documento['hitos'] }
+export interface Instantanea { actividades: Actividad[]; proyecto: string; inicio: string; fin: string; coloresEtq: Documento['coloresEtq']; hitos: Documento['hitos']; avisos: Documento['avisos'] }
 export interface Historial { pasadas: { s: Instantanea; d: string }[]; futuras: { s: Instantanea; d: string }[]; previa: Instantanea | null }
 export const MAX_DESHACER = 50;
 export const historialVacio = (): Historial => ({ pasadas: [], futuras: [], previa: null });
 
 export const instantanea = (d: Documento): Instantanea =>
-  ({ actividades: d.actividades, proyecto: d.meta.proyecto, inicio: d.meta.inicio, fin: d.meta.fin, coloresEtq: d.coloresEtq, hitos: d.hitos });
+  ({ actividades: d.actividades, proyecto: d.meta.proyecto, inicio: d.meta.inicio, fin: d.meta.fin, coloresEtq: d.coloresEtq, hitos: d.hitos, avisos: d.avisos });
 export const aplicarInstantanea = (d: Documento, s: Instantanea): Documento =>
-  ({ ...d, actividades: s.actividades, coloresEtq: s.coloresEtq, hitos: s.hitos, meta: { ...d.meta, proyecto: s.proyecto, inicio: s.inicio, fin: s.fin } });
+  ({ ...d, actividades: s.actividades, coloresEtq: s.coloresEtq, hitos: s.hitos, avisos: s.avisos, meta: { ...d.meta, proyecto: s.proyecto, inicio: s.inicio, fin: s.fin } });
 const igual = (a: Instantanea, b: Instantanea) => JSON.stringify(a) === JSON.stringify(b);
 
 export function describirCambio(antes: Instantanea, despues: Instantanea): string {
@@ -125,7 +125,7 @@ export function describirCambio(antes: Instantanea, despues: Instantanea): strin
   const nuevas = [...D.keys()].filter(k => !A.has(k)), borradas = [...A.keys()].filter(k => !D.has(k));
   const cambiadas = [...D.keys()].filter(k => A.has(k) && JSON.stringify(A.get(k)) !== JSON.stringify(D.get(k)));
   const nom = (x: Actividad) => `«${String(x.actividad).split('\n')[0].slice(0, 40)}»`, total = nuevas.length + borradas.length + cambiadas.length;
-  if (!total) return JSON.stringify(antes.hitos) !== JSON.stringify(despues.hitos) ? 'el cambio en los hitos' : 'el cambio en la meta o en los colores';
+  if (!total) return JSON.stringify(antes.hitos) !== JSON.stringify(despues.hitos) ? 'el cambio en los hitos' : JSON.stringify(antes.avisos) !== JSON.stringify(despues.avisos) ? 'el cambio en los avisos' : 'el cambio en la meta o en los colores';
   if (total === 1) return nuevas.length ? `agregar ${nom(D.get(nuevas[0])!)}` : borradas.length ? `eliminar ${nom(A.get(borradas[0])!)}` : `el cambio en ${nom(D.get(cambiadas[0])!)}`;
   return [nuevas.length && pl(nuevas.length, 'agregada', 'agregadas'), borradas.length && pl(borradas.length, 'eliminada', 'eliminadas'), cambiadas.length && pl(cambiadas.length, 'cambiada', 'cambiadas')].filter(Boolean).join(', ');
 }

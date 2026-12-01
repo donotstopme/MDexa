@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ESTADOS, EST, fechasSprintSugeridas, negocioDe, nombreSprintSugerido, seleccionSprint, unicos, type Documento, type OpcionesSprint } from '@mdexa/core';
+import { ESTADOS, EST, estadoAviso, fechasSprintSugeridas, negocioDe, nombreSprintSugerido, seleccionSprint, unicos, type Documento, type OpcionesSprint } from '@mdexa/core';
 import { Ico } from '../original/iconos';
 import { colorEstado } from '../original/piezas';
 import { Dialogo } from './Dialogo';
@@ -11,9 +11,9 @@ export function DialogoSprint({ doc, archivo, hoy, onCrear, onCerrar }: { doc: D
   const fechas = fechasSprintSugeridas(doc.meta, hoy), negocios = useMemo(() => unicos(doc.actividades.map(negocioDe)), [doc]);
   const [nombre, setNombre] = useState(nombreSprintSugerido(doc.meta.proyecto, archivo)), [inicio, setInicio] = useState(fechas.inicio), [fin, setFin] = useState(fechas.fin);
   const [estados, setEstados] = useState<string[]>(['Backlog', 'Planeado', 'En progreso']), [negs, setNegs] = useState<string[]>(negocios);
-  const [notas, setNotas] = useState(true), [quitarFechas, setQuitarFechas] = useState(false), [reiniciar, setReiniciar] = useState(false);
-  const o: OpcionesSprint = { nombre: nombre.trim(), inicio, fin, estados, negocios: negs, notas, quitarFechas, reiniciar };
-  const l = seleccionSprint(doc, o), nNotas = doc.notas.filter(x => l.some(a => a.id === x.act)).length;
+  const [notas, setNotas] = useState(true), [avisos, setAvisos] = useState(true), [quitarFechas, setQuitarFechas] = useState(false), [reiniciar, setReiniciar] = useState(false);
+  const o: OpcionesSprint = { nombre: nombre.trim(), inicio, fin, estados, negocios: negs, notas, avisos, quitarFechas, reiniciar };
+  const l = seleccionSprint(doc, o), nNotas = doc.notas.filter(x => l.some(a => a.id === x.act)).length, nAvisos = doc.avisos.filter(a => estadoAviso(a, hoy) === 'vigente').length;
   const alt = (lista: string[], v: string) => (lista.includes(v) ? lista.filter(x => x !== v) : [...lista, v]);
   const enviar = (e: React.FormEvent) => {
     e.preventDefault();
@@ -40,6 +40,7 @@ export function DialogoSprint({ doc, archivo, hoy, onCrear, onCerrar }: { doc: D
             <label key={n} className="check s-ck"><input type="checkbox" checked={negs.includes(n)} onChange={() => setNegs(alt(negs, n))} />{n}<span className="nd">{doc.actividades.filter(a => negocioDe(a) === n).length}</span></label>))}</div></div>
         <div className="s-sec"><div className="s-tit">Opciones</div><div className="s-opc">
           <label className="check"><input type="checkbox" checked={notas} onChange={e => setNotas(e.target.checked)} /> Copiar sus notas</label>
+          {nAvisos > 0 && <label className="check"><input type="checkbox" checked={avisos} onChange={e => setAvisos(e.target.checked)} /> Copiar los avisos vigentes del equipo <span className="nd">({nAvisos})</span></label>}
           <label className="check"><input type="checkbox" checked={quitarFechas} onChange={e => setQuitarFechas(e.target.checked)} /> Quitar fechas de inicio y fin para volver a planearlas</label>
           <label className="check"><input type="checkbox" checked={reiniciar} onChange={e => setReiniciar(e.target.checked)} /> Regresar las "En progreso" a "Planeado"</label></div></div>
         <div className="s-resumen">{l.length

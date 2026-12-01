@@ -177,6 +177,31 @@
   .ms-fecha input[type=number]{width:76px}
   .ms-fecha button{margin-left:auto;padding:5px 12px;font-size:13px}
   .ms-ayuda{font-size:11.5px;color:var(--muted);padding:0 6px 6px 58px}
+  /* ---- Avisos: notas globales del equipo ---- */
+  .av-cont{display:flex;flex-direction:column;gap:14px}
+  .av-filtros{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+  .av-cats{display:flex;flex-wrap:wrap;gap:6px}
+  .av-cat{padding:4px 11px;font-size:13px;border-radius:99px;background:var(--bg);gap:6px}
+  .av-cat.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .av-cat.on .nd{color:rgba(255,255,255,.85)}
+  .av-form{border:1px solid var(--line2);border-radius:12px;padding:12px 14px;background:var(--bg)}
+  .av-form h3{margin:0 0 4px;font-size:15px}
+  .av-form .grid{margin:8px 0 10px}
+  .av-form .men-sug{bottom:auto;top:calc(100% + 4px);max-width:340px;z-index:5}
+  .av-fechas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .av-grupo h3{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:14px}
+  .av-fila{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);margin-bottom:6px}
+  .av-fila.me-mencionan{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--card))}
+  .av-fila.av-hecho .av-txt,.av-fila.av-vencido .av-txt{color:var(--muted)}
+  .av-fila.av-hecho .av-txt{text-decoration:line-through}
+  .av-fila.av-vencido,.av-fila.av-hecho{background:var(--bg)}
+  .av-ok{width:17px;height:17px;margin:2px 0 0;accent-color:var(--ok);flex-shrink:0}
+  .av-cuerpo{flex:1;min-width:0}
+  .av-txt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14.5px;line-height:1.45}
+  .av-meta{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:5px;font-size:12px}
+  .av-fecha{display:inline-flex;align-items:center;gap:4px;font-weight:600}
+  .av-avatar{width:18px;height:18px;font-size:9px}
+  .av-acc{display:flex;gap:4px;flex-shrink:0}
   /* ---- Duplicar ---- */
   .ms-dup{display:flex;flex-direction:column;gap:5px;width:300px;max-width:100%;padding:0 6px 4px}
   .ms-dup-tit{font-size:12px;font-weight:600;color:var(--muted)}
@@ -496,8 +521,8 @@
   }
 
   .buscar{position:relative;flex:1.5;min-width:170px}
-  .buscar>svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
-  .buscar input{padding-left:34px}
+  .buscar>svg{position:absolute;left:9px;width:15px;height:15px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+  .buscar input{padding:5px 8px 5px 30px;font-size:13px}
   .ico-btn{padding:5px 7px}
   .b-ico{display:flex;flex-shrink:0;color:var(--muted)}
   .banner.libre .b-ico{color:var(--accent)} .banner.otro .b-ico{color:var(--warn)} .banner.mio .b-ico{color:var(--ok)}
@@ -667,19 +692,20 @@
   .ritmo{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid currentColor;margin-top:12px}
 
   /* Tabla */
-  /* Barra en dos secciones separadas por una línea punteada: vistas, búsqueda, opciones y «Nueva» en un renglón · filtros */
+  /* Barra en dos secciones: vistas, búsqueda, opciones y «Nueva» en un renglón · filtros */
   .filtros{margin-bottom:12px}
-  .f-sec{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 0}
+  .f-sec{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 0}
   .f-sec:first-child{padding-top:0}
   .f-sec:last-child{padding-bottom:0}
-  .f-sec+.f-sec{border-top:2px dashed var(--line2)}
   .f-linea{display:flex;flex-wrap:wrap;gap:8px;align-items:center;width:100%}
   .f-linea>.buscar{flex:1 1 90px;min-width:90px;max-width:none}
   /* Sólo la vista activa muestra su nombre; las demás, el ícono (el nombre sale al pasar el cursor) */
-  .f-linea>.seg button{padding:6px 9px}
+  .f-linea>.seg button{padding:4px 9px}
+  .f-linea>.f-fin,.f-linea>.f-ico{padding-top:5px;padding-bottom:5px;font-size:13.5px}
+  .f-linea>.f-fin svg{width:15px;height:15px}
   .f-linea>.seg button:not(.on) span{display:none}
   .f-linea .check select{width:auto}
-  .f-sec>.msel{flex:1 1 130px;min-width:110px;max-width:250px}
+  .f-sec>.msel{flex:1 1 112px;min-width:96px;max-width:230px}
   .f-linea>.f-fin{margin-left:auto}
   .f-linea>.f-ico{padding:7px 10px;align-self:stretch}
   .f-linea>select{flex:0 0 auto;min-width:0;width:auto}
@@ -907,7 +933,7 @@
   .etq-crear{display:flex;align-items:center;gap:6px;width:100%;justify-content:flex-start;background:transparent;border:0;padding:6px 4px;font-size:13px;color:var(--text)}
   .etq-crear:hover{background:var(--bg)}
   .etq-ayuda{font-size:11.5px;color:var(--muted);margin:6px 4px 0}
-  .msel-btn{width:100%;min-width:0;overflow:hidden;justify-content:space-between;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-weight:400;color:var(--text);text-align:left}
+  .msel-btn{width:100%;min-width:0;overflow:hidden;justify-content:space-between;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font-size:13px;font-weight:400;color:var(--text);text-align:left}
   .msel-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .msel-car{color:var(--muted);font-size:12px;flex:none}
   .msel.activo .msel-btn{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--bg));color:var(--accent);font-weight:600}

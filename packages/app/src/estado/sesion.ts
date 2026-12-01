@@ -1,4 +1,4 @@
-import {
+import { firmaAviso,
   agregarImagenes, carpetaImagenes, filtrarImagenes, nombreVisible, quitarImagen, rutaImagen,
   absorberPropios, calcularNovedades, claveNota, compararRespaldo, hashTxt, restaurarRespaldo, sinCandado, sinNovedades,
   type Novedades, type Respaldo, candadoNuevo, decidirEscritura, decidirToma, deshacer, foto, historialVacio, parseMD, puedeSoltar, rehacer,
@@ -67,6 +67,9 @@ export class Sesion {
   private visto: Foto | null = null;
   private vistoFecha = '';
   private notasVistas = new Set<string>();
+  /** Avisos del tablón que ya viste (por firma) y los que había en el último estado conocido del archivo */
+  private avisosVistos = new Set<string>();
+  private firmasAvisos = new Set<string>();
   private inicioVisita = 0;
   private mencionesAvisadas = new Set<string>();
   private ultimoRespaldoT = 0;
@@ -86,7 +89,7 @@ export class Sesion {
 
   private aplicar(texto: string, nombre = this.estado.nombre): Documento {
     const doc = parseMD(texto);
-    this.textoCargado = texto; this.previo = foto(doc.actividades, doc.hitos);
+    this.textoCargado = texto; this.previo = foto(doc.actividades, doc.hitos); this.firmasAvisos = new Set(doc.avisos.map(firmaAviso));
     this.historial = registrarDeshacer(historialVacio(), doc);   // estado base: el primer cambio también se puede deshacer
     this.set({ doc, nombre, masNuevo: (doc.meta.version || 0) > VERSION_MDEXA, error: '', pendiente: '' });
     this.flags();
@@ -390,6 +393,9 @@ export class Sesion {
       for (const id of Object.keys(r.previo).map(Number)) if (JSON.stringify(r.previo[id]) !== JSON.stringify(this.previo[id])) this.visto[id] = r.previo[id];
       for (const id of Object.keys(this.previo).map(Number)) if (!r.previo[id]) delete this.visto[id];
     }
+    // Tus propios avisos (nuevos o editados) tampoco son novedades
+    for (const a of r.doc.avisos) { const k = firmaAviso(a); if (!this.firmasAvisos.has(k)) this.avisosVistos.add(k); }
+    this.firmasAvisos = new Set(r.doc.avisos.map(firmaAviso));
     this.previo = r.previo;
     this.set({ doc: r.doc });
     this.guardarVisto(); this.recalcular();
@@ -433,17 +439,18 @@ export class Sesion {
   private claveVisto = () => `visto|${this.estado.nombre}`;
   private guardarVisto() {
     if (!this.estado.nombre || !this.visto) return;
-    void this.local.set(this.claveVisto(), { fecha: this.vistoFecha, acts: this.visto, notas: [...this.notasVistas] });
+    void this.local.set(this.claveVisto(), { fecha: this.vistoFecha, acts: this.visto, notas: [...this.notasVistas], avisos: [...this.avisosVistos] });
   }
   private async cargarVisto(nombre: string) {
-    const v = await this.local.get<{ fecha: string; acts: Foto; notas?: string[] }>(`visto|${nombre}`);
+    const v = await this.local.get<{ fecha: string; acts: Foto; notas?: string[]; avisos?: string[] }>(`visto|${nombre}`);
     const doc = this.estado.doc;
     if (!doc) return;
     if (v?.acts) {
       this.visto = v.acts; this.vistoFecha = v.fecha;
       this.notasVistas = new Set(v.notas || doc.notas.filter(n => n.fecha <= v.fecha).map(claveNota));
+      this.avisosVistos = new Set(v.avisos ?? doc.avisos.map(firmaAviso));   // sin datos (versión anterior): lo que ya había cuenta como visto
     } else {   // primera vez con este archivo: lo que hay ahora es la base, sin novedades
-      this.visto = foto(doc.actividades, doc.hitos); this.vistoFecha = new Date().toISOString(); this.notasVistas = new Set(doc.notas.map(claveNota));
+      this.visto = foto(doc.actividades, doc.hitos); this.vistoFecha = new Date().toISOString(); this.notasVistas = new Set(doc.notas.map(claveNota)); this.avisosVistos = new Set(doc.avisos.map(firmaAviso));
       this.guardarVisto();
     }
     this.inicioVisita = Date.now(); this.mencionesAvisadas = new Set();
@@ -452,9 +459,15 @@ export class Sesion {
   }
   private recalcular() {
     const { doc, usuario } = this.estado;
-    this.set({ novedades: doc ? calcularNovedades(doc, this.visto, this.notasVistas, usuario) : sinNovedades() });
+    this.set({ novedades: doc ? calcularNovedades(doc, this.visto, this.notasVistas, usuario, this.avisosVistos) : sinNovedades() });
   }
   private avisarMenciones() {
+    const enAvisos = this.estado.novedades.avisosMenciones.filter(a => !this.mencionesAvisadas.has('aviso|' + firmaAviso(a)));
+    if (enAvisos.length) {
+      enAvisos.forEach(a => this.mencionesAvisadas.add('aviso|' + firmaAviso(a)));
+      this.ui.avisar(enAvisos.length === 1 ? `@ ${enAvisos[0]!.autor} te mencionó en un aviso (${enAvisos[0]!.categoria}) · revisa Avisos` : `@ Te mencionaron en ${enAvisos.length} avisos · revisa Avisos`);
+      return;
+    }
     const nuevas = this.estado.novedades.menciones.filter(n => !this.mencionesAvisadas.has(claveNota(n)));
     if (!nuevas.length) return;
     nuevas.forEach(n => this.mencionesAvisadas.add(claveNota(n)));
@@ -465,9 +478,16 @@ export class Sesion {
     const doc = this.estado.doc;
     if (!doc || !this.visto) return;
     const actual = foto(doc.actividades, doc.hitos);
-    if (id === null) { this.visto = actual; this.vistoFecha = new Date().toISOString(); this.notasVistas = new Set(doc.notas.map(claveNota)); }
+    if (id === null) { this.visto = actual; this.vistoFecha = new Date().toISOString(); this.notasVistas = new Set(doc.notas.map(claveNota)); this.avisosVistos = new Set(doc.avisos.map(firmaAviso)); }
     else if (actual[id]) this.visto[id] = actual[id]; else delete this.visto[id];
     this.guardarVisto(); this.set({ vistoFecha: this.vistoFecha }); this.recalcular();
+  }
+  /** Al abrir el tablón de avisos, todos los que hay se dan por vistos */
+  marcarAvisosVistos() {
+    const doc = this.estado.doc;
+    if (!doc || !this.visto) return;
+    this.avisosVistos = new Set(doc.avisos.map(firmaAviso));
+    this.guardarVisto(); this.recalcular();
   }
   marcarNotasVistas(notas: { act: number; fecha: string; autor: string }[]) {
     notas.forEach(n => this.notasVistas.add(claveNota(n)));
@@ -477,7 +497,7 @@ export class Sesion {
   async cerrarVisita() {
     const doc = this.estado.doc;
     if (!doc || !this.visto || Date.now() - this.inicioVisita < VISITA_MIN) return;
-    this.visto = foto(doc.actividades, doc.hitos); this.vistoFecha = new Date().toISOString(); this.notasVistas = new Set(doc.notas.map(claveNota));
+    this.visto = foto(doc.actividades, doc.hitos); this.vistoFecha = new Date().toISOString(); this.notasVistas = new Set(doc.notas.map(claveNota)); this.avisosVistos = new Set(doc.avisos.map(firmaAviso));
     this.guardarVisto();
   }
 

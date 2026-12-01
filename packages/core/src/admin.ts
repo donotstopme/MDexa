@@ -1,3 +1,4 @@
+import { estadoAviso } from './avisos';
 import { VERSION_MDEXA, VERSION_TXT } from './constantes';
 import type { Actividad, ColorEtiqueta, Documento, Estado } from './tipos';
 import { etqs, limpiaEtq, tieneEtq, todasEtq } from './etiquetas';
@@ -59,7 +60,7 @@ export function fechasSprintSugeridas(meta: { inicio: string; fin: string }, h: 
   const dur = meta.inicio && meta.fin ? dias(meta.inicio, meta.fin) + 1 : 14, ini = meta.fin && meta.fin >= h ? addDias(meta.fin, 1) : h;
   return { inicio: ini, fin: addDias(ini, dur - 1) };
 }
-export interface OpcionesSprint { nombre: string; inicio: string; fin: string; estados: string[]; negocios: string[]; notas: boolean; quitarFechas: boolean; reiniciar: boolean }
+export interface OpcionesSprint { nombre: string; inicio: string; fin: string; estados: string[]; negocios: string[]; notas: boolean; /** Copiar los avisos del equipo que siguen vigentes (por omisión, sí) */ avisos?: boolean; quitarFechas: boolean; reiniciar: boolean }
 export const seleccionSprint = (d: Documento, o: Pick<OpcionesSprint, 'estados' | 'negocios'>): Actividad[] => d.actividades.filter(a => o.estados.includes(EST(a)) && o.negocios.includes(negocioDe(a)));
 
 /** Documento nuevo con las actividades elegidas del actual (el actual no se modifica) */
@@ -77,6 +78,8 @@ export function crearSprint(d: Documento, o: OpcionesSprint, usuario: string, ar
     actividades, meta: { proyecto: o.nombre, inicio: o.inicio, fin: o.fin, version: VERSION_MDEXA, versionTxt: VERSION_TXT }, candado: null,
     notas: o.notas ? d.notas.filter(n => ids.has(n.act)).map(n => ({ ...n })) : [], extra: [], coloresEtq: { ...d.coloresEtq } as Record<string, ColorEtiqueta>, imagenes: [],
     hitos: hitosDeSprint(d.hitos, actividades),
+    // los avisos del equipo (vacaciones, guardias…) que siguen vigentes pasan al archivo nuevo, si se pide
+    avisos: o.avisos === false ? [] : d.avisos.filter(a => estadoAviso(a, ahora.toISOString().slice(0, 10)) === 'vigente').map(a => ({ ...a })),
     bitacora: [{ fecha: ahora.toISOString(), autor: usuario || 'Sin nombre', act: null, accion: 'sprint', campos: [],
       detalle: `A partir de "${origen}" (${archivoOrigen}) · ${actividades.length} ${actividades.length === 1 ? 'actividad copiada' : 'actividades copiadas'}` }],
   };
@@ -84,5 +87,5 @@ export function crearSprint(d: Documento, o: OpcionesSprint, usuario: string, ar
 
 /** Documento vacío para un archivo nuevo */
 export const documentoNuevo = (meta: { proyecto: string; inicio: string; fin: string }): Documento => ({
-  actividades: [], meta: { ...meta, version: VERSION_MDEXA, versionTxt: VERSION_TXT }, candado: null, notas: [], bitacora: [], extra: [], coloresEtq: {}, imagenes: [], hitos: [],
+  actividades: [], meta: { ...meta, version: VERSION_MDEXA, versionTxt: VERSION_TXT }, candado: null, notas: [], avisos: [], bitacora: [], extra: [], coloresEtq: {}, imagenes: [], hitos: [],
 });

@@ -46,6 +46,7 @@ export function Flotante({ estado, cab, onNueva, visible }: { estado: EstadoProp
             {boton('carpeta', 'Abrir', cab.onAbrir)}
             {boton('refrescar', 'Refrescar', cab.onRefrescar)}
             {boton('campana', 'Novedades', cab.onNovedades, false, globo)}
+            {boton('aviso', 'Avisos', cab.onAvisos, !cab.hayArchivo, !!cab.avisos && <span className={`nov-badge ${cab.avisosMen ? 'con-men' : ''}`}>{cab.avisos > 99 ? '99+' : cab.avisos}</span>)}
             {boton('reloj', 'Bitácora', cab.onBitacora, !cab.hayArchivo)}
             {boton('bandera', 'Hitos', cab.onHitos, !cab.hayArchivo)}
             {boton('grafica', 'Reporte', cab.onReporte, !cab.hayArchivo)}

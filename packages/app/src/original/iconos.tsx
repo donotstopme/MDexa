@@ -43,6 +43,7 @@ export const IC: Record<string, string> = {
   usuario:  'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
   archivo:  'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4',
   bandera:  'M5 21V4M5 4h12l-2.5 4L17 12H5',
+  aviso:    'M9 3.5h6l-1 6 3.5 3H6.5l3.5-3zM12 12.5V21',
   calendario:'M4 6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 10h16M8 3v4M16 3v4',
   lista:    'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   alerta:   'M12 3.5L22 20H2zM12 10v4M12 17h.01',
