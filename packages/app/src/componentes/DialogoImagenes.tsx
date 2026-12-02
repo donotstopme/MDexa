@@ -3,6 +3,7 @@ import { EST, carpetaImagenes, imagenesDe, negocioDe, nomCorto, type Documento, 
 import { Ico } from '../original/iconos';
 import { colorEstado, fmtHora, haceLargo } from '../original/piezas';
 import type { Almacenamiento } from '../almacenamiento/tipos';
+import { idiomaActual, t, tx } from '../estado/idioma';
 import { Dialogo } from './Dialogo';
 
 /** Ventana de imágenes de una actividad: galería, arrastrar/pegar/elegir, visor en grande */
@@ -41,35 +42,35 @@ export function DialogoImagenes({ doc, id, archivo, almacen, escritura, onAgrega
     <>
       <Dialogo onCerrar={onCerrar}>
         <h2><Ico n="imagen" t={20} /> {nomCorto(a)}</h2>
-        <p>{negocioDe(a)} · <span className={`es-${colorEstado(est)}`}>{est}</span> · {lista.length} {lista.length === 1 ? 'imagen' : 'imágenes'} · se guardan en la carpeta <code>{carpetaImagenes(archivo)}</code> junto al archivo</p>
+        <p>{negocioDe(a)} · <span className={`es-${colorEstado(est)}`}>{t(est)}</span> · {t('{n} {n|imagen|imágenes}', { n: lista.length })} · {tx('se guardan en la carpeta {c} junto al archivo', { c: <code>{carpetaImagenes(archivo)}</code> })}</p>
         {(!disponible || !acceso) && (
           <div className="img-acceso">
             {!disponible
-              ? <><Ico n="alerta" t={16} /> <span>Para ver y agregar imágenes abre el .md desde su carpeta con Chrome o Edge.</span></>
-              : <><Ico n="candado" t={16} /> <span>{lista.length ? 'Para ver las imágenes' : 'Para guardar imágenes'}, da acceso a la carpeta donde está <b>{archivo}</b>. Solo se pide una vez en este navegador.</span>
-                  <button type="button" className="prim" onClick={() => void darAcceso()}><Ico n="carpeta" t={15} /> Dar acceso a la carpeta</button></>}
+              ? <><Ico n="alerta" t={16} /> <span>{t('Para ver y agregar imágenes abre el .md desde su carpeta con Chrome o Edge.')}</span></>
+              : <><Ico n="candado" t={16} /> <span>{tx(lista.length ? 'Para ver las imágenes, da acceso a la carpeta donde está {a}. Solo se pide una vez en este navegador.' : 'Para guardar imágenes, da acceso a la carpeta donde está {a}. Solo se pide una vez en este navegador.', { a: <b>{archivo}</b> })}</span>
+                  <button type="button" className="prim" onClick={() => void darAcceso()}><Ico n="carpeta" t={15} /> {t('Dar acceso a la carpeta')}</button></>}
           </div>
         )}
         <div className="img-galeria">
           {lista.length ? lista.map((x, i) => (
             <figure key={x.archivo} className="img-it">
-              <button type="button" className="img-th" title="Ver en grande" onClick={() => (acceso ? setVisor(i) : void darAcceso())}>
-                {!acceso ? <Ico n="imagen" t={28} /> : urls[x.archivo] === undefined ? <span className="img-carga" /> : urls[x.archivo] ? <img src={urls[x.archivo]!} alt={x.nombre} loading="lazy" /> : <span className="img-falta"><Ico n="alerta" t={18} /> No se encontró el archivo</span>}
+              <button type="button" className="img-th" title={t('Ver en grande')} onClick={() => (acceso ? setVisor(i) : void darAcceso())}>
+                {!acceso ? <Ico n="imagen" t={28} /> : urls[x.archivo] === undefined ? <span className="img-carga" /> : urls[x.archivo] ? <img src={urls[x.archivo]!} alt={x.nombre} loading="lazy" /> : <span className="img-falta"><Ico n="alerta" t={18} /> {t('No se encontró el archivo')}</span>}
               </button>
               <figcaption><span className="img-nom" title={x.nombre}>{x.nombre}</span><span className="nd">{x.autor} · <span title={fmtHora(x.fecha)}>{haceLargo(x.fecha)}</span></span>
-                {escritura.ok && <button type="button" className="ico-btn peligro img-borrar" title="Eliminar imagen" aria-label="Eliminar imagen" onClick={() => onBorrar(x)}><Ico n="basura" t={13} /></button>}</figcaption>
+                {escritura.ok && <button type="button" className="ico-btn peligro img-borrar" title={t('Eliminar imagen')} aria-label={t('Eliminar imagen')} onClick={() => onBorrar(x)}><Ico n="basura" t={13} /></button>}</figcaption>
             </figure>
-          )) : <div className="vacio"><Ico n="imagen" t={26} /><p>Aún no hay imágenes en esta actividad.</p></div>}
+          )) : <div className="vacio"><Ico n="imagen" t={26} /><p>{t('Aún no hay imágenes en esta actividad.')}</p></div>}
         </div>
         {disponible && escritura.ok && (
           <div className={`img-zona ${sobre ? 'sobre' : ''}`} onDragOver={e => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)} onDrop={e => { e.preventDefault(); setSobre(false); void agregar([...e.dataTransfer.files]); }}>
-            <span>Arrastra imágenes aquí o pega una captura con Ctrl+V</span><button type="button" onClick={() => entrada.current?.click()}>Elegir imágenes</button>
+            <span>{t('Arrastra imágenes aquí o pega una captura con Ctrl+V')}</span><button type="button" onClick={() => entrada.current?.click()}>{t('Elegir imágenes')}</button>
           </div>
         )}
         <input ref={entrada} type="file" accept="image/*" multiple hidden onChange={e => { void agregar([...(e.target.files ?? [])]); e.target.value = ''; }} />
         <div className="pie">
-          <span className="ayuda"><Ico n={escritura.ok ? 'check' : 'candado'} t={13} /> {escritura.ok ? escritura.msg.replace('nota', 'imagen') : escritura.msg.replace(/notas/g, 'imágenes')}</span>
-          <div className="barra"><button type="button" onClick={onCerrar}>Cerrar</button></div>
+          <span className="ayuda"><Ico n={escritura.ok ? 'check' : 'candado'} t={13} /> {idiomaActual() === 'en' ? escritura.msg.replace(/\bnotes\b/g, 'images').replace(/\bnote\b/g, 'image') : escritura.ok ? escritura.msg.replace('nota', 'imagen') : escritura.msg.replace(/notas/g, 'imágenes')}</span>
+          <div className="barra"><button type="button" onClick={onCerrar}>{t('Cerrar')}</button></div>
         </div>
       </Dialogo>
       {visor !== null && lista[visor] && <Visor lista={lista} i={visor} urls={urls} onI={setVisor} onCerrar={() => setVisor(null)} />}
@@ -83,10 +84,10 @@ function Visor({ lista, i, urls, onI, onCerrar }: { lista: Imagen[]; i: number; 
     <Dialogo className="visor" onCerrar={onCerrar}>
       <div onKeyDown={e => { if (e.key === 'ArrowLeft') ir(-1); if (e.key === 'ArrowRight') ir(1); }} onClick={e => { if (e.target === e.currentTarget) onCerrar(); }} tabIndex={-1} ref={el => el?.focus()}>
         <img src={u || ''} alt={x.nombre} />
-        <div className="visor-pie"><span>{x.nombre} · {x.autor} · {fmtHora(x.fecha)}{n > 1 ? ` · ${i + 1} de ${n}` : ''}</span>
+        <div className="visor-pie"><span>{x.nombre} · {x.autor} · {fmtHora(x.fecha)}{n > 1 ? ' · ' + t('{i} de {n}', { i: i + 1, n }) : ''}</span>
           <div className="barra">
-            {n > 1 && <><button type="button" title="Anterior (←)" aria-label="Anterior" onClick={() => ir(-1)}>‹</button><button type="button" title="Siguiente (→)" aria-label="Siguiente" onClick={() => ir(1)}>›</button></>}
-            <button type="button" onClick={() => { if (u) window.open(u, '_blank'); }}>Abrir en otra pestaña</button><button type="button" title="Cerrar (Esc)" aria-label="Cerrar" onClick={onCerrar}>×</button></div></div>
+            {n > 1 && <><button type="button" title={t('Anterior (←)')} aria-label={t('Anterior')} onClick={() => ir(-1)}>‹</button><button type="button" title={t('Siguiente (→)')} aria-label={t('Siguiente')} onClick={() => ir(1)}>›</button></>}
+            <button type="button" onClick={() => { if (u) window.open(u, '_blank'); }}>{t('Abrir en otra pestaña')}</button><button type="button" title={t('Cerrar (Esc)')} aria-label={t('Cerrar')} onClick={onCerrar}>×</button></div></div>
       </div>
     </Dialogo>
   );

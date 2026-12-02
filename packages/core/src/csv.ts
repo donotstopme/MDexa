@@ -6,6 +6,7 @@ import { leerRepite } from './recurrencia';
 import { conEstado } from './sesion';
 import { conHito, hitoDe } from './hitos';
 import { EST, fechaISO, negocioDe, normaliza, siguienteId, txtSubsDe, vencida, hoy as hoyDe } from './utilidades';
+import { tr } from './i18n';
 
 export interface CampoCsv { k: string; t: string; req?: boolean; alias: string[]; ayuda?: string }
 export const CAMPOS_CSV: CampoCsv[] = [
@@ -57,9 +58,9 @@ export function leerFechaCSV(v: string): { f: string; error?: string } {
   else if ((x = v.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/))) { [, d, m, y] = x; if (y.length === 2) y = '20' + y; }
   else if ((x = normaliza(v).match(/^(\d{1,2})[\s.-]*(?:de\s+)?([a-z]{3})[a-z]*\.?[\s.-]*(?:de\s+)?(\d{2,4})$/)) && MESES[x[2]]) { d = x[1]; m = MESES[x[2]]; y = x[3].length === 2 ? '20' + x[3] : x[3]; }
   else if (/^\d{5}(\.\d+)?$/.test(v)) return { f: new Date(Date.UTC(1899, 11, 30) + Math.floor(+v) * 864e5).toISOString().slice(0, 10) };
-  else return { f: '', error: `fecha no reconocida: "${v}"` };
+  else return { f: '', error: tr('fecha no reconocida: "{v}"', { v }) };
   const f = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, dt = new Date(f + 'T00:00');
-  if (isNaN(dt.getTime()) || fechaISO(dt) !== f) return { f: '', error: `fecha inválida: "${v}"` };
+  if (isNaN(dt.getTime()) || fechaISO(dt) !== f) return { f: '', error: tr('fecha inválida: "{v}"', { v }) };
   return { f };
 }
 
@@ -83,27 +84,27 @@ export function filasImportar(doc: Documento, filas: string[][], mapa: Mapa, o: 
     const g = (k: string) => (mapa[k] != null ? (f[mapa[k]] ?? '').trim() : '');
     const r: FilaImp = { fila: n + 1 + (o.encabezado ? 1 : 0), errores: [], avisos: [], csvId: parseInt(g('id'), 10) || null, accion: 'agregar',
       a: { negocio: g('negocio') || o.negocioDefecto.trim(), actividad: g('actividad').replace(/\s*<br\s*\/?>\s*/gi, '\n'), estado: 'Backlog', terminada: '', etiquetas: [], depende: [] } };
-    if (!r.a.negocio) r.errores.push('falta el negocio');
-    if (!r.a.actividad) r.errores.push('falta la actividad');
-    const tz = g('tamano').toUpperCase(); r.a.tamano = (TAMANOS as Record<string, unknown>)[tz] ? (tz as Actividad['tamano']) : ''; if (tz && !r.a.tamano) r.avisos.push(`tamaño "${g('tamano')}" no válido`);
+    if (!r.a.negocio) r.errores.push(tr('falta el negocio'));
+    if (!r.a.actividad) r.errores.push(tr('falta la actividad'));
+    const tz = g('tamano').toUpperCase(); r.a.tamano = (TAMANOS as Record<string, unknown>)[tz] ? (tz as Actividad['tamano']) : ''; if (tz && !r.a.tamano) r.avisos.push(tr('tamaño "{v}" no válido', { v: g('tamano') }));
     r.a.responsable = g('responsable');
-    const pz = g('prioridad'); r.a.prioridad = ALIAS_PRI[normaliza(pz)] || ''; if (pz && !r.a.prioridad) r.avisos.push(`prioridad "${pz}" no válida`);
+    const pz = g('prioridad'); r.a.prioridad = ALIAS_PRI[normaliza(pz)] || ''; if (pz && !r.a.prioridad) r.avisos.push(tr('prioridad "{v}" no válida', { v: pz }));
     r.a.etiquetas = leerEtqs(g('etiquetas')).map(t => canonEtqEn(doc.actividades, t));
     r.a.depende = leerDeps(g('depende'));
-    const rz = g('repite'); r.a.repite = leerRepite(rz); if (rz && !r.a.repite) r.avisos.push(`"${rz}" no es una repetición válida`);
+    const rz = g('repite'); r.a.repite = leerRepite(rz); if (rz && !r.a.repite) r.avisos.push(tr('"{v}" no es una repetición válida', { v: rz }));
     for (const k of ['inicio', 'fin', 'terminada'] as const) { const x = leerFechaCSV(g(k)); r.a[k] = x.f; if (x.error) r.avisos.push(x.error); }
-    if (r.a.inicio && r.a.fin && r.a.fin < r.a.inicio) { r.avisos.push('el fin es antes del inicio: se igualó al inicio'); r.a.fin = r.a.inicio; }
+    if (r.a.inicio && r.a.fin && r.a.fin < r.a.inicio) { r.avisos.push(tr('el fin es antes del inicio: se igualó al inicio')); r.a.fin = r.a.inicio; }
     const est = g('estado'), ne = normaliza(est);
     r.a.estado = ALIAS_CSV_ESTADO[ne] || 'Backlog';
-    if (est && !ALIAS_CSV_ESTADO[ne]) r.avisos.push(`estado "${est}" no reconocido: quedará en Backlog`);
+    if (est && !ALIAS_CSV_ESTADO[ne]) r.avisos.push(tr('estado "{v}" no reconocido: quedará en Backlog', { v: est }));
     const id = parseInt(g('id'), 10);
     r.accion = r.errores.length ? 'omitir' : o.modo === 'actualizar' && id && ids.has(id) ? 'actualizar' : 'agregar';
     if (r.accion === 'actualizar') r.id = id;
     const hz = g('hito');
     if (hz) {
       const h = doc.hitos.find(x => normaliza(x.nombre) === normaliza(hz));
-      if (!h) r.avisos.push(`no existe el hito "${hz}"`);
-      else if (h.negocios.length && !h.negocios.includes(r.a.negocio)) r.avisos.push(`el hito "${hz}" no incluye el negocio ${r.a.negocio}`);
+      if (!h) r.avisos.push(tr('no existe el hito "{v}"', { v: hz }));
+      else if (h.negocios.length && !h.negocios.includes(r.a.negocio)) r.avisos.push(tr('el hito "{v}" no incluye el negocio {n}', { v: hz, n: r.a.negocio }));
       else r.hito = h.id;
     }
     return r;

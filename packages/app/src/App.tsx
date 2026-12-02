@@ -10,6 +10,8 @@ import { crearAlmacenamientoEscritorio, localEscritorio } from './almacenamiento
 import { localWeb } from './almacenamiento/local';
 import { Sesion } from './estado/sesion';
 import { useUI } from './estado/ui';
+import { t as tr, tx, useIdioma } from './estado/idioma';
+import { regional } from './original/piezas';
 import { Banner } from './componentes/Banner';
 import { Flotante } from './componentes/Flotante';
 import { BarraFiltros } from './componentes/BarraFiltros';
@@ -54,6 +56,7 @@ const AUTO_REFRESCO = 15e3;
 const leerUsuario = () => { try { return localStorage.getItem('mdexa.usuario') || ''; } catch { return ''; } };
 
 export function App() {
+  useIdioma(); // al cambiar de idioma se vuelve a pintar toda la app
   const [toast, setToast] = useState('');
   const [pideUsuario, setPideUsuario] = useState<{ resolver(n: string | null): void } | null>(null);
   const t = useRef<ReturnType<typeof setTimeout>>();
@@ -142,7 +145,7 @@ export function App() {
     if (!doc) return [];
     const favL = lista.filter(a => ui.favs.has(a.id)), resto = lista.filter(a => !ui.favs.has(a.id));
     if (!ui.agrupar) return [{ g: null, titulo: '', items: [...favL, ...resto] }];
-    return [...(favL.length ? [{ g: '__fav', titulo: 'Mis favoritas', items: favL }] : []), ...armarBloques(resto, ui.agrupar, doc.actividades, doc.hitos)];
+    return [...(favL.length ? [{ g: '__fav', titulo: tr('Mis favoritas'), items: favL }] : []), ...armarBloques(resto, ui.agrupar, doc.actividades, doc.hitos)];
   }, [doc, lista, ui.agrupar, ui.favs]);
   const stats = useMemo(() => (doc ? statsNegocios(doc, lista, hoy) : []), [doc, lista, hoy]);
   const analisis = useMemo(() => (doc ? analizarMeta(doc, hoy) : null), [doc, hoy]);
@@ -172,7 +175,7 @@ export function App() {
   };
   const eliminar = (id: number) => {
     const a = doc?.actividades.find(x => x.id === id);
-    if (!a || !window.confirm(`¿Eliminar "${a.actividad.split('\n')[0]}"?\n\nSi ya no se va a hacer, considera marcarla como "Cancelado" para que quede en el reporte.`)) return;
+    if (!a || !window.confirm(tr('¿Eliminar "{a}"?\n\nSi ya no se va a hacer, considera marcarla como "Cancelado" para que quede en el reporte.', { a: a.actividad.split('\n')[0] }))) return;
     sesion.editar(d => ({ ...d, actividades: d.actividades.filter(x => x.id !== id), notas: d.notas.filter(n => n.act !== id) }));
     setForm(null);
   };
@@ -213,38 +216,38 @@ export function App() {
     const r = guardarAviso(doc, datos, e.usuario);
     if ('error' in r) { window.alert(r.error); return false; }
     const ok = await sesion.editarSinTomar(d => { const x = guardarAviso(d, datos, e.usuario); return 'doc' in x ? x.doc : d; }, 'el aviso');
-    if (ok) sesion.avisar(datos.id ? 'Aviso guardado' : 'Aviso agregado');
+    if (ok) sesion.avisar(datos.id ? tr('Aviso guardado') : tr('Aviso agregado'));
     return ok;
   };
   const borrarAvisoApp = (a: Aviso) => {
-    if (!window.confirm(`¿Eliminar este aviso de «${a.categoria}»?\n\n${a.texto.split('\n')[0]!.slice(0, 120)}\n\nSe puede recuperar con Respaldos.`)) return;
-    void sesion.editarSinTomar(d => borrarAviso(d, a.id, e.usuario), 'el cambio').then(ok => { if (ok) sesion.avisar('Aviso eliminado'); });
+    if (!window.confirm(tr('¿Eliminar este aviso de «{c}»?\n\n{t}\n\nSe puede recuperar con Respaldos.', { c: a.categoria, t: a.texto.split('\n')[0]!.slice(0, 120) }))) return;
+    void sesion.editarSinTomar(d => borrarAviso(d, a.id, e.usuario), 'el cambio').then(ok => { if (ok) sesion.avisar(tr('Aviso eliminado')); });
   };
   const abrirHito = (id: number) => { if (editando) setFormHito({ id }); else setDlg('hitos'); };
   const cambiarFechaHito = (id: number, fecha: string) => {
     const h = doc?.hitos.find(x => x.id === id);
     if (!h || h.fecha === fecha) return;
     sesion.editar(d => moverHito(d, id, fecha, e.usuario));
-    sesion.avisar(`Hito «${h.nombre}»: ${fecha}`);
+    sesion.avisar(tr('Hito «{n}»: {f}', { n: h.nombre, f: fecha }));
   };
   const lote = (fn: (d: Documento) => Documento, desc: string) => {
     const n = seleccion.size; if (!n) return;
-    sesion.editar(fn); sesion.avisar(`${desc} · ${n} ${n === 1 ? 'actividad' : 'actividades'}`);
+    sesion.editar(fn); sesion.avisar(tr('{d} · {n} {n|actividad|actividades}', { d: desc, n }));
   };
   const cambiarEstado = (est: Estado) => {
     const bl = doc ? bloqueadasAlMover(doc, seleccion, est) : [];
-    if (bl.length && !window.confirm(`${bl.length} de las actividades elegidas ${bl.length === 1 ? 'depende' : 'dependen'} de otras que aún no terminan:\n\n${bl.slice(0, 8).map(a => `• #${a.id} ${nomCorto(a)} (espera a ${pendientesAlMover(doc!.actividades, a, est).map(d => '#' + d.id).join(', ')})`).join('\n')}${bl.length > 8 ? `\n… y ${bl.length - 8} más` : ''}\n\n¿Pasarlas a ${est} de todos modos?`)) return;
-    lote(d => loteEstado(d, seleccion, est), `Estado: ${est}`);
+    if (bl.length && !window.confirm(`${tr('{n} de las actividades elegidas {n|depende|dependen} de otras que aún no terminan:', { n: bl.length })}\n\n${bl.slice(0, 8).map(a => tr('• #{id} {nom} (espera a {l})', { id: a.id, nom: nomCorto(a), l: pendientesAlMover(doc!.actividades, a, est).map(d => '#' + d.id).join(', ') })).join('\n')}${bl.length > 8 ? '\n' + tr('… y {n} más', { n: bl.length - 8 }) : ''}\n\n${tr('¿Pasarlas a {e} de todos modos?', { e: tr(est) })}`)) return;
+    lote(d => loteEstado(d, seleccion, est), tr('Estado: {e}', { e: tr(est) }));
   };
   const masivas = {
     etiquetas: (el: HTMLElement) => { setMasivo(null); setEtqMasivo(x => (x ? null : el)); },
     menu: (tipo: TipoMasivo, ancla: HTMLElement) => { setEtqMasivo(null); setMasivo(m => (m?.tipo === tipo ? null : { tipo, ancla })); },
-    favoritas: () => { ui.alternarFavs([...seleccion]); const n = seleccion.size; sesion.avisar(`${[...seleccion].every(i => ui.favs.has(i)) ? 'Quitadas de' : 'Agregadas a'} tus favoritas · ${n} ${n === 1 ? 'actividad' : 'actividades'}`); },
+    favoritas: () => { ui.alternarFavs([...seleccion]); const n = seleccion.size; sesion.avisar(tr([...seleccion].every(i => ui.favs.has(i)) ? 'Quitadas de tus favoritas · {n} {n|actividad|actividades}' : 'Agregadas a tus favoritas · {n} {n|actividad|actividades}', { n })); },
     eliminar: () => {
       if (!doc || !seleccion.size) return;
       const l = doc.actividades.filter(a => seleccion.has(a.id)), nn = doc.notas.filter(n => seleccion.has(n.act)).length;
-      if (!window.confirm(`¿Eliminar ${l.length} ${l.length === 1 ? 'actividad' : 'actividades'}${nn ? ` y ${nn} ${nn === 1 ? 'nota' : 'notas'}` : ''}?\n\n${l.slice(0, 8).map(a => '• ' + a.actividad.split('\n')[0]).join('\n')}${l.length > 8 ? `\n… y ${l.length - 8} más` : ''}\n\nSi te equivocas, puedes recuperarlas con Deshacer (Ctrl+Z) o desde Respaldos.`)) return;
-      const k = l.length; sesion.editar(d => loteEliminar(d, seleccion)); setSeleccion(new Set()); sesion.avisar(`${k} ${k === 1 ? 'actividad eliminada' : 'actividades eliminadas'}`);
+      if (!window.confirm(`${nn ? tr('¿Eliminar {n} {n|actividad|actividades} y {m} {m|nota|notas}?', { n: l.length, m: nn }) : tr('¿Eliminar {n} {n|actividad|actividades}?', { n: l.length })}\n\n${l.slice(0, 8).map(a => '• ' + a.actividad.split('\n')[0]).join('\n')}${l.length > 8 ? '\n' + tr('… y {n} más', { n: l.length - 8 }) : ''}\n\n${tr('Si te equivocas, puedes recuperarlas con Deshacer (Ctrl+Z) o desde Respaldos.')}`)) return;
+      const k = l.length; sesion.editar(d => loteEliminar(d, seleccion)); setSeleccion(new Set()); sesion.avisar(tr('{n} {n|actividad eliminada|actividades eliminadas}', { n: k }));
     },
     todas: () => setSeleccion(s => new Set([...s, ...ordenVisible])),
     limpiar: () => setSeleccion(new Set()),
@@ -256,13 +259,13 @@ export function App() {
       const r = loteDuplicar(doc, seleccion, c.opciones), k = r.nuevas.length;
       sesion.editar(d => loteDuplicar(d, seleccion, c.opciones).doc);
       (c.opciones.negocios ?? []).forEach(n => ui.abrirGrupo(n)); setSeleccion(new Set(r.nuevas));
-      sesion.avisar(`${k} ${k === 1 ? 'copia creada' : 'copias creadas'}`);
+      sesion.avisar(tr('{n} {n|copia creada|copias creadas}', { n: k }));
     } else if (c.tipo === 'estado') cambiarEstado(c.valor);
-    else if (c.tipo === 'tamano') lote(d => loteTamano(d, seleccion, c.valor), c.valor ? `Tamaño: ${c.valor}` : 'Sin tamaño');
-    else if (c.tipo === 'prioridad') lote(d => lotePrioridad(d, seleccion, c.valor), c.valor ? `Prioridad: ${c.valor}` : 'Sin prioridad');
-    else if (c.tipo === 'responsable') lote(d => loteResponsable(d, seleccion, c.valor), c.valor ? `Responsable: ${c.valor}` : 'Sin responsable');
-    else if (c.tipo === 'negocio') { lote(d => loteNegocio(d, seleccion, c.valor), `Negocio: ${c.valor}`); ui.abrirGrupo(c.valor); }
-    else lote(d => loteFechas(d, seleccion, c.cambio), c.cambio.op === 'mover' ? `Fechas movidas ${c.cambio.dias > 0 ? '+' : ''}${c.cambio.dias} días` : c.cambio.op === 'quitar' ? 'Fechas quitadas' : c.cambio.op === 'ini' ? `Inicio: ${c.cambio.fecha}` : `Fin: ${c.cambio.fecha}`);
+    else if (c.tipo === 'tamano') lote(d => loteTamano(d, seleccion, c.valor), c.valor ? tr('Tamaño: {v}', { v: tr(c.valor) }) : tr('Sin tamaño'));
+    else if (c.tipo === 'prioridad') lote(d => lotePrioridad(d, seleccion, c.valor), c.valor ? tr('Prioridad: {v}', { v: tr(c.valor) }) : tr('Sin prioridad'));
+    else if (c.tipo === 'responsable') lote(d => loteResponsable(d, seleccion, c.valor), c.valor ? tr('Responsable: {v}', { v: c.valor }) : tr('Sin responsable'));
+    else if (c.tipo === 'negocio') { lote(d => loteNegocio(d, seleccion, c.valor), tr('Negocio: {v}', { v: c.valor })); ui.abrirGrupo(c.valor); }
+    else lote(d => loteFechas(d, seleccion, c.cambio), c.cambio.op === 'mover' ? tr('Fechas movidas {d} días', { d: (c.cambio.dias > 0 ? '+' : '') + c.cambio.dias }) : c.cambio.op === 'quitar' ? tr('Fechas quitadas') : c.cambio.op === 'ini' ? tr('Inicio: {f}', { f: c.cambio.fecha }) : tr('Fin: {f}', { f: c.cambio.fecha }));
   };
   const importar = async (filas: FilaImp[], mapa: Mapa) => {
     if (!doc || !filas.some(f => f.accion !== 'omitir')) return;
@@ -271,25 +274,25 @@ export function App() {
     await sesion.respaldar('Antes de importar');
     let r = { nuevas: 0, actualizadas: 0 };
     sesion.editar(d => { const x = aplicarImportacion(d, filas, mapa); r = x; return x.doc; });
-    sesion.avisar(`Importación lista: ${r.nuevas} ${r.nuevas === 1 ? 'actividad nueva' : 'actividades nuevas'}${r.actualizadas ? `, ${r.actualizadas} ${r.actualizadas === 1 ? 'actualizada' : 'actualizadas'}` : ''}`);
+    sesion.avisar(tr('Importación lista: {n} {n|actividad nueva|actividades nuevas}', { n: r.nuevas }) + (r.actualizadas ? tr(', {n} {n|actualizada|actualizadas}', { n: r.actualizadas }) : ''));
   };
   const exportar = (que: 'todas' | 'filtradas', conNotas: boolean) => {
     if (!doc) return;
     const l = que === 'filtradas' ? lista : doc.actividades, nombre = `${(doc.meta.proyecto || e.nombre.replace(/\.md$/i, '')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'actividades'}-${hoy}.csv`;
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([exportarCsv(doc, l, conNotas, hoy)], { type: 'text/csv' })); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    setDlg(null); sesion.avisar(`${l.length} ${l.length === 1 ? 'actividad exportada' : 'actividades exportadas'}`);
+    setDlg(null); sesion.avisar(tr('{n} {n|actividad exportada|actividades exportadas}', { n: l.length }));
   };
 
   /* ---------- modo presentación ---------- */
   const negociosPres = ['', ...unicos((doc?.actividades ?? []).map(negocioDe)).sort((a, b) => (a === SIN_NEGOCIO ? 1 : b === SIN_NEGOCIO ? -1 : a.localeCompare(b, 'es')))];
   const entrarPres = () => {
-    if (!doc) { sesion.avisar('Abre primero un archivo .md'); return; }
+    if (!doc) { sesion.avisar(tr('Abre primero un archivo .md')); return; }
     if (pres) return;
     presNeg.current = [...ui.filtros.neg]; presFs.current = !!document.fullscreenElement;
     if (ui.vista === 'mias') ui.setVista('kanban');
     setSeleccion(new Set()); setPres(true);
     if (!presFs.current) void document.documentElement.requestFullscreen?.().catch(() => {});
-    sesion.avisar('Modo presentación · ← → para pasar de negocio · Esc para salir');
+    sesion.avisar(tr('Modo presentación · ← → para pasar de negocio · Esc para salir'));
   };
   const salirPres = () => {
     if (!pres) return;
@@ -305,7 +308,7 @@ export function App() {
   const zoomPres = (d: number) => {
     const z = Math.round(Math.min(2, Math.max(1, presZoom + d)) * 10) / 10;
     setPresZoom(z); try { localStorage.setItem('mdexa.presZoom', String(z)); } catch { /* sin almacenamiento local */ }
-    sesion.avisar(`Tamaño ${Math.round(z * 100)}%`);
+    sesion.avisar(tr('Tamaño {p}%', { p: Math.round(z * 100) }));
   };
   useEffect(() => {
     document.body.classList.toggle('presentando', pres);
@@ -323,7 +326,7 @@ export function App() {
     const VT = ['lista', 'gantt', 'kanban', 'cal', 'mias', 'carga'] as const;
     const tecla = (ev: KeyboardEvent) => {
       if (ev.isComposing) return;
-      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); if (editando) { sesion.guardarAhora(); sesion.avisar('Guardado'); } return; }
+      if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); if (editando) { sesion.guardarAhora(); sesion.avisar(tr('Guardado')); } return; }
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
       const t = ev.target as HTMLElement;
       if (t.closest?.('input, textarea, select, [contenteditable="true"]')) {
@@ -344,7 +347,7 @@ export function App() {
       if (ev.key === '/') { ev.preventDefault(); const i = document.querySelector<HTMLInputElement>('.filtros .buscar input'); i?.focus(); i?.select(); }
       else if (k === 'f') { ev.preventDefault(); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); else void document.documentElement.requestFullscreen?.().catch(() => {}); }
       else if (k === 'p') { ev.preventDefault(); if (pres) salirPres(); else entrarPres(); }
-      else if (k === 'n') { ev.preventDefault(); if (!doc) sesion.avisar('Abre primero un archivo .md'); else if (!editando) sesion.avisar('Toma el archivo para agregar actividades'); else abrirForm(null); }
+      else if (k === 'n') { ev.preventDefault(); if (!doc) sesion.avisar(tr('Abre primero un archivo .md')); else if (!editando) sesion.avisar(tr('Toma el archivo para agregar actividades')); else abrirForm(null); }
       else if (/^[1-6]$/.test(ev.key) && doc) { ev.preventDefault(); ui.setVista(VT[+ev.key - 1]); }
     };
     window.addEventListener('keydown', tecla);
@@ -353,7 +356,7 @@ export function App() {
 
   const abrirRenombrar = (g?: string) => {
     if (!doc) return;
-    if (!editando) { sesion.avisar('Toma el archivo para renombrar negocios'); return; }
+    if (!editando) { sesion.avisar(tr('Toma el archivo para renombrar negocios')); return; }
     setRenNeg(g); setDlg('renombrar');
   };
   const renombrarNeg = (viejo: string, nuevo: string) => {
@@ -362,28 +365,28 @@ export function App() {
     const vg = viejo || SIN_NEGOCIO;
     if (ui.filtros.neg.includes(vg)) ui.setFiltros({ neg: ui.filtros.neg.map(x => (x === vg ? r.nombre : x)) });
     ui.abrirGrupo(r.nombre);
-    sesion.avisar(`${vg} → ${r.nombre} · ${r.n} ${r.n === 1 ? 'actividad' : 'actividades'}`);
+    sesion.avisar(tr('{a} → {b} · {n} {n|actividad|actividades}', { a: vg, b: r.nombre, n: r.n }));
   };
   const renombrarEtq = (viejo: string, nuevo: string) => {
     const r = renombrarEtiqueta(doc!, viejo, nuevo);
     if (r.doc === doc) return;
-    if (r.existente && !window.confirm(`La etiqueta «${r.existente}» ya existe. ¿Juntar «${viejo}» con ella?`)) return;
+    if (r.existente && !window.confirm(tr('La etiqueta «{e}» ya existe. ¿Juntar «{v}» con ella?', { e: r.existente, v: viejo }))) return;
     sesion.editar(() => r.doc);
     const k = ui.filtros.etq.find(x => normaliza(x) === normaliza(viejo)); if (k) ui.setFiltros({ etq: ui.filtros.etq.map(x => (x === k ? r.nombre : x)) });
-    sesion.avisar(`«${viejo}» → «${r.nombre}» · ${r.n} ${r.n === 1 ? 'actividad' : 'actividades'}`);
+    sesion.avisar(tr('«{a}» → «{b}» · {n} {n|actividad|actividades}', { a: viejo, b: r.nombre, n: r.n }));
   };
   const borrarEtq = (t: string) => {
     const n = doc!.actividades.filter(a => a.etiquetas.some(x => normaliza(x) === normaliza(t))).length;
-    if (!window.confirm(`¿Quitar la etiqueta «${t}» de ${n} ${n === 1 ? 'actividad' : 'actividades'}?\n\nSe puede deshacer con Ctrl+Z.`)) return;
+    if (!window.confirm(tr('¿Quitar la etiqueta «{t}» de {n} {n|actividad|actividades}?\n\nSe puede deshacer con Ctrl+Z.', { t, n }))) return;
     sesion.editar(d => borrarEtiqueta(d, t));
     ui.setFiltros({ etq: ui.filtros.etq.filter(x => normaliza(x) !== normaliza(t)) });
-    sesion.avisar(`Etiqueta «${t}» borrada`);
+    sesion.avisar(tr('Etiqueta «{t}» borrada', { t }));
   };
   const crearSprintDe = async (o: OpcionesSprint) => {
     setDlg(null);
     const nuevo = crearSprint(doc!, o, e.usuario, e.nombre);
     const nombre = (o.nombre || 'sprint').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.md';
-    if (await sesion.nuevoArchivo(nuevo, nombre, 'Antes de crear el sprint')) sesion.avisar(`Sprint creado con ${nuevo.actividades.length} ${nuevo.actividades.length === 1 ? 'actividad' : 'actividades'}. Ya estás editando el archivo nuevo.`);
+    if (await sesion.nuevoArchivo(nuevo, nombre, 'Antes de crear el sprint')) sesion.avisar(tr('Sprint creado con {n} {n|actividad|actividades}. Ya estás editando el archivo nuevo.', { n: nuevo.actividades.length }));
   };
 
   /** Lleva a la actividad en la vista actual (quita filtros o abre su grupo si hace falta) y la resalta */
@@ -405,7 +408,7 @@ export function App() {
     imgs: id => { setSubs(null); setEtq(null); setImgId(id); },
     subs: (id, ancla) => { setEtq(null); setSubs(s => (s && s.id === id ? null : { id, ancla })); },
     etq: (id, ancla) => {
-      if (!editando) { sesion.avisar('Toma el archivo para editar las etiquetas'); return; }
+      if (!editando) { sesion.avisar(tr('Toma el archivo para editar las etiquetas')); return; }
       setSubs(null); setEtq(s => (s && s.id === id ? null : { id, ancla }));
     },
     ir: irA,
@@ -414,12 +417,12 @@ export function App() {
     const ok = await sesion.editarSinTomar(d => agregarNota(d, id, e.usuario || 'Sin nombre', texto));
     if (ok) {
       const ms = [...new Set(mencionesEn(texto, personasConocidas(doc!, e.usuario)).map(m => m.nombre))].filter(p => p !== e.usuario);
-      sesion.avisar(ms.length ? `Nota agregada · ${ms.join(', ')} ${ms.length === 1 ? 'la verá' : 'la verán'} en sus Novedades` : 'Nota agregada');
+      sesion.avisar(ms.length ? tr('Nota agregada · {l} {n|la verá|la verán} en sus Novedades', { l: ms.join(', '), n: ms.length }) : tr('Nota agregada'));
     }
     return ok;
   };
   const borrarNota = async (n: Nota) => {
-    if (window.confirm('¿Eliminar tu nota?') && (await sesion.editarSinTomar(d => quitarNota(d, n), 'el cambio'))) sesion.avisar('Nota eliminada');
+    if (window.confirm(tr('¿Eliminar tu nota?')) && (await sesion.editarSinTomar(d => quitarNota(d, n), 'el cambio'))) sesion.avisar(tr('Nota eliminada'));
   };
   const cambiarSubs = (id: number, fn: (l: Subtarea[]) => Subtarea[], aviso?: string) =>
     sesion.editarSinTomar(d => ({ ...d, actividades: d.actividades.map(a => (a.id === id ? conSubtareas(a, fn(subtareasDe(a).map(x => ({ ...x })))) : a)) }), 'la subtarea')
@@ -428,30 +431,30 @@ export function App() {
     const a = doc?.actividades.find(x => x.id === id);
     if (!a) return;
     const pend = pendientesAlMover(doc!.actividades, a, 'Terminado');
-    if (pend.length && !window.confirm(`"${nomCorto(a)}" depende de:\n\n${pend.map(d => `• #${d.id} ${nomCorto(d)} (${d.estado})`).join('\n')}\n\nAún no terminan. ¿Pasarla a Terminado de todos modos?`)) return;
-    if (await sesion.editarSinTomar(d => ({ ...d, actividades: d.actividades.map(x => (x.id === id ? conEstado(x, 'Terminado') : x)) }), 'el cambio')) { sesion.avisar(`#${id} marcada como Terminado`); setSubs(null); }
+    if (pend.length && !window.confirm(tr('"{a}" depende de:\n\n{l}\n\nAún no terminan. ¿Pasarla a Terminado de todos modos?', { a: nomCorto(a), l: pend.map(d => `• #${d.id} ${nomCorto(d)} (${tr(d.estado)})`).join('\n') }))) return;
+    if (await sesion.editarSinTomar(d => ({ ...d, actividades: d.actividades.map(x => (x.id === id ? conEstado(x, 'Terminado') : x)) }), 'el cambio')) { sesion.avisar(tr('#{id} marcada como Terminado', { id })); setSubs(null); }
   };
 
-  const msgVacio = !e.nombre ? 'Abre un .md.' : doc?.actividades.length ? 'Nada coincide con los filtros.'
-    : editando ? 'Aún no hay actividades. Usa "Nueva actividad".' : 'Aún no hay actividades. Toma el archivo para agregar.';
+  const msgVacio = !e.nombre ? tr('Abre un .md.') : doc?.actividades.length ? tr('Nada coincide con los filtros.')
+    : editando ? tr('Aún no hay actividades. Usa "Nueva actividad".') : tr('Aún no hay actividades. Toma el archivo para agregar.');
   const novIds = e.novedades.porId;
   
   const banner = <Banner hayArchivo={!!doc} modo={modo} masNuevo={e.masNuevo} versionArchivo={doc?.meta.versionTxt || String(doc?.meta.version ?? '')} puedeEscribir={e.puedeEscribir}
         candado={doc?.candado ?? null} usuario={e.usuario} guardado={e.guardado} puedeDeshacer={e.puedeDeshacer} puedeRehacer={e.puedeRehacer}
         onTomar={() => sesion.tomar()} onSoltar={() => sesion.soltar()} onLiberar={() => sesion.liberar()} onDeshacer={() => sesion.deshacer()} onRehacer={() => sesion.rehacer()} onAbrir={() => sesion.abrir()} onManual={() => setDlg('manual')} pendiente={e.pendiente} onAbrirPendiente={() => void sesion.abrirPendiente()} />;
   const cabecera = <Cabecera estado={banner}
-        logo={marca.logo} titulo={doc?.meta.proyecto || (e.nombre ? e.nombre.replace(/\.md$/i, '') : 'Sin proyecto abierto')} archivo={e.nombre} hayArchivo={!!doc} usuario={e.usuario}
+        logo={marca.logo} titulo={doc?.meta.proyecto || (e.nombre ? e.nombre.replace(/\.md$/i, '') : tr('Sin proyecto abierto'))} archivo={e.nombre} hayArchivo={!!doc} usuario={e.usuario}
         novedades={e.novedades.total} menciones={e.novedades.menciones.length} tema={ui.tema}
         onAbrir={() => sesion.abrir()} onRefrescar={() => sesion.refrescar()} onNovedades={() => setDlg(dlg === 'novedades' ? null : 'novedades')} avisos={e.novedades.avisos.length} avisosMen={e.novedades.avisosMenciones.length > 0} onAvisos={abrirAvisos} onBitacora={() => { setBitAct(null); setDlg('bitacora'); }} onHitos={() => setDlg('hitos')} onManual={() => setDlg('manual')}
         onReporte={async () => { if (modo === 'lectura') await sesion.refrescar({ silencioso: true }); setDlg('reporte'); }}
         onTema={ui.setTema} onUsuario={() => sesion.cambiarUsuario()}
-        extras={[{ titulo: 'Nuevo .md', desc: 'Archivo vacío para un proyecto nuevo', onClick: () => setFormMeta('nuevo') }, ...(doc ? [{ titulo: 'Nuevo sprint', desc: 'Copia actividades elegidas a un archivo nuevo', onClick: () => setDlg('sprint') }, { titulo: 'Importar desde Excel o CSV', desc: 'Carga actividades de un archivo o pegadas de Excel', onClick: () => setDlg('importar') }, { titulo: 'Exportar a CSV', desc: 'Las actividades en un archivo para Excel', onClick: () => setDlg('exportar') }, { titulo: 'Reporte semanal', desc: 'Resumen de la semana listo para un correo', onClick: () => setDlg('semanal') }, { titulo: 'Exportar al calendario (.ics)', desc: 'Fechas fin para Outlook, Google o Apple', onClick: () => setDlg('ics') }, { titulo: 'Renombrar negocio', desc: 'Cambia el nombre en todas sus actividades', onClick: () => abrirRenombrar() }, { titulo: 'Administrar etiquetas', desc: 'Renombrar, recolorear o borrar etiquetas', onClick: () => setDlg('etqadmin') }, { titulo: 'Respaldos', desc: 'Ver o restaurar versiones anteriores', onClick: () => setDlg('respaldos') }, { titulo: 'Descargar copia .md', desc: 'Guarda la versión actual en tu computadora', onClick: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toMD(doc)], { type: 'text/markdown' })); a.download = e.nombre || 'actividades.md'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); } }] : []), { titulo: 'Atajos de teclado', desc: 'Tecla ? en cualquier momento', onClick: () => setDlg('atajos') }]} />;
+        extras={[{ titulo: tr('Nuevo .md'), desc: tr('Archivo vacío para un proyecto nuevo'), onClick: () => setFormMeta('nuevo') }, ...(doc ? [{ titulo: tr('Nuevo sprint'), desc: tr('Copia actividades elegidas a un archivo nuevo'), onClick: () => setDlg('sprint') }, { titulo: tr('Importar desde Excel o CSV'), desc: tr('Carga actividades de un archivo o pegadas de Excel'), onClick: () => setDlg('importar') }, { titulo: tr('Exportar a CSV'), desc: tr('Las actividades en un archivo para Excel'), onClick: () => setDlg('exportar') }, { titulo: tr('Reporte semanal'), desc: tr('Resumen de la semana listo para un correo'), onClick: () => setDlg('semanal') }, { titulo: tr('Exportar al calendario (.ics)'), desc: tr('Fechas fin para Outlook, Google o Apple'), onClick: () => setDlg('ics') }, { titulo: tr('Renombrar negocio'), desc: tr('Cambia el nombre en todas sus actividades'), onClick: () => abrirRenombrar() }, { titulo: tr('Administrar etiquetas'), desc: tr('Renombrar, recolorear o borrar etiquetas'), onClick: () => setDlg('etqadmin') }, { titulo: tr('Respaldos'), desc: tr('Ver o restaurar versiones anteriores'), onClick: () => setDlg('respaldos') }, { titulo: tr('Descargar copia .md'), desc: tr('Guarda la versión actual en tu computadora'), onClick: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([toMD(doc)], { type: 'text/markdown' })); a.download = e.nombre || 'actividades.md'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); } }] : []), { titulo: tr('Atajos de teclado'), desc: tr('Tecla ? en cualquier momento'), onClick: () => setDlg('atajos') }]} />;
 
   return (
     <div className="wrap">
       {pres && doc && analisis && <BarraPresentacion proyecto={doc.meta.proyecto || e.nombre.replace(/\.md$/i, '')} pct={analisis.pctAv} ritmo={analisis.ritmo?.txt} vencidas={analisis.vencidas} vista={ui.vista} onVista={ui.setVista}
-        fecha={(() => { const f = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }); return f.charAt(0).toUpperCase() + f.slice(1) + ' · ' + new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }); })()}
-        negocio={ui.filtros.neg.length > 1 ? `${ui.filtros.neg.length} negocios` : ui.filtros.neg.length === 1 ? `${ui.filtros.neg[0]} · ${negociosPres.indexOf(ui.filtros.neg[0])} de ${negociosPres.length - 1}` : 'Todos los negocios'}
+        fecha={(() => { const f = new Date().toLocaleDateString(regional(), { weekday: 'long', day: 'numeric', month: 'long' }); return f.charAt(0).toUpperCase() + f.slice(1) + ' · ' + new Date().toLocaleTimeString(regional(), { hour: '2-digit', minute: '2-digit' }); })()}
+        negocio={ui.filtros.neg.length > 1 ? tr('{n} negocios', { n: ui.filtros.neg.length }) : ui.filtros.neg.length === 1 ? tr('{a} · {i} de {n}', { a: ui.filtros.neg[0], i: negociosPres.indexOf(ui.filtros.neg[0]), n: negociosPres.length - 1 }) : tr('Todos los negocios')}
         onNegocio={pasarNegocio} onZoom={zoomPres} onSalir={salirPres} />}
       {cabecera}
       <Flotante estado={banner.props} cab={cabecera.props} onNueva={editando ? () => abrirForm(null) : undefined} />
@@ -483,12 +486,12 @@ export function App() {
                 {ui.vista === 'mias' && <Mias onHito={abrirHito} sel={sel} doc={doc} lista={lista} quien={ui.persona || e.usuario} usuario={e.usuario} hoy={hoy} edicion={ed} novIds={novIds} favs={ui.favs} onFav={ui.alternarFav}
                   acc={acc} onEditar={id => abrirForm(id)} onNombre={() => sesion.cambiarUsuario()} hayFiltros={false} msgVacio={msgVacio} />}
                 <div className="resumen">
-                  <span>Total: {analisis?.total}</span><span>Negocios: {unicos(doc.actividades.map(a => a.negocio)).length}</span>
-                  {ESTADOS.map(s => <span key={s}><i className={`f-${({ Backlog: 'gris', Planeado: 'azul', 'En progreso': 'amar', Terminado: 'verde', Cancelado: 'rojo' } as Record<string, string>)[s]}`} />{s}: {analisis?.cuenta[s]}</span>)}
-                  <span className="es-rojo">Vencidas: {analisis?.vencidas}</span>
+                  <span>{tr('Total: {n}', { n: analisis?.total ?? 0 })}</span><span>{tr('Negocios: {n}', { n: unicos(doc.actividades.map(a => a.negocio)).length })}</span>
+                  {ESTADOS.map(s => <span key={s}><i className={`f-${({ Backlog: 'gris', Planeado: 'azul', 'En progreso': 'amar', Terminado: 'verde', Cancelado: 'rojo' } as Record<string, string>)[s]}`} />{tr(s)}: {analisis?.cuenta[s]}</span>)}
+                  <span className="es-rojo">{tr('Vencidas: {n}', { n: analisis?.vencidas ?? 0 })}</span>
                 </div>
               </>
-            ) : <div className="vacio"><p>Abre el archivo <code>.md</code> de tu proyecto para empezar.</p></div>}
+            ) : <div className="vacio"><p>{tx('Abre el archivo {c} de tu proyecto para empezar.', { c: <code>.md</code> })}</p></div>}
           </div>
         </main>
       </div>
@@ -496,15 +499,15 @@ export function App() {
       {doc && notasId !== null && <DialogoNotas key={notasId} doc={doc} id={notasId} usuario={e.usuario} escritura={escritura} nuevas={new Set(e.novedades.notas.map(claveNota))}
         onAgregar={t => agregarNotaA(notasId, t)} onBorrar={borrarNota} onCerrar={() => setNotasId(null)} />}
       {doc && dlg === 'novedades' && <DialogoNovedades doc={doc} nov={e.novedades} usuario={e.usuario} vistoFecha={e.vistoFecha} acc={acc}
-        onVisto={id => sesion.marcarVisto(id)} onNotaVista={n => sesion.marcarNotasVistas([n])} onTodo={() => { sesion.marcarVisto(); setDlg(null); sesion.avisar('Todo marcado como visto'); }}
-        onAvisos={abrirAvisos} onBitacora={() => { setBitAct(null); setDlg('bitacora'); }} onSoloNovedades={() => { ui.setFiltros({ est: ['Con novedades'] }); setDlg(null); sesion.avisar('Mostrando solo actividades con novedades'); }} onCerrar={() => setDlg(null)} />}
+        onVisto={id => sesion.marcarVisto(id)} onNotaVista={n => sesion.marcarNotasVistas([n])} onTodo={() => { sesion.marcarVisto(); setDlg(null); sesion.avisar(tr('Todo marcado como visto')); }}
+        onAvisos={abrirAvisos} onBitacora={() => { setBitAct(null); setDlg('bitacora'); }} onSoloNovedades={() => { ui.setFiltros({ est: ['Con novedades'] }); setDlg(null); sesion.avisar(tr('Mostrando solo actividades con novedades')); }} onCerrar={() => setDlg(null)} />}
       {doc && imgId !== null && <DialogoImagenes key={imgId} doc={doc} id={imgId} archivo={e.nombre} almacen={sesion.almacen} escritura={escritura}
-        onAgregar={f => sesion.agregarImagenes(imgId, f)} onBorrar={img => { if (window.confirm(`¿Eliminar la imagen "${img.nombre}"?\n\nTambién se borra el archivo de la carpeta ${carpetaImagenes(e.nombre)}.`)) void sesion.borrarImagen(img.archivo); }} onCerrar={() => setImgId(null)} />}
+        onAgregar={f => sesion.agregarImagenes(imgId, f)} onBorrar={img => { if (window.confirm(tr('¿Eliminar la imagen "{n}"?\n\nTambién se borra el archivo de la carpeta {c}.', { n: img.nombre, c: carpetaImagenes(e.nombre) }))) void sesion.borrarImagen(img.archivo); }} onCerrar={() => setImgId(null)} />}
       {doc && dlg === 'bitacora' && <DialogoBitacora key={String(bitAct)} doc={doc} act={bitAct} onIr={irA} onCerrar={() => setDlg(null)} />}
       {doc && dlg === 'reporte' && <DialogoReporte doc={doc} usuario={e.usuario} archivo={e.nombre} onSemanal={() => setDlg('semanal')} onCerrar={() => setDlg(null)} />}
       {doc && dlg === 'semanal' && <DialogoSemanal doc={doc} archivo={e.nombre} aviso={m => sesion.avisar(m)} onCerrar={() => setDlg(null)} />}
       {doc && dlg === 'ics' && <DialogoIcs doc={doc} archivo={e.nombre} usuario={e.usuario} visibles={lista} onCerrar={() => setDlg(null)}
-        onExportar={(nombre, contenido, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenido], { type: 'text/calendar' })); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); setDlg(null); sesion.avisar(`${n} ${n === 1 ? 'evento' : 'eventos'} en ${nombre}. Ábrelo para agregarlo a Outlook`); }} />}
+        onExportar={(nombre, contenido, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenido], { type: 'text/calendar' })); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); setDlg(null); sesion.avisar(tr('{n} {n|evento|eventos} en {f}. Ábrelo para agregarlo a Outlook', { n, f: nombre })); }} />}
       {doc && dlg === 'avisos' && <DialogoAvisos doc={doc} usuario={e.usuario} hoy={hoy} escritura={escritura} nuevos={avisosNuevos} onGuardar={guardarAvisoApp} onMarcar={(id, h) => void sesion.editarSinTomar(d => marcarAviso(d, id, h, e.usuario), 'el cambio')} onBorrar={borrarAvisoApp} onCerrar={() => setDlg(null)} />}
       {doc && dlg === 'hitos' && <DialogoHitos doc={doc} usuario={e.usuario} editando={editando} onNuevo={() => setFormHito({ id: null })} onEditarHito={id => setFormHito({ id })} onEditar={fn => sesion.editar(fn)} aviso={m => sesion.avisar(m)} onCerrar={() => setDlg(null)} />}
       {doc && formHito && editando && <FormHito key={formHito.id ?? 'nuevo'} doc={doc} id={formHito.id} usuario={e.usuario} onGuardar={fn => sesion.editar(fn)} aviso={m => sesion.avisar(m)} onCerrar={() => setFormHito(null)} />}

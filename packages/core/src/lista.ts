@@ -6,6 +6,7 @@ import { canonEtqEn, colorEtq, etqs, tieneEtq } from './etiquetas';
 import { conEstado } from './sesion';
 import { conHito, hitosOrdenados, nombreHitoDe } from './hitos';
 import { EST, cerrada, dias, hoy as hoyDe, medible, negocioDe, normaliza, unicos, vencida } from './utilidades';
+import { tr } from './i18n';
 
 /* ============ Filtros y orden ============ */
 
@@ -19,6 +20,34 @@ export const filtrosVacios = (): Filtros => ({ texto: '', neg: [], resp: [], est
 export type ClaveOrden = 'negocio' | 'actividad' | 'prioridad' | 'tamano' | 'responsable' | 'inicio' | 'fin' | 'estado';
 export interface Orden { k: ClaveOrden; asc: boolean }
 
+const CLAVES_ORDEN: ClaveOrden[] = ['negocio', 'actividad', 'prioridad', 'tamano', 'responsable', 'inicio', 'fin', 'estado'];
+export const ORDEN_INICIAL: readonly Orden[] = [{ k: 'inicio', asc: true }];
+/** Texto para guardar el orden en el equipo: «prioridad,responsable-» (el guion final es descendente) */
+export const textoOrden = (o: readonly Orden[]): string => o.map(x => x.k + (x.asc ? '' : '-')).join(',');
+/** Lo contrario de `textoOrden`: ignora claves desconocidas o repetidas y, si no queda nada, vuelve al orden inicial */
+export function leerOrden(texto: string | null | undefined): Orden[] {
+  const vistos = new Set<string>(), r: Orden[] = [];
+  for (const parte of String(texto ?? '').split(',')) {
+    const asc = !parte.endsWith('-'), k = (asc ? parte : parte.slice(0, -1)).trim() as ClaveOrden;
+    if (CLAVES_ORDEN.includes(k) && !vistos.has(k)) { vistos.add(k); r.push({ k, asc }); }
+  }
+  return r.length ? r : [...ORDEN_INICIAL];
+}
+
+/**
+ * Orden de la lista con varios criterios (el primero manda; los siguientes desempatan).
+ * Clic en un encabezado: ordena sólo por él (si ya era el único, invierte el sentido).
+ * Mayús+clic: lo añade como criterio siguiente; si ya está, invierte su sentido, y si ya estaba descendente lo quita
+ * (nunca deja la lista sin criterios).
+ */
+export function alternarOrden(actual: readonly Orden[], k: ClaveOrden, añadir: boolean): Orden[] {
+  const i = actual.findIndex(o => o.k === k);
+  if (!añadir) return [{ k, asc: actual.length === 1 && i === 0 ? !actual[0].asc : true }];
+  if (i < 0) return [...actual, { k, asc: true }];
+  if (!actual[i].asc && actual.length > 1) return actual.filter((_, j) => j !== i);
+  return actual.map((o, j) => (j === i ? { ...o, asc: !o.asc } : o));
+}
+
 const ORDEN_TAM = Object.keys(TAMANOS), ORDEN_PRI = Object.keys(PRIORIDADES);
 
 /** El backlog se oculta salvo que se pida explícitamente en el filtro de estado */
@@ -27,8 +56,8 @@ export const backlogOculto = (f: Filtros): boolean => !f.verBacklog && !f.est.in
 export interface ContextoFiltro { hoy?: string; conNovedades?: Set<number>; ignorarResp?: boolean }
 
 /** Actividades que pasan los filtros, ordenadas. Las vacías de un campo van al final. */
-export function filtrar(doc: Documento, f: Filtros, o: Orden, ctx: ContextoFiltro = {}): Actividad[] {
-  const h = ctx.hoy ?? hoyDe(), acts = doc.actividades;
+export function filtrar(doc: Documento, f: Filtros, orden: Orden | readonly Orden[], ctx: ContextoFiltro = {}): Actividad[] {
+  const h = ctx.hoy ?? hoyDe(), acts = doc.actividades, criterios = Array.isArray(orden) ? orden as readonly Orden[] : [orden as Orden];
   const pals = [...new Set(palabras(f.texto))];
   const notasPor = new Map<number, Documento['notas']>();
   if (pals.length) doc.notas.forEach(n => notasPor.set(n.act, [...(notasPor.get(n.act) ?? []), n]));
@@ -46,9 +75,13 @@ export function filtrar(doc: Documento, f: Filtros, o: Orden, ctx: ContextoFiltr
       && (ctx.ignorarResp || !f.resp.length || f.resp.includes(a.responsable || SIN_RESP)) && pasaEst(a)
       && (!f.tam.length || f.tam.includes(a.tamano || SIN_TAM)) && (!f.pri.length || f.pri.includes(a.prioridad || SIN_PRI)) && pasaEtq(a) && (!fHito.length || fHito.includes(nombreHitoDe(doc, a))) && !(oculta && EST(a) === 'Backlog'))
     .sort((a, b) => {
-      const va = valor(a, o.k), vb = valor(b, o.k);
-      if (!va !== !vb) return va ? -1 : 1;
-      return String(va).localeCompare(String(vb), 'es') * (o.asc ? 1 : -1) || a.id - b.id;
+      for (const o of criterios) {
+        const va = valor(a, o.k), vb = valor(b, o.k);
+        if (!va !== !vb) return va ? -1 : 1; // lo vacío va al final, en cualquier sentido
+        const c = String(va).localeCompare(String(vb), 'es') * (o.asc ? 1 : -1);
+        if (c) return c;
+      }
+      return a.id - b.id;
     });
 }
 
@@ -126,16 +159,16 @@ export function analizarMeta(doc: Documento, hoyStr: string = hoyDe()): Analisis
     tiempo = { totalD, trans, pct: Math.round(trans * 100 / totalD), terminada: hoyStr > meta.fin, iniciada: hoyStr >= meta.inicio };
   }
   let ritmo: AnalisisMeta['ritmo'] = null;
-  const pl = (n: number) => `${n} ${n === 1 ? 'día' : 'días'}`;
+  const pl = (n: number) => tr('{n} {n|día|días}', { n });
   if (tiempo && medibles.length) {
-    if (tiempo.terminada) ritmo = pctAv === 100 ? { txt: 'Meta cumplida', cls: 'es-verde', det: 'Todas las actividades se terminaron.' }
-      : { txt: 'Meta vencida', cls: 'es-rojo', det: `La meta terminó hace ${pl(dias(meta.fin, hoyStr))} con ${pctAv}% terminado.` };
-    else if (!tiempo.iniciada) ritmo = { txt: 'Aún no inicia', cls: 'es-gris', det: `Inicia en ${pl(dias(hoyStr, meta.inicio))}.` };
+    if (tiempo.terminada) ritmo = pctAv === 100 ? { txt: tr('Meta cumplida'), cls: 'es-verde', det: tr('Todas las actividades se terminaron.') }
+      : { txt: tr('Meta vencida'), cls: 'es-rojo', det: tr('La meta terminó hace {d} con {p}% terminado.', { d: pl(dias(meta.fin, hoyStr)), p: pctAv }) };
+    else if (!tiempo.iniciada) ritmo = { txt: tr('Aún no inicia'), cls: 'es-gris', det: tr('Inicia en {d}.', { d: pl(dias(hoyStr, meta.inicio)) }) };
     else {
       const d = pctAv - tiempo.pct;
-      ritmo = d >= 0 ? { txt: 'Al día', cls: 'es-verde', det: `Avance (${pctAv}%) igual o mayor al tiempo transcurrido (${tiempo.pct}%).` }
-        : d >= -15 ? { txt: 'Ligeramente atrasado', cls: 'es-amar', det: `Avance ${pctAv}% contra ${tiempo.pct}% del tiempo.` }
-          : { txt: 'Atrasado', cls: 'es-rojo', det: `Avance ${pctAv}% contra ${tiempo.pct}% del tiempo.` };
+      ritmo = d >= 0 ? { txt: tr('Al día'), cls: 'es-verde', det: tr('Avance ({a}%) igual o mayor al tiempo transcurrido ({t}%).', { a: pctAv, t: tiempo.pct }) }
+        : d >= -15 ? { txt: tr('Ligeramente atrasado'), cls: 'es-amar', det: tr('Avance {a}% contra {t}% del tiempo.', { a: pctAv, t: tiempo.pct }) }
+          : { txt: tr('Atrasado'), cls: 'es-rojo', det: tr('Avance {a}% contra {t}% del tiempo.', { a: pctAv, t: tiempo.pct }) };
     }
   }
   const cuenta = Object.fromEntries(ESTADOS.map(e => [e, acts.filter(a => EST(a) === e).length]));
@@ -167,13 +200,13 @@ export function aplicarSoltar(a: Actividad, estado: Estado, g: string | null, po
   let x = a; const cambios: string[] = [];
   if (EST(a) !== estado) { x = conEstado(x, estado, undefined, ahora); cambios.push(estado); }
   const v = valorDeGrupo(g, por);
-  if (v?.campo === 'negocio' && v.valor && v.valor !== negocioDe(a)) { x = { ...x, negocio: v.valor }; cambios.push(`negocio ${v.valor}`); }
-  else if (v?.campo === 'responsable' && v.valor !== (a.responsable || '')) { x = { ...x, responsable: v.valor }; cambios.push(v.valor ? `responsable ${v.valor}` : 'sin responsable'); }
-  else if (v?.campo === 'prioridad' && v.valor !== (a.prioridad || '')) { x = { ...x, prioridad: v.valor as Actividad['prioridad'] }; cambios.push(v.valor ? `prioridad ${v.valor}` : 'sin prioridad'); }
+  if (v?.campo === 'negocio' && v.valor && v.valor !== negocioDe(a)) { x = { ...x, negocio: v.valor }; cambios.push(tr('negocio {v}', { v: v.valor })); }
+  else if (v?.campo === 'responsable' && v.valor !== (a.responsable || '')) { x = { ...x, responsable: v.valor }; cambios.push(v.valor ? tr('responsable {v}', { v: v.valor }) : tr('sin responsable')); }
+  else if (v?.campo === 'prioridad' && v.valor !== (a.prioridad || '')) { x = { ...x, prioridad: v.valor as Actividad['prioridad'] }; cambios.push(v.valor ? tr('prioridad {v}', { v: v.valor }) : tr('sin prioridad')); }
   else if (v?.campo === 'hito' && (+v.valor || 0) !== (a.hito || 0)) {
     const y = conHito({ hitos }, x, +v.valor || 0), h = hitos.find(z => z.id === +v.valor);
-    if (!y) return { a: x, cambios, rechazo: `El hito «${h?.nombre}» es de ${h?.negocios.join(', ')}` };
-    x = y; cambios.push(h ? `hito ${h.nombre}` : 'sin hito');
+    if (!y) return { a: x, cambios, rechazo: tr('El hito «{h}» es de {n}', { h: h?.nombre ?? '', n: h?.negocios.join(', ') ?? '' }) };
+    x = y; cambios.push(h ? tr('hito {h}', { h: h.nombre }) : tr('sin hito'));
   }
   return { a: x, cambios };
 }

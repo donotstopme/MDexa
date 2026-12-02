@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { colorAutor, iniciales, insertarMencion, mencionesEn, sugerirMencion } from '@mdexa/core';
+import { t, useIdioma } from '../estado/idioma';
 
 /** Texto con las @menciones resaltadas (y la tuya aparte) */
 export function TextoMenciones({ texto, personas, usuario }: { texto: string; personas: string[]; usuario: string }) {
@@ -7,7 +8,7 @@ export function TextoMenciones({ texto, personas, usuario }: { texto: string; pe
   mencionesEn(texto, personas).forEach((m, k) => {
     out.push(chars.slice(pos, m.i).join(''));
     const yo = !!usuario && m.nombre.toLowerCase() === usuario.toLowerCase();
-    out.push(<span key={k} className={`mencion ${yo ? 'yo' : ''}`} title={yo ? 'Te mencionaron a ti' : 'Mención a ' + m.nombre}>{chars.slice(m.i, m.i + m.len).join('')}</span>);
+    out.push(<span key={k} className={`mencion ${yo ? 'yo' : ''}`} title={yo ? t('Te mencionaron a ti') : t('Mención a {n}', { n: m.nombre })}>{chars.slice(m.i, m.i + m.len).join('')}</span>);
     pos = m.i + m.len;
   });
   out.push(chars.slice(pos).join(''));
@@ -18,6 +19,7 @@ export function TextoMenciones({ texto, personas, usuario }: { texto: string; pe
 export function CampoMenciones({ valor, onChange, personas, usuario, placeholder, rows = 3, autoFocus, disabled, onEnviar }: {
   valor: string; onChange(v: string): void; personas: string[]; usuario: string; placeholder?: string; rows?: number; autoFocus?: boolean; disabled?: boolean; onEnviar?(): void;
 }) {
+  useIdioma();
   const [sug, setSug] = useState<{ ini: number; lista: string[]; sel: number } | null>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
   const revisar = (t: string, cursor: number) => { const s = sugerirMencion(t, cursor, personas); setSug(s ? { ...s, sel: 0 } : null); };
@@ -41,11 +43,11 @@ export function CampoMenciones({ valor, onChange, personas, usuario, placeholder
         onChange={e => { onChange(e.target.value); revisar(e.target.value, e.target.selectionStart); }} onKeyDown={tecla}
         onClick={e => revisar(valor, (e.target as HTMLTextAreaElement).selectionStart)} onBlur={() => setTimeout(() => setSug(null), 150)} />
       {sug && (
-        <div className="men-sug" role="listbox" aria-label="Personas">
-          <div className="men-tit">Mencionar a…</div>
+        <div className="men-sug" role="listbox" aria-label={t('Personas')}>
+          <div className="men-tit">{t('Mencionar a…')}</div>
           {sug.lista.map((p, i) => (
             <button key={p} type="button" role="option" className={i === sug.sel ? 'sel' : ''} onMouseDown={e => { e.preventDefault(); elegir(p); }}>
-              <span className="avatar" style={{ '--h': colorAutor(p) } as React.CSSProperties}>{iniciales(p)}</span>{p}{p === usuario && <span className="nd"> (tú)</span>}</button>
+              <span className="avatar" style={{ '--h': colorAutor(p) } as React.CSSProperties}>{iniciales(p)}</span>{p}{p === usuario && <span className="nd"> {t('(tú)')}</span>}</button>
           ))}
         </div>
       )}

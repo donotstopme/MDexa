@@ -24,3 +24,4 @@ export * from './admin';
 export * from './ics';
 export * from './imagenes';
 export * from './escritorio';
+export * from './i18n';

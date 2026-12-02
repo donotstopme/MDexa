@@ -1,6 +1,7 @@
 import { JUNTAR_BIT, SIN_HITO, TAMANOS } from './constantes';
 import type { Actividad, CambioHito, Documento, Hito, Meta } from './tipos';
 import { EST, cerrada, dias, hoy as hoyDe, normaliza, pl } from './utilidades';
+import { tr } from './i18n';
 
 /*
  * Hitos (que también funcionan como fases): nombre, fecha objetivo, descripción y uno o varios negocios.
@@ -114,11 +115,11 @@ export function anotarCambioFecha(cambios: CambioHito[], antes: string, despues:
 export interface Recorrido { veces: number; /** días netos desde la primera fecha (negativo = se adelantó) */ dias: number; original: string }
 export const recorridoHito = (h: Pick<Hito, 'cambios' | 'fecha'>): Recorrido | null =>
   (h.cambios?.length ? { veces: h.cambios.length, dias: dias(h.cambios[0].antes, h.fecha), original: h.cambios[0].antes } : null);
-export const conSigno = (n: number): string => `${n > 0 ? '+' : ''}${n} ${Math.abs(n) === 1 ? 'día' : 'días'}`;
+export const conSigno = (n: number): string => tr('{s}{n} {n|día|días}', { s: n > 0 ? '+' : n < 0 ? '-' : '', n: Math.abs(n) });
 /** "Recorrido 2 veces (+14 días)" o '' */
 export function textoRecorrido(h: Pick<Hito, 'cambios' | 'fecha'>): string {
   const r = recorridoHito(h);
-  return r ? `Recorrido ${pl(r.veces, 'vez', 'veces')} (${conSigno(r.dias)})` : '';
+  return r ? tr('Recorrido {v} ({d})', { v: tr('{n} {n|vez|veces}', { n: r.veces }), d: conSigno(r.dias) }) : '';
 }
 
 /**
@@ -127,15 +128,15 @@ export function textoRecorrido(h: Pick<Hito, 'cambios' | 'fecha'>): string {
  */
 export function guardarHito(d: Documento, datos: DatosHito, usuario: string, ids?: ReadonlySet<number>, ahora: Date = new Date()): ResultadoHito {
   const nombre = limpiaNombre(datos.nombre), negocios = [...new Set(datos.negocios)].sort((a, b) => a.localeCompare(b, 'es'));
-  if (!nombre) return { error: 'Escribe el nombre del hito.' };
-  if (!datos.fecha) return { error: 'Elige la fecha objetivo del hito.' };
-  if (!negocios.length) return { error: 'Elige al menos un negocio.' };
-  if (d.hitos.some(h => h.id !== datos.id && normaliza(h.nombre) === normaliza(nombre))) return { error: `Ya existe un hito llamado «${nombre}».` };
+  if (!nombre) return { error: tr('Escribe el nombre del hito.') };
+  if (!datos.fecha) return { error: tr('Elige la fecha objetivo del hito.') };
+  if (!negocios.length) return { error: tr('Elige al menos un negocio.') };
+  if (d.hitos.some(h => h.id !== datos.id && normaliza(h.nombre) === normaliza(nombre))) return { error: tr('Ya existe un hito llamado «{n}».', { n: nombre }) };
   const previo = d.hitos.find(h => h.id === datos.id);
   const id = previo?.id ?? siguienteIdHito(d);
   const depende = [...new Set(datos.depende || [])].filter(x => d.hitos.some(y => y.id === x)).sort((a, b) => a - b);
   const ciclo = depende.find(x => creaCicloHito(d.hitos, id, x));
-  if (ciclo !== undefined) return { error: `No puede depender de «${d.hitos.find(x => x.id === ciclo)?.nombre}»: ese hito ya depende de éste.` };
+  if (ciclo !== undefined) return { error: tr('No puede depender de «{n}»: ese hito ya depende de éste.', { n: d.hitos.find(x => x.id === ciclo)?.nombre ?? '' }) };
   // el historial lo lleva la aplicación: no se toma de lo que llega
   const cambiosF = previo ? anotarCambioFecha(previo.cambios || [], previo.fecha, datos.fecha, usuario, ahora) : [];
   const h: Hito = { id, nombre, fecha: datos.fecha, negocios, cumplido: datos.cumplido, descripcion: limpiaDesc(datos.descripcion), ...(datos.color ? { color: datos.color } : {}),
@@ -224,11 +225,11 @@ export function infoHito(d: ParaEstado, h: Hito, hoyStr: string = hoyDe()): Info
   // un hito previo estorba si ya venció o si está programado después de éste
   const estorba = cumplido ? undefined : espera.find(x => !!x.fecha && (x.fecha < hoyStr || (!!h.fecha && x.fecha > h.fecha)));
   const estado: EstadoHito = cumplido ? 'Cumplido' : h.fecha && h.fecha < hoyStr ? 'Vencido' : tarde || estorba ? 'En riesgo' : 'En tiempo';
-  const detalle = estado === 'Cumplido' ? (h.cumplido ? `Marcado como cumplido el ${h.cumplido}` : 'Todas sus actividades terminaron')
-    : estado === 'Vencido' ? `Hace ${pl(dias(h.fecha, hoyStr), 'día', 'días')} que debía cumplirse`
-      : estorba ? (estorba.fecha < hoyStr ? `Espera a «${estorba.nombre}», que está vencido` : `«${estorba.nombre}», del que depende, está programado después`)
-        : tarde ? `${pl(tarde, 'actividad termina', 'actividades terminan')} después de la fecha`
-          : h.fecha ? (h.fecha === hoyStr ? 'Es hoy' : `Faltan ${pl(dias(hoyStr, h.fecha), 'día', 'días')}`) : 'Sin fecha';
+  const detalle = estado === 'Cumplido' ? (h.cumplido ? tr('Marcado como cumplido el {f}', { f: h.cumplido }) : tr('Todas sus actividades terminaron'))
+    : estado === 'Vencido' ? tr('Hace {d} que debía cumplirse', { d: tr('{n} {n|día|días}', { n: dias(h.fecha, hoyStr) }) })
+      : estorba ? (estorba.fecha < hoyStr ? tr('Espera a «{n}», que está vencido', { n: estorba.nombre }) : tr('«{n}», del que depende, está programado después', { n: estorba.nombre }))
+        : tarde ? tr('{n} {n|actividad termina|actividades terminan} después de la fecha', { n: tarde })
+          : h.fecha ? (h.fecha === hoyStr ? tr('Es hoy') : tr('Faltan {d}', { d: tr('{n} {n|día|días}', { n: dias(hoyStr, h.fecha) }) })) : tr('Sin fecha');
   const inicios = l.map(a => a.inicio).filter(Boolean).sort();
   return { estado, total: l.length, hechas: hechas.length, pct, inicio: inicios[0] || '', detalle, espera };
 }
@@ -299,15 +300,15 @@ export function hitosSemana(d: Documento, lunes: string, domingo: string, pFin: 
 /** Cuántos días faltan o pasaron: «hoy», «mañana», «en 5 días», «hace 2 días» */
 export function cuandoEs(fecha: string, hoyStr: string = hoyDe()): string {
   const n = dias(hoyStr, fecha);
-  return n === 0 ? 'hoy' : n === 1 ? 'mañana' : n === -1 ? 'ayer' : n > 0 ? `en ${n} días` : `hace ${-n} días`;
+  return n === 0 ? tr('hoy') : n === 1 ? tr('mañana') : n === -1 ? tr('ayer') : n > 0 ? tr('en {n} días', { n }) : tr('hace {n} días', { n: -n });
 }
 
 /** Lo que le queda a la meta, para el encabezado compacto */
 export function plazoMeta(inicio: string, fin: string, hoyStr: string = hoyDe()): string {
-  if (hoyStr < inicio) return `inicia ${cuandoEs(inicio, hoyStr)}`;
-  if (hoyStr > fin) return `terminó ${cuandoEs(fin, hoyStr)}`;
+  if (hoyStr < inicio) return tr('inicia {c}', { c: cuandoEs(inicio, hoyStr) });
+  if (hoyStr > fin) return tr('terminó {c}', { c: cuandoEs(fin, hoyStr) });
   const n = dias(hoyStr, fin);
-  return n === 0 ? 'termina hoy' : n === 1 ? 'queda 1 día' : `quedan ${n} días`;
+  return n === 0 ? tr('termina hoy') : n === 1 ? tr('queda 1 día') : tr('quedan {n} días', { n });
 }
 
 export interface MarcaMeta {

@@ -1,4 +1,4 @@
-import { firmaAviso,
+import { tr, localeCore, firmaAviso,
   agregarImagenes, carpetaImagenes, filtrarImagenes, nombreVisible, quitarImagen, rutaImagen,
   absorberPropios, calcularNovedades, claveNota, compararRespaldo, hashTxt, restaurarRespaldo, sinCandado, sinNovedades,
   type Novedades, type Respaldo, candadoNuevo, decidirEscritura, decidirToma, deshacer, foto, historialVacio, parseMD, puedeSoltar, rehacer,
@@ -6,6 +6,16 @@ import { firmaAviso,
 } from '@mdexa/core';
 import type { Almacenamiento, ArchivoAbierto } from '../almacenamiento/tipos';
 import { localEnMemoria, type Local } from '../almacenamiento/local';
+
+type Que = 'la nota' | 'el aviso' | 'el cambio' | 'la subtarea' | 'la imagen';
+/** Mensajes de `editarSinTomar` según lo que se guarda (frases completas por caso para que concuerden en cada idioma) */
+const MSG_QUE: Record<Que, { permiso(): string; tomado(p: string): string; error(e: string): string }> = {
+  'la nota': { permiso: () => tr('Se necesita permiso de escritura para guardar la nota.'), tomado: p => tr('{p} acaba de tomar el archivo, así que la nota no se pudo guardar. Inténtalo cuando lo suelte.', { p }), error: e => tr('No se pudo guardar la nota: {e}', { e }) },
+  'el aviso': { permiso: () => tr('Se necesita permiso de escritura para guardar el aviso.'), tomado: p => tr('{p} acaba de tomar el archivo, así que el aviso no se pudo guardar. Inténtalo cuando lo suelte.', { p }), error: e => tr('No se pudo guardar el aviso: {e}', { e }) },
+  'el cambio': { permiso: () => tr('Se necesita permiso de escritura para guardar el cambio.'), tomado: p => tr('{p} acaba de tomar el archivo, así que el cambio no se pudo guardar. Inténtalo cuando lo suelte.', { p }), error: e => tr('No se pudo guardar el cambio: {e}', { e }) },
+  'la subtarea': { permiso: () => tr('Se necesita permiso de escritura para guardar la subtarea.'), tomado: p => tr('{p} acaba de tomar el archivo, así que la subtarea no se pudo guardar. Inténtalo cuando lo suelte.', { p }), error: e => tr('No se pudo guardar la subtarea: {e}', { e }) },
+  'la imagen': { permiso: () => tr('Se necesita permiso de escritura para guardar la imagen.'), tomado: p => tr('{p} acaba de tomar el archivo, así que la imagen no se pudo guardar. Inténtalo cuando lo suelte.', { p }), error: e => tr('No se pudo guardar la imagen: {e}', { e }) },
+};
 
 export interface Interaccion {
   confirmar(mensaje: string): Promise<boolean>;
@@ -47,7 +57,7 @@ export interface OpcionesSesion {
 
 const MAX_RESPALDOS = 40, RESPALDO_AUTO = 10 * 60e3, VISITA_MIN = 60e3;
 
-const fmtHora = (iso: string) => new Date(iso).toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fmtHora = (iso: string) => new Date(iso).toLocaleString(localeCore(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /**
  * Sesión de trabajo sobre un .md: lectura, candado de edición, escritura en cola, bitácora y deshacer.
@@ -113,27 +123,27 @@ export class Sesion {
         await this.respaldar('Al abrir el archivo', a.texto);
         this.avisarMenciones();
       }
-    } catch (e) { this.set({ error: `No se pudo abrir: ${(e as Error).message}` }); }
+    } catch (e) { this.set({ error: tr('No se pudo abrir: {e}', { e: (e as Error).message }) }); }
   }
 
   async refrescar({ silencioso = false } = {}) {
     let a: ArchivoAbierto | null;
-    try { a = await this.alm.releer(); } catch (e) { if (!silencioso) this.set({ error: `No se pudo leer el archivo: ${(e as Error).message}` }); return; }
+    try { a = await this.alm.releer(); } catch (e) { if (!silencioso) this.set({ error: tr('No se pudo leer el archivo: {e}', { e: (e as Error).message }) }); return; }
     if (!a) return;
     const d = parseMD(a.texto);
     if (this.estado.modo === 'edicion') {
       if (d.candado && d.candado.usuario !== this.estado.usuario) this.perderCandado(d, a.texto);
-      else if (!silencioso) this.ui.avisar('Tienes el archivo tomado: ya estás viendo la versión más reciente.');
+      else if (!silencioso) this.ui.avisar(tr('Tienes el archivo tomado: ya estás viendo la versión más reciente.'));
       return;
     }
     if (a.texto !== this.textoCargado) {
       const antes = this.estado.novedades.total;
       this.aplicar(a.texto); void this.respaldar('Cambios de otra persona', a.texto);
       const n = this.estado.novedades.total;
-      this.ui.avisar(n > antes ? `Llegaron cambios: ${n} ${n === 1 ? 'novedad' : 'novedades'} desde tu última visita` : 'Archivo actualizado');
+      this.ui.avisar(n > antes ? tr('Llegaron cambios: {n} {n|novedad|novedades} desde tu última visita', { n }) : tr('Archivo actualizado'));
       this.avisarMenciones();
     }
-    else if (!silencioso) this.ui.avisar('Archivo actualizado');
+    else if (!silencioso) this.ui.avisar(tr('Archivo actualizado'));
   }
 
   /* ---------- candado ---------- */
@@ -149,9 +159,9 @@ export class Sesion {
   async tomar() {
     const { modo, doc } = this.estado;
     if (modo === 'edicion' || !doc) return;
-    if (!this.alm.puedeEscribir()) { this.ui.avisar('Este navegador no permite escribir el archivo. Usa Chrome o Edge.'); return; }
-    try { if (!(await this.alm.permisoEscritura())) { this.ui.avisar('Se necesita permiso de escritura para editar el archivo.'); return; } }
-    catch (e) { this.ui.avisar(`Vuelve a intentarlo. (${(e as Error).message})`); return; }
+    if (!this.alm.puedeEscribir()) { this.ui.avisar(tr('Este navegador no permite escribir el archivo. Usa Chrome o Edge.')); return; }
+    try { if (!(await this.alm.permisoEscritura())) { this.ui.avisar(tr('Se necesita permiso de escritura para editar el archivo.')); return; } }
+    catch (e) { this.ui.avisar(tr('Vuelve a intentarlo. ({e})', { e: (e as Error).message })); return; }
     if (!(await this.asegurarUsuario())) return;
     const a = await this.alm.releer();
     if (!a) return;
@@ -159,17 +169,17 @@ export class Sesion {
     if (decision.tipo === 'masNuevo') { this.aplicar(a.texto); this.ui.avisar(this.avisoVersion(d)); return; }
     if (decision.tipo === 'ocupado') {
       this.aplicar(a.texto);
-      this.ui.avisar(`${decision.por} está editando el archivo desde ${fmtHora(decision.desde)}. Espera a que lo suelte.`);
+      this.ui.avisar(tr('{p} está editando el archivo desde {h}. Espera a que lo suelte.', { p: decision.por, h: fmtHora(decision.desde) }));
       return;
     }
     if (decision.tipo === 'abandonado' && !(await this.ui.confirmar(
-      `${decision.por} tomó el archivo, pero no tiene actividad desde ${fmtHora(decision.latido)}. Puede que haya cerrado sin soltarlo.\n\n¿Tomarlo tú?`))) return;
+      tr('{p} tomó el archivo, pero no tiene actividad desde {h}. Puede que haya cerrado sin soltarlo.\n\n¿Tomarlo tú?', { p: decision.por, h: fmtHora(decision.latido) })))) return;
     await this.respaldar('Antes de editar', a.texto);
     const doc2 = this.aplicar(a.texto);
     this.set({ doc: { ...doc2, candado: candadoNuevo(d.candado, this.estado.usuario) }, modo: 'edicion' });
     await this.escribirAhora(true);
     this.iniciarLatido();
-    this.ui.avisar('Archivo tomado. Nadie más puede editarlo hasta que lo sueltes.');
+    this.ui.avisar(tr('Archivo tomado. Nadie más puede editarlo hasta que lo sueltes.'));
   }
 
   /**
@@ -183,8 +193,8 @@ export class Sesion {
     await this.cerrarVisita();
     const conCandado = { ...doc, candado: candadoNuevo(null, this.estado.usuario) }, texto = toMD(conCandado);
     let nombre: string | null;
-    try { nombre = await this.alm.crear(sugerido, texto); } catch (e) { this.set({ error: `No se pudo crear el archivo: ${(e as Error).message}` }); return false; }
-    if (!nombre) { this.ui.avisar(this.alm.puedeEscribir() ? 'Creación cancelada' : `Se descargó ${sugerido}. Ábrelo con "Abrir .md" para editarlo.`); return false; }
+    try { nombre = await this.alm.crear(sugerido, texto); } catch (e) { this.set({ error: tr('No se pudo crear el archivo: {e}', { e: (e as Error).message }) }); return false; }
+    if (!nombre) { this.ui.avisar(this.alm.puedeEscribir() ? tr('Creación cancelada') : tr('Se descargó {n}. Ábrelo con "Abrir .md" para editarlo.', { n: sugerido })); return false; }
     await this.local.set(`visto|${nombre}`, null);
     this.visto = null;
     this.aplicar(texto, nombre);
@@ -208,8 +218,8 @@ export class Sesion {
         const doc = { ...d, candado: null };
         await this.escribir(doc); this.aplicar(toMD(doc));
       }
-      this.ui.avisar('Archivo liberado');
-    } catch (e) { this.set({ error: `No se pudo liberar: ${(e as Error).message}` }); }
+      this.ui.avisar(tr('Archivo liberado'));
+    } catch (e) { this.set({ error: tr('No se pudo liberar: {e}', { e: (e as Error).message }) }); }
   }
 
   async soltar(): Promise<boolean> {
@@ -225,23 +235,23 @@ export class Sesion {
       const doc = { ...this.estado.doc!, candado: null };
       this.set({ doc });
       await this.escribir(doc);
-    }).catch(e => this.set({ error: `No se pudo soltar el archivo: ${(e as Error).message}` }));
+    }).catch(e => this.set({ error: tr('No se pudo soltar el archivo: {e}', { e: (e as Error).message }) }));
     await this.cola;
     this.set({ modo: 'lectura', doc: this.estado.doc && { ...this.estado.doc, candado: null } });
     this.historial = historialVacio(); this.flags();
-    this.ui.avisar('Archivo liberado');
+    this.ui.avisar(tr('Archivo liberado'));
     return true;
   }
 
   private avisoVersion(d: Documento) {
-    return `Este archivo lo guardó una versión más nueva de MDexa (v${d.meta.versionTxt || d.meta.version}) y tú tienes la v${VERSION_TXT}. Puedes ver todo, pero no se permite guardar cambios.`;
+    return tr('Este archivo lo guardó una versión más nueva de MDexa (v{a}) y tú tienes la v{b}. Puedes ver todo, pero no se permite guardar cambios.', { a: d.meta.versionTxt || d.meta.version, b: VERSION_TXT });
   }
 
   private perderCandado(d: Documento, texto: string) {
     this.detenerLatido();
     this.aplicar(texto);
     this.set({ modo: 'lectura' });
-    this.ui.avisar(`${d.candado?.usuario} tomó el archivo. Lo que ya se había guardado se conserva, pero ya no puedes editar hasta que lo suelte.`);
+    this.ui.avisar(tr('{p} tomó el archivo. Lo que ya se había guardado se conserva, pero ya no puedes editar hasta que lo suelte.', { p: d.candado?.usuario ?? '' }));
   }
   private perderPorVersion(d: Documento, texto: string) {
     this.detenerLatido(); this.aplicar(texto); this.set({ modo: 'lectura' }); this.ui.avisar(this.avisoVersion(d));
@@ -262,7 +272,7 @@ export class Sesion {
 
   /** Cambia el nombre de quien edita */
   async cambiarUsuario(nombre?: string) {
-    if (this.estado.modo === 'edicion') { this.ui.avisar('Suelta el archivo antes de cambiar de usuario.'); return; }
+    if (this.estado.modo === 'edicion') { this.ui.avisar(tr('Suelta el archivo antes de cambiar de usuario.')); return; }
     const n = (nombre ?? (await this.ui.pedirUsuario()))?.trim();
     if (!n) return;
     this.op.guardarUsuario?.(n); this.set({ usuario: n }); this.recalcular();
@@ -292,7 +302,7 @@ export class Sesion {
    */
   async agregarImagenes(id: number, archivos: File[]): Promise<boolean> {
     const { validas, grandes } = filtrarImagenes(archivos);
-    if (grandes.length) this.ui.avisar(`Se omitieron ${grandes.length} ${grandes.length === 1 ? 'imagen mayor' : 'imágenes mayores'} a 15 MB.`);
+    if (grandes.length) this.ui.avisar(tr('Se omitieron {n} {n|imagen mayor|imágenes mayores} a 15 MB.', { n: grandes.length }));
     if (!validas.length || !(await this.asegurarUsuario())) return false;
     if (!(await this.alm.imagenesAcceso())) {
       const r = await this.alm.pedirCarpeta();
@@ -305,15 +315,15 @@ export class Sesion {
         await this.alm.guardarImagen(archivo, f);
         nuevas.push({ act: id, fecha: ahora.toISOString(), autor: this.estado.usuario, nombre: nombreVisible(f.name, ahora.toLocaleString('es-MX', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })), archivo });
       }
-    } catch (e) { this.ui.avisar('No se pudo guardar la imagen en la carpeta: ' + (e as Error).message); if (!nuevas.length) return false; }
+    } catch (e) { this.ui.avisar(tr('No se pudo guardar la imagen en la carpeta: {e}', { e: (e as Error).message })); if (!nuevas.length) return false; }
     const ok = await this.editarSinTomar(d => agregarImagenes(d, id, nuevas, this.estado.usuario), 'la imagen');
-    if (ok) this.ui.avisar(nuevas.length === 1 ? 'Imagen agregada' : `${nuevas.length} imágenes agregadas`);
+    if (ok) this.ui.avisar(nuevas.length === 1 ? tr('Imagen agregada') : tr('{n} imágenes agregadas', { n: nuevas.length }));
     return ok;
   }
   /** Quita la imagen del archivo y borra su archivo de la carpeta */
   async borrarImagen(archivo: string): Promise<boolean> {
     const ok = await this.editarSinTomar(d => quitarImagen(d, archivo, this.estado.usuario), 'el cambio');
-    if (ok) { await this.alm.borrarImagen(archivo); this.ui.avisar('Imagen eliminada'); }
+    if (ok) { await this.alm.borrarImagen(archivo); this.ui.avisar(tr('Imagen eliminada')); }
     return ok;
   }
 
@@ -333,19 +343,19 @@ export class Sesion {
     const { doc: nuevo, quitados } = quitarHitosAjenos(doc, cambiado);
     this.set({ doc: nuevo });
     this.guardar();
-    if (quitados) this.ui.avisar(`${quitados === 1 ? 'Una actividad dejó' : `${quitados} actividades dejaron`} su hito porque es de otro negocio (se puede deshacer)`);
+    if (quitados) this.ui.avisar(quitados === 1 ? tr('Una actividad dejó su hito porque es de otro negocio (se puede deshacer)') : tr('{n} actividades dejaron su hito porque es de otro negocio (se puede deshacer)', { n: quitados }));
   }
 
   /**
    * Como `editar`, pero sin tener el archivo tomado (las notas se pueden escribir así): lee el archivo,
    * aplica el cambio y escribe en un solo paso, siempre que nadie más lo esté editando.
    */
-  async editarSinTomar(fn: (d: Documento) => Documento, que = 'la nota'): Promise<boolean> {
+  async editarSinTomar(fn: (d: Documento) => Documento, que: Que = 'la nota'): Promise<boolean> {
     if (this.estado.modo === 'edicion') { this.editar(fn); return true; }
     if (!this.estado.doc) return false;
-    if (!this.alm.puedeEscribir()) { this.ui.avisar('Este navegador no permite escribir el archivo. Usa Chrome o Edge.'); return false; }
-    try { if (!(await this.alm.permisoEscritura())) { this.ui.avisar(`Se necesita permiso de escritura para guardar ${que}.`); return false; } }
-    catch (e) { this.ui.avisar(`Vuelve a intentarlo. (${(e as Error).message})`); return false; }
+    if (!this.alm.puedeEscribir()) { this.ui.avisar(tr('Este navegador no permite escribir el archivo. Usa Chrome o Edge.')); return false; }
+    try { if (!(await this.alm.permisoEscritura())) { this.ui.avisar(MSG_QUE[que].permiso()); return false; } }
+    catch (e) { this.ui.avisar(tr('Vuelve a intentarlo. ({e})', { e: (e as Error).message })); return false; }
     if (!(await this.asegurarUsuario())) return false;
     let ok = false;
     this.cola = this.cola.then(async () => {
@@ -355,7 +365,7 @@ export class Sesion {
       if (dec === 'masNuevo') { this.aplicar(a.texto); this.ui.avisar(this.avisoVersion(d)); return; }
       if (dec === 'perdido') {
         this.aplicar(a.texto);
-        this.ui.avisar(`${d.candado?.usuario} acaba de tomar el archivo, así que ${que} no se pudo guardar. Inténtalo cuando lo suelte.`);
+        this.ui.avisar(MSG_QUE[que].tomado(d.candado?.usuario ?? ''));
         return;
       }
       this.aplicar(a.texto);
@@ -366,16 +376,16 @@ export class Sesion {
       await this.escribir(this.estado.doc!);
       this.set({ guardado: new Date() });
       ok = true;
-    }).catch(e => this.set({ error: `No se pudo guardar ${que}: ${(e as Error).message}` }));
+    }).catch(e => this.set({ error: MSG_QUE[que].error((e as Error).message) }));
     await this.cola;
     return ok;
   }
 
-  deshacer() { this.mover(deshacer, 'Deshecho', 'No hay nada que deshacer'); }
-  rehacer() { this.mover(rehacer, 'Rehecho', 'No hay nada que rehacer'); }
+  deshacer() { this.mover(deshacer, tr('Deshecho'), tr('No hay nada que deshacer')); }
+  rehacer() { this.mover(rehacer, tr('Rehecho'), tr('No hay nada que rehacer')); }
   private mover(f: typeof deshacer, ok: string, vacio: string) {
     const { doc, modo } = this.estado;
-    if (modo !== 'edicion' || !doc) { this.ui.avisar('Toma el archivo para deshacer cambios'); return; }
+    if (modo !== 'edicion' || !doc) { this.ui.avisar(tr('Toma el archivo para deshacer cambios')); return; }
     const r = f(this.historial, doc);
     if (!r) { this.ui.avisar(vacio); return; }
     this.historial = r.h; this.set({ doc: r.doc });
@@ -399,7 +409,7 @@ export class Sesion {
     this.previo = r.previo;
     this.set({ doc: r.doc });
     this.guardarVisto(); this.recalcular();
-    if (r.creadas.length) this.ui.avisar(r.creadas.length === 1 ? `Se repite: se creó #${r.creadas[0].id}` : `Se crearon ${r.creadas.length} actividades recurrentes`);
+    if (r.creadas.length) this.ui.avisar(r.creadas.length === 1 ? tr('Se repite: se creó #{n}', { n: r.creadas[0].id }) : tr('Se crearon {n} actividades recurrentes', { n: r.creadas.length }));
   }
 
   private guardar(restaurando = false) {
@@ -408,7 +418,7 @@ export class Sesion {
     this.absorber(restaurando);
     this.historial = registrarDeshacer(this.historial, this.estado.doc!);   // incluye lo creado por recurrencia
     this.flags();
-    this.cola = this.cola.then(() => this.escribirAhora()).catch(e => this.set({ error: `No se pudo guardar: ${(e as Error).message}` }));
+    this.cola = this.cola.then(() => this.escribirAhora()).catch(e => this.set({ error: tr('No se pudo guardar: {e}', { e: (e as Error).message }) }));
   }
 
   private async escribir(doc: Documento) {
@@ -465,13 +475,13 @@ export class Sesion {
     const enAvisos = this.estado.novedades.avisosMenciones.filter(a => !this.mencionesAvisadas.has('aviso|' + firmaAviso(a)));
     if (enAvisos.length) {
       enAvisos.forEach(a => this.mencionesAvisadas.add('aviso|' + firmaAviso(a)));
-      this.ui.avisar(enAvisos.length === 1 ? `@ ${enAvisos[0]!.autor} te mencionó en un aviso (${enAvisos[0]!.categoria}) · revisa Avisos` : `@ Te mencionaron en ${enAvisos.length} avisos · revisa Avisos`);
+      this.ui.avisar(enAvisos.length === 1 ? tr('@ {a} te mencionó en un aviso ({c}) · revisa Avisos', { a: enAvisos[0]!.autor, c: enAvisos[0]!.categoria }) : tr('@ Te mencionaron en {n} avisos · revisa Avisos', { n: enAvisos.length }));
       return;
     }
     const nuevas = this.estado.novedades.menciones.filter(n => !this.mencionesAvisadas.has(claveNota(n)));
     if (!nuevas.length) return;
     nuevas.forEach(n => this.mencionesAvisadas.add(claveNota(n)));
-    this.ui.avisar(nuevas.length === 1 ? `@ ${nuevas[0].autor} te mencionó en #${nuevas[0].act} · revisa Novedades` : `@ Te mencionaron ${nuevas.length} veces · revisa Novedades`);
+    this.ui.avisar(nuevas.length === 1 ? tr('@ {a} te mencionó en #{n} · revisa Novedades', { a: nuevas[0].autor, n: nuevas[0].act }) : tr('@ Te mencionaron {n} veces · revisa Novedades', { n: nuevas.length }));
   }
   /** Marca como vista una actividad (o todo, sin argumento) */
   marcarVisto(id: number | null = null) {
@@ -524,15 +534,15 @@ export class Sesion {
   /** Restaura un respaldo: pide confirmación, toma el archivo si hace falta y deja todo anotado en la bitácora */
   async restaurar(r: Respaldo): Promise<boolean> {
     const rd = parseMD(r.texto);
-    if ((rd.meta.version || 0) > VERSION_MDEXA) { this.ui.avisar('Este respaldo es de una versión más nueva de MDexa.'); return false; }
+    if ((rd.meta.version || 0) > VERSION_MDEXA) { this.ui.avisar(tr('Este respaldo es de una versión más nueva de MDexa.')); return false; }
     const cuando = fmtHora(r.fecha);
-    if (!(await this.ui.confirmar(`¿Restaurar el respaldo del ${cuando}?\n\nLas actividades y la meta regresarán a como estaban en ese momento. Las notas y la bitácora actuales se conservan, y antes se guarda un respaldo de la versión actual.`))) return false;
+    if (!(await this.ui.confirmar(tr('¿Restaurar el respaldo del {f}?\n\nLas actividades y la meta regresarán a como estaban en ese momento. Las notas y la bitácora actuales se conservan, y antes se guarda un respaldo de la versión actual.', { f: cuando })))) return false;
     if (this.estado.modo !== 'edicion') { await this.tomar(); if (this.getSnapshot().modo !== 'edicion') return false; }
     await this.respaldar('Antes de restaurar');
     const doc = restaurarRespaldo(this.estado.doc!, r, rd, this.estado.usuario, cuando);
     this.set({ doc });
     this.guardar(true);
-    this.ui.avisar('Respaldo restaurado');
+    this.ui.avisar(tr('Respaldo restaurado'));
     return true;
   }
 

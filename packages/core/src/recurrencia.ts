@@ -2,6 +2,7 @@ import { ALIAS_REPITE, DIAS_SEM, REPITE } from './constantes';
 import type { Actividad, Documento, Repite } from './tipos';
 import { addDias, dias, fechaISO, hoy, normaliza, siguienteId, subtareasDe } from './utilidades';
 import { etqs } from './etiquetas';
+import { tr } from './i18n';
 
 export const leerRepite = (t: unknown): Repite | '' => {
   const s = String(t || '');
@@ -11,11 +12,11 @@ export const leerRepite = (t: unknown): Repite | '' => {
 export function descRepite(a: Actividad, rep: Repite | '' = a.repite): string {
   if (!rep || !REPITE[rep]) return '';
   const f = a.fin || a.inicio || '', d = f ? new Date(f + 'T00:00') : null;
-  if (rep === 'semana' && d) return `Cada ${DIAS_SEM[d.getDay()]}`;
-  if (rep === 'quincena' && d) return `Cada 2 semanas (${DIAS_SEM[d.getDay()]})`;
-  if (rep === 'mes' && d) return `Cada mes, el día ${d.getDate()}`;
-  if (rep === 'trimestre' && d) return `Cada 3 meses, el día ${d.getDate()}`;
-  return REPITE[rep];
+  if (rep === 'semana' && d) return tr('Cada {d}', { d: tr(DIAS_SEM[d.getDay()]) });
+  if (rep === 'quincena' && d) return tr('Cada 2 semanas ({d})', { d: tr(DIAS_SEM[d.getDay()]) });
+  if (rep === 'mes' && d) return tr('Cada mes, el día {n}', { n: d.getDate() });
+  if (rep === 'trimestre' && d) return tr('Cada 3 meses, el día {n}', { n: d.getDate() });
+  return tr(REPITE[rep]);
 }
 
 export function sumarMeses(f: string, n: number, diaOrig?: number): string {

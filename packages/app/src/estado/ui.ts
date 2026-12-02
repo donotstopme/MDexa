@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { filtrosVacios, type Agrupar, type Filtros, type Orden } from '@mdexa/core';
+import { filtrosVacios, leerOrden, textoOrden, type Agrupar, type Filtros, type Orden } from '@mdexa/core';
 
 export const VISTAS = { lista: 'Lista', gantt: 'Línea de tiempo', kanban: 'Tablero', cal: 'Calendario', mias: 'Mis actividades', carga: 'Carga' } as const;
 export type Vista = keyof typeof VISTAS;
@@ -32,7 +32,7 @@ export function useUI(archivo: string, proyecto: string) {
   const [guardados, setGuardados] = useState(() => ({ clave: '', f: { ...filtrosVacios(), verBacklog: leer('mdexa.verBacklog') !== '0' } }));
   if (claveFiltros && guardados.clave !== claveFiltros) setGuardados({ clave: claveFiltros, f: leerFiltros(leer(claveFiltros), guardados.f.verBacklog) });
   const filtros = guardados.f;
-  const [orden, setOrden] = useState<Orden>({ k: 'inicio', asc: true });
+  const [orden, setOrdenS] = useState<Orden[]>(() => leerOrden(leer('mdexa.orden')));
   const [colapsados, setColapsados] = useState<Set<string>>(new Set());
   const [colsOcultas, setColsOcultas] = useState<Set<string>>(() => { try { return new Set(JSON.parse(leer('mdexa.colsOcultas') || '[]')); } catch { return new Set(); } });
   const [compacto, setCompactoS] = useState(() => leer('mdexa.panelCompacto') === '1');
@@ -58,7 +58,7 @@ export function useUI(archivo: string, proyecto: string) {
       setGuardados(s => { const f = { ...s.f, ...p }; if (s.clave) guardar(s.clave, textoFiltros(f)); return { ...s, f }; });
     },
     limpiarFiltros: () => setGuardados(s => { const f = { ...filtrosVacios(), verBacklog: s.f.verBacklog }; if (s.clave) guardar(s.clave, null); return { ...s, f }; }),
-    setOrden,
+    setOrden: (o: Orden[]) => { setOrdenS(o); guardar('mdexa.orden', textoOrden(o) === 'inicio' ? null : textoOrden(o)); },
     alternarGrupo: (g: string) => setColapsados(s => { const n = new Set(s); if (n.has(g)) n.delete(g); else n.add(g); return n; }),
     abrirGrupo: (g: string) => setColapsados(s => { const n = new Set(s); n.delete(g); return n; }),
     setCol: (k: string, visible: boolean) => setColsOcultas(s => { const n = new Set(s); if (visible) n.delete(k); else n.add(k); guardar('mdexa.colsOcultas', n.size ? JSON.stringify([...n]) : null); return n; }),

@@ -11,7 +11,7 @@ const doc = parseMD(readFileSync(new URL('./proyecto.md', import.meta.url), 'utf
 const demo = parseMD(readFileSync(new URL('../../core/test/fixtures/demo.md', import.meta.url), 'utf8'));
 const HOY = '2026-11-06';
 const acc = { notas() {}, imgs() {}, subs() {}, etq() {}, ir() {} };
-const orden = { k: 'inicio' as const, asc: true };
+const orden = [{ k: 'inicio' as const, asc: true }];
 
 const lista = (d = doc, por: Agrupar = 'negocio', edicion = false) => {
   const l = filtrar(d, filtrosVacios(), orden, { hoy: HOY });

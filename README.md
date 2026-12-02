@@ -193,12 +193,16 @@ Con **Compactar**, el bloque de la meta se reduce a tres líneas: el tiempo tran
   </tr>
 </table>
 
+### Español e inglés
+
+La aplicación se ve en **español o inglés**. La primera vez usa el idioma de tu equipo (si no es ni uno ni otro, español); el botón **ES / EN** de la barra superior lo cambia al momento y se recuerda en ese equipo. Incluye el manual, los reportes, el reporte semanal y el calendario `.ics`. El archivo `.md` **no cambia**: estados, encabezados y bitácora se guardan siempre en español, así que un equipo con idiomas mezclados comparte el mismo archivo.
+
 ### Día a día
 
 1. **Abrir .md** y elegir el archivo del equipo. Si nadie lo está editando, verás "Solo lectura".
 2. **Tomar para editar** (en la barra superior) para agregar o cambiar actividades. Se guardan solas; **Deshacer** (Ctrl/Cmd+Z) y **Respaldos** están a la mano. **Soltar archivo** al terminar.
 3. Para comentar sin editar, abre una actividad y escribe una **nota**; las notas, subtareas e imágenes se pueden agregar sin tomar el archivo (mientras nadie más lo esté editando). Usa `@Nombre` para mencionar a alguien: lo verá en sus **Novedades**.
-4. Cambia de vista con sus íconos o las teclas `1`–`6`; busca con `/`; filtra y agrupa en la barra que está sobre la lista. Al recargar la página se conserva lo que estabas viendo.
+4. Cambia de vista con sus íconos o las teclas `1`–`6`; busca con `/`; filtra y agrupa en la barra que está sobre la lista. Al recargar la página se conserva lo que estabas viendo. En la lista, haz clic en un encabezado para ordenar y **Mayús+clic** para ordenar por varias columnas (por ejemplo, prioridad y luego responsable); el orden también se conserva.
 5. En la junta: **Presentar** (tecla `P`) oculta todo salvo la vista y avanza de negocio con ← →. Después, **Reporte** o **Más → Reporte semanal** para mandar el resumen.
 
 ### Ayuda dentro de la aplicación

@@ -1,0 +1,92 @@
+/** Traducciones al inglés (vistas); la clave es el texto en español. Ver i18n.ts */
+export const EN_VISTAS: Record<string, string> = {
+  // Compartido (Tablero, Calendario, Mis actividades, Carga, Línea de tiempo)
+  '"{a}" depende de:\n\n{l}\n\n{n|Esa actividad aún no termina|Esas actividades aún no terminan}. ¿Pasarla a {e} de todos modos?':
+    '"{a}" depends on:\n\n{l}\n\n{n|That activity is not done yet|Those activities are not done yet}. Move it to {e} anyway?',
+  'Renombrar este negocio': 'Rename this business', 'Renombrar negocio': 'Rename business',
+  'Sin actividades': 'No activities', 'Vencida': 'Overdue', 'Vencidas': 'Overdue', 'Hoy': 'Today', 'Hito': 'Milestone', 'Hitos': 'Milestones',
+  'Tamaño {t}': 'Size {t}', 'Prioridad {p}': 'Priority {p}', 'Depende de': 'Depends on', 'Depende de: {l}': 'Depends on: {l}',
+  'Hito: {n}': 'Milestone: {n}', '{h}/{n} actividades': '{h}/{n} activities',
+  'Cumplido': 'Done', 'En tiempo': 'On track', 'En riesgo': 'At risk', 'Vencido': 'Overdue',
+  'Toma el archivo para mover las tarjetas': 'Take the file to move the cards',
+  'Inicio de la meta': 'Goal start', 'Fin de la meta': 'Goal end', 'Inicio meta': 'Goal start', 'Fin meta': 'Goal end',
+  'Sin fecha fin': 'No end date', 'Sin fecha inicio': 'No start date', 'Sin fechas': 'No dates', 'Sin fecha': 'No date',
+  ' con los filtros actuales': ' with the current filters',
+
+  // Tablero
+  '; a otro carril para cambiarla de negocio': '; to another lane to change its business',
+  '; a otro carril para cambiar el responsable': '; to another lane to change the owner',
+  '; a otro carril para cambiar la prioridad': '; to another lane to change the priority',
+  '{n} {n|actividad|actividades} · {h} {h|terminada|terminadas}': '{n} {n|activity|activities} · {h} {h|done|done}',
+  '{n} {n|vencida|vencidas}': '{n} {n|overdue|overdue}', ' · sólo las ves tú': ' · only you can see them',
+  'Suelta aquí': 'Drop here',
+  'Arrastra una tarjeta a otra columna para cambiar su estado': 'Drag a card to another column to change its status',
+  ' · Usa Iniciar y Terminar para avanzar rápido · clic en una tarjeta para editarla': ' · Use Start and Finish to move fast · click a card to edit it',
+
+  // Calendario
+  'Lun': 'Mon', 'Mar': 'Tue', 'Mié': 'Wed', 'Jue': 'Thu', 'Vie': 'Fri', 'Sáb': 'Sat', 'Dom': 'Sun',
+  'Arrastra a otro día para cambiar la fecha fin · clic para editar': 'Drag to another day to change the end date · click to edit',
+  'Nueva desde tu última visita': 'New since your last visit', 'Cambió desde tu última visita': 'Changed since your last visit',
+  '{n} {n|nota|notas}': '{n} {n|note|notes}',
+  'Mes anterior': 'Previous month', 'Ir al mes actual': 'Go to current month', 'Mes siguiente': 'Next month',
+  '{n} {n|actividad vence|actividades vencen} este mes': '{n} {n|activity|activities} due this month',
+  'Clic en un espacio vacío para crear una actividad con fecha fin {f}': 'Click an empty spot to create an activity ending {f}',
+  'Arrastra a otro día para cambiar la fecha · clic para editar': 'Drag to another day to change the date · click to edit',
+  'Ver menos': 'Show less', '+{n} más': '+{n} more',
+  'Todas las actividades tienen fecha fin.': 'All activities have an end date.',
+  'Arrastra una actividad de aquí a un día para darle fecha fin, o suelta aquí una del calendario para quitársela.': 'Drag an activity from here to a day to give it an end date, or drop one from the calendar here to remove it.',
+  'Toma el archivo para asignarles fecha arrastrándolas al calendario.': 'Take the file to assign dates by dragging them onto the calendar.',
+  'Dentro de la meta': 'Within the goal',
+  'Arrastra para cambiar la fecha fin · clic en una actividad para editarla · clic en un día vacío para crear una': 'Drag to change the end date · click an activity to edit it · click an empty day to create one',
+  'Toma el archivo para mover actividades': 'Take the file to move activities',
+
+  // Mis actividades
+  'Indica tu nombre para ver tus actividades.': 'Enter your name to see your activities.', 'Indicar mi nombre': 'Enter my name', '(tú)': '(you)',
+  'No hay actividades asignadas a {q}{f}.': 'There are no activities assigned to {q}{f}.',
+  'El responsable de cada actividad debe escribirse igual que el nombre. Puedes elegir otra persona en "Ver actividades de".': 'The owner of each activity must be spelled the same as the name. You can pick another person in "View activities of".',
+  'Por hacer': 'To do', 'Vencen esta semana': 'Due this week', 'Esfuerzo máx. por hacer': 'Max. effort to do', 'Terminadas ({a} de {b})': 'Done ({a} of {b})',
+  '¡Nada pendiente!': 'Nothing pending!', 'No tienes actividades abiertas': 'You have no open activities',
+  'Mis hitos': 'My milestones', 'Hitos de {q}': "{q}'s milestones", 'Ver el hito': 'View the milestone',
+  'Te {n|falta|faltan} {n} de {m}': '{n} of {m} left{n||}', 'Terminaste tus {m}': 'You finished all {m}', 'el hito va en {p}%': 'the milestone is at {p}%',
+  'hasta el {f}': 'until {f}',
+  'Esta semana': 'This week', 'Próxima semana': 'Next week', 'Más adelante': 'Later', 'Vencen hoy': 'Due today',
+  'Terminadas en los últimos 7 días': 'Done in the last 7 days',
+  'Usa Iniciar y Terminar para avanzar rápido · clic en una tarjeta para editarla': 'Use Start and Finish to move fast · click a card to edit it',
+  'Toma el archivo para usar Iniciar y Terminar': 'Take the file to use Start and Finish',
+
+  // Carga
+  '{n} {n|actividad|actividades} · {h} h': '{n} {n|activity|activities} · {h} h', '{n} act.': '{n} act.',
+  'atrasadas': 'overdue', 'después': 'later', 'sin fecha': 'no date', 'semana del {f}': 'week of {f}',
+  'Capacidad por persona': 'Capacity per person', 'h/semana': 'h/week', 'Semanas': 'Weeks',
+  'hasta 50%': 'up to 50%', 'hasta 85%': 'up to 85%', 'lleno': 'full', 'saturado (más de {n} h)': 'overloaded (over {n} h)',
+  'No hay actividades abiertas': 'There are no open activities',
+  'Responsable': 'Owner', 'Debían terminar antes de esta semana': 'Were due before this week', 'Atrasadas': 'Overdue',
+  'Sem. {f}': 'Wk {f}', ' · esta': ' · this one',
+  'Después de la última semana mostrada': 'After the last week shown', 'Después': 'Later', 'Sin fecha de inicio ni fin': 'No start or end date',
+  'Sin responsable': 'No owner',
+  'Semanas con más de {n} h': 'Weeks with over {n} h', 'Saturado {n} {n|semana|semanas}': 'Overloaded {n} {n|week|weeks}',
+  'Sin tamaño no suman horas': 'Without a size they add no hours', '{n} sin tamaño': '{n} without size', 'sin tamaño': 'no size',
+  'Horas estimadas según el tamaño (XS 1 h, S 4 h, M 8 h, L 16 h, XL 40 h), repartidas en los días hábiles entre inicio y fin; lo que ya pasó no cuenta. Solo actividades abiertas (sin terminadas ni canceladas) y con los filtros actuales. Clic en una celda para ver sus actividades.':
+    'Hours estimated from the size (XS 1 h, S 4 h, M 8 h, L 16 h, XL 40 h), spread over the working days between start and end; what has already passed does not count. Open activities only (no done or cancelled) and with the current filters. Click a cell to see its activities.',
+
+  // Línea de tiempo
+  '#{d} {a} ahora depende de #{s}': '#{d} {a} now depends on #{s}', ' · ojo: empieza antes de que termine': ' · heads up: it starts before it ends',
+  '¿Quitar la dependencia?\n\n#{a} {na}\nya no dependerá de\n#{d} {nd}': 'Remove the dependency?\n\n#{a} {na}\nwill no longer depend on\n#{d} {nd}',
+  '#{a} ya no depende de #{d}': '#{a} no longer depends on #{d}', 'Programada: {i} → {f}': 'Scheduled: {i} → {f}',
+  'DLMMJVS': 'SMTWTFS',
+  'Arrastra para cambiar la fecha · clic para editar': 'Drag to change the date · click to edit',
+  '#{a} {na} depende de #{d} {nd}': '#{a} {na} depends on #{d} {nd}', 'Ojo: empieza antes de que termine #{d}': 'Heads up: it starts before #{d} ends',
+  'Clic para quitar esta dependencia': 'Click to remove this dependency',
+  'Arrastra para mover · extremos: inicio/fin · clic para editar': 'Drag to move · ends: start/end · click to edit',
+  'Quitar de mis favoritas': 'Remove from my favorites', 'Marcar como favorita (sólo para ti)': 'Mark as favorite (only for you)',
+  'Editar': 'Edit', 'Arrastra hasta otra actividad para indicar que depende de esta': 'Drag onto another activity to make it depend on this one',
+  ' · clic en un día para completarla': ' · click a day to complete it', ' · clic en un día para programarla': ' · click a day to schedule it',
+  'Actividad': 'Activity', 'Meta': 'Goal',
+  'Inicio de la meta: {f}': 'Goal start: {f}', 'Fin de la meta: {f}': 'Goal end: {f}', 'Hoy: {f}': 'Today: {f}',
+  'Periodo de la meta': 'Goal period', 'Solo una fecha': 'One date only',
+  'Arrastra una barra para moverla · arrastra sus extremos para cambiar inicio o fin · clic para editar · arrastra el punto del final de una barra hasta otra actividad para crear una dependencia · clic en una flecha para quitarla':
+    'Drag a bar to move it · drag its ends to change start or end · click to edit · drag the dot at the end of a bar onto another activity to create a dependency · click an arrow to remove it',
+  'Toma el archivo para mover las barras': 'Take the file to move the bars',
+  'Suelta sobre la actividad que depende de #{s}': 'Drop on the activity that depends on #{s}', '#{d} dependerá de #{s}': '#{d} will depend on #{s}',
+  '{n} {n|día|días}': '{n} {n|day|days}',
+};

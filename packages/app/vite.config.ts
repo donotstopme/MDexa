@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Plugin, type UserConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const raiz = new URL('../../', import.meta.url);
@@ -30,4 +30,4 @@ const marca = (): Plugin => ({
   generateBundle() { this.emitFile({ type: 'asset', fileName: 'mdexa-config.js', source: PLANTILLA }); },
 });
 
-export default defineConfig({ plugins: [react(), marca()], base: './' });
+export default defineConfig({ plugins: [react(), marca()], base: './', test: { setupFiles: ['./test/setup.ts'] } } as UserConfig);

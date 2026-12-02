@@ -8,6 +8,9 @@ import type { Edicion } from './Lista';
 import type { Acciones, Seleccion } from './acciones';
 import { CajaGrupo } from './Cajas';
 import { TarjetaK } from './TarjetaK';
+import { textoDeps } from './mover';
+import { tituloGrupo } from './titulos';
+import { t, useIdioma } from '../estado/idioma';
 
 const AYUDA: Record<string, string> = { negocio: '; a otro carril para cambiarla de negocio', responsable: '; a otro carril para cambiar el responsable', prioridad: '; a otro carril para cambiar la prioridad' };
 
@@ -20,6 +23,7 @@ export interface PropsTablero {
 }
 
 export function Tablero(p: PropsTablero) {
+  useIdioma();
   const { doc, edicion, ocultaBacklog } = p;
   const [arr, setArr] = useState<number | null>(null);
   const [sobre, setSobre] = useState('');
@@ -30,7 +34,7 @@ export function Tablero(p: PropsTablero) {
 
   const confirmarDeps = (a: Actividad, nuevo: Estado) => {
     const pend = pendientesAlMover(doc.actividades, a, nuevo);
-    return !pend.length || window.confirm(`"${nomCorto(a)}" depende de:\n\n${pend.map(d => `• #${d.id} ${nomCorto(d)} (${EST(d)})`).join('\n')}\n\n${pend.length === 1 ? 'Esa actividad aún no termina' : 'Esas actividades aún no terminan'}. ¿Pasarla a ${nuevo} de todos modos?`);
+    return !pend.length || window.confirm(textoDeps(a, pend, nuevo));
   };
   const soltar = (estado: Estado, g: string) => {
     const a = doc.actividades.find(x => x.id === arr);
@@ -56,15 +60,15 @@ export function Tablero(p: PropsTablero) {
 
   return (
     <div className={`kanban ${ed ? 'editable' : ''} ${arr !== null ? 'soltando' : ''}`} style={{ '--kcols': COLS.length } as React.CSSProperties}>
-      <div className="k-cab">{COLS.map(e => <div key={e} className="k-col-cab" style={{ '--k': `var(--c-${colorEstado(e)})` } as React.CSSProperties}><i /><span className={`es-${colorEstado(e)}`}>{e}</span><b>{tot(e)}</b></div>)}</div>
+      <div className="k-cab">{COLS.map(e => <div key={e} className="k-col-cab" style={{ '--k': `var(--c-${colorEstado(e)})` } as React.CSSProperties}><i /><span className={`es-${colorEstado(e)}`}>{t(e)}</span><b>{tot(e)}</b></div>)}</div>
       {p.bloques.map(b => {
         const cerrado = b.g !== null && p.colapsados.has(b.g), fav = b.g === '__fav', m = metaGrupo(b.items);
         return (
           <section key={b.g ?? ''} className={`k-carril ${cerrado ? 'cerrado' : ''}`} data-g={b.g ?? ''}>
             {b.g !== null && (
               <div className={`k-carril-cab ${fav ? 'g-fav' : ''} ${cerrado ? 'cerrado' : ''}`} data-g={b.g} onClick={() => p.onGrupo(b.g!)}>
-                <CajaGrupo ids={b.items.map(a => a.id)} sel={p.sel} /><span className="flecha">▾</span>{p.icono(b)}<b>{b.titulo}</b>{p.renombrar && !fav && <button className="ico-btn g-ren" title="Renombrar este negocio" aria-label="Renombrar negocio" onClick={e => { e.stopPropagation(); p.renombrar!(b.g!); }}><Ico n="lapiz" t={13} /></button>}
-                <span className="meta">{m.total} {m.total === 1 ? 'actividad' : 'actividades'} · {m.hechas} terminada{m.hechas === 1 ? '' : 's'}{m.venc > 0 && <> · <span className="es-rojo">{m.venc} vencida{m.venc === 1 ? '' : 's'}</span></>}{fav && ' · sólo las ves tú'}</span>
+                <CajaGrupo ids={b.items.map(a => a.id)} sel={p.sel} /><span className="flecha">▾</span>{p.icono(b)}<b>{tituloGrupo(b)}</b>{p.renombrar && !fav && <button className="ico-btn g-ren" title={t('Renombrar este negocio')} aria-label={t('Renombrar negocio')} onClick={e => { e.stopPropagation(); p.renombrar!(b.g!); }}><Ico n="lapiz" t={13} /></button>}
+                <span className="meta">{t('{n} {n|actividad|actividades} · {h} {h|terminada|terminadas}', { n: m.total, h: m.hechas })}{m.venc > 0 && <> · <span className="es-rojo">{t('{n} {n|vencida|vencidas}', { n: m.venc })}</span></>}{fav && t(' · sólo las ves tú')}</span>
               </div>
             )}
             {!cerrado && (
@@ -75,8 +79,8 @@ export function Tablero(p: PropsTablero) {
                     onDragOver={ev => { if (arr !== null) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; setSobre(clave); } }}
                     onDragLeave={ev => { if (!(ev.currentTarget as HTMLElement).contains(ev.relatedTarget as Node)) setSobre(s => (s === clave ? '' : s)); }}
                     onDrop={ev => { ev.preventDefault(); soltar(e, b.g ?? ''); }}>
-                    <div className={`k-celda-tit es-${colorEstado(e)}`}>{e} · {items.length}</div>
-                    {items.length ? items.map(a => tarjeta(a, b.g === null || fav || p.agrupar !== 'negocio')) : <div className="k-vacia">{ed ? 'Suelta aquí' : 'Sin actividades'}</div>}
+                    <div className={`k-celda-tit es-${colorEstado(e)}`}>{t(e)} · {items.length}</div>
+                    {items.length ? items.map(a => tarjeta(a, b.g === null || fav || p.agrupar !== 'negocio')) : <div className="k-vacia">{ed ? t('Suelta aquí') : t('Sin actividades')}</div>}
                   </div>
                 );
               })}</div>
@@ -85,8 +89,8 @@ export function Tablero(p: PropsTablero) {
         );
       })}
       <div className="g-leyenda">{ed
-        ? <span className="g-ayuda" style={{ marginLeft: 0 }}><Ico n="lapiz" t={13} /> Arrastra una tarjeta a otra columna para cambiar su estado{AYUDA[p.agrupar] ?? ''} · Usa Iniciar y Terminar para avanzar rápido · clic en una tarjeta para editarla</span>
-        : <span className="g-ayuda" style={{ marginLeft: 0 }}><Ico n="candado" t={13} /> Toma el archivo para mover las tarjetas</span>}</div>
+        ? <span className="g-ayuda" style={{ marginLeft: 0 }}><Ico n="lapiz" t={13} /> {t('Arrastra una tarjeta a otra columna para cambiar su estado')}{AYUDA[p.agrupar] ? t(AYUDA[p.agrupar]) : ''}{t(' · Usa Iniciar y Terminar para avanzar rápido · clic en una tarjeta para editarla')}</span>
+        : <span className="g-ayuda" style={{ marginLeft: 0 }}><Ico n="candado" t={13} /> {t('Toma el archivo para mover las tarjetas')}</span>}</div>
     </div>
   );
 }

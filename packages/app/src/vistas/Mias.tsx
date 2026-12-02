@@ -6,6 +6,8 @@ import { COLOR_HITO } from '../componentes/DialogoHitos';
 import type { Edicion } from './Lista';
 import type { Acciones, Seleccion } from './acciones';
 import { TarjetaK } from './TarjetaK';
+import { textoDeps } from './mover';
+import { t, tx, useIdioma } from '../estado/idioma';
 import { conEstado, nomCorto, pendientesAlMover } from '@mdexa/core';
 
 const SEC: Record<string, { ic: string; c: string }> = {
@@ -18,23 +20,24 @@ export function Mias({ sel, doc, lista, quien, usuario, hoy, edicion, novIds, fa
   doc: Documento; lista: Actividad[]; quien: string; usuario: string; hoy: string; edicion?: Edicion; novIds?: Novedades['porId'];
   favs: Set<number>; onFav(id: number): void; acc: Acciones; sel?: Seleccion; onEditar(id: number): void; onNombre(): void; hayFiltros: boolean; msgVacio: string;
 }) {
+  useIdioma();
   const [abiertos, setAbiertos] = useState<Set<string>>(new Set());   // secciones "plegadas" invertidas: term empieza plegada
   const ed = !!edicion;
   if (!lista.length && !doc.actividades.length) return <div className="mias"><div className="vacio">{msgVacio}</div></div>;
   if (!quien) return (
-    <div className="mias"><div className="vacio"><Ico n="usuario" t={28} /><p>Indica tu nombre para ver tus actividades.</p><button className="prim" onClick={onNombre}><Ico n="usuario" /> Indicar mi nombre</button></div></div>
+    <div className="mias"><div className="vacio"><Ico n="usuario" t={28} /><p>{t('Indica tu nombre para ver tus actividades.')}</p><button className="prim" onClick={onNombre}><Ico n="usuario" /> {t('Indicar mi nombre')}</button></div></div>
   );
   const r = resumenMias(lista, quien, hoy, normaliza), esYo = normaliza(quien) === normaliza(usuario);
-  const cab = <div className="m-quien"><Ico n="usuario" t={20} /><b>{quien}</b>{esYo && <span className="nd">(tú)</span>}</div>;
+  const cab = <div className="m-quien"><Ico n="usuario" t={20} /><b>{quien}</b>{esYo && <span className="nd">{t('(tú)')}</span>}</div>;
   if (!r.mias.length) return (
-    <div className="mias">{cab}<div className="vacio">No hay actividades asignadas a <b>{quien}</b>{lista.length < doc.actividades.length ? ' con los filtros actuales' : ''}.
-      <div className="nd" style={{ marginTop: 6 }}>El responsable de cada actividad debe escribirse igual que el nombre. Puedes elegir otra persona en "Ver actividades de".</div></div></div>
+    <div className="mias">{cab}<div className="vacio">{tx('No hay actividades asignadas a {q}{f}.', { q: <b>{quien}</b>, f: lista.length < doc.actividades.length ? t(' con los filtros actuales') : '' })}
+      <div className="nd" style={{ marginTop: 6 }}>{t('El responsable de cada actividad debe escribirse igual que el nombre. Puedes elegir otra persona en "Ver actividades de".')}</div></div></div>
   );
   const mover = (id: number, e: Estado) => {
     const a = doc.actividades.find(x => x.id === id);
     if (!a || !edicion) return;
     const pend = pendientesAlMover(doc.actividades, a, e);
-    if (pend.length && !window.confirm(`"${nomCorto(a)}" depende de:\n\n${pend.map(d => `• #${d.id} ${nomCorto(d)} (${EST(d)})`).join('\n')}\n\n${pend.length === 1 ? 'Esa actividad aún no termina' : 'Esas actividades aún no terminan'}. ¿Pasarla a ${e} de todos modos?`)) return;
+    if (pend.length && !window.confirm(textoDeps(a, pend, e))) return;
     edicion.editar(d => ({ ...d, actividades: d.actividades.map(x => (x.id === id ? conEstado(x, e) : x)) }));
   };
   const mh = misHitos(doc, quien, hoy);
@@ -43,19 +46,19 @@ export function Mias({ sel, doc, lista, quien, usuario, hoy, edicion, novIds, fa
   return (
     <div className="mias">
       <div className="m-cab">{cab}<div className="m-tiles">
-        {tile(r.porHacer, 'Por hacer')}{tile(r.enProgreso, 'En progreso', 'amar')}{tile(r.vencidas, 'Vencidas', r.vencidas ? 'rojo' : '')}{tile(r.vencenSemana, 'Vencen esta semana', 'azul')}
-        {tile(`${r.horas} h`, 'Esfuerzo máx. por hacer')}{tile(r.medibles ? `${Math.round(r.terminadas * 100 / r.medibles)}%` : '—', `Terminadas (${r.terminadas} de ${r.medibles})`, 'verde')}
+        {tile(r.porHacer, t('Por hacer'))}{tile(r.enProgreso, t('En progreso'), 'amar')}{tile(r.vencidas, t('Vencidas'), r.vencidas ? 'rojo' : '')}{tile(r.vencenSemana, t('Vencen esta semana'), 'azul')}
+        {tile(`${r.horas} h`, t('Esfuerzo máx. por hacer'))}{tile(r.medibles ? `${Math.round(r.terminadas * 100 / r.medibles)}%` : '—', t('Terminadas ({a} de {b})', { a: r.terminadas, b: r.medibles }), 'verde')}
       </div></div>
-      {!r.abiertas.length && <div className="m-libre"><Ico n="check" t={22} /> <b>¡Nada pendiente!</b> No tienes actividades abiertas{lista.length < doc.actividades.length ? ' con los filtros actuales' : ''}.</div>}
+      {!r.abiertas.length && <div className="m-libre"><Ico n="check" t={22} /> <b>{t('¡Nada pendiente!')}</b> {t('No tienes actividades abiertas')}{lista.length < doc.actividades.length ? t(' con los filtros actuales') : ''}.</div>}
       {!!mh.length && (
         <section className="m-sec mh" style={{ '--k': 'var(--accent)' } as React.CSSProperties}>
           <h3 className={`m-tit ${abiertos.has('hitos') ? 'cerrado' : ''}`} onClick={() => alternar('hitos')}>
-            <span className="flecha">▾</span><span className="m-ic"><Ico n="bandera" t={17} /></span>{esYo ? 'Mis hitos' : `Hitos de ${quien}`}<span className="m-n">{mh.length}</span></h3>
+            <span className="flecha">▾</span><span className="m-ic"><Ico n="bandera" t={17} /></span>{esYo ? t('Mis hitos') : t('Hitos de {q}', { q: quien })}<span className="m-n">{mh.length}</span></h3>
           {!abiertos.has('hitos') && <div className="mh-lista">{mh.map(({ h, info, mias, pendientes }) => (
             <div key={h.id} className="mh-it" data-hito={h.id}>
-              <button type="button" className="mh-cab" title={h.descripcion || 'Ver el hito'} onClick={() => onHito?.(h.id)}>
-                <i className={`hito-punto ${claseHito(h, info.estado)}`} /><b>{h.nombre}</b><span className="nd">{fmtTxt(h.fecha)}</span><span className={`mh-est ${COLOR_HITO[info.estado]}`} title={info.detalle}>{info.estado}</span></button>
-              <div className="nd">{pendientes.length ? `Te ${pendientes.length === 1 ? 'falta' : 'faltan'} ${pendientes.length} de ${mias.length}` : `Terminaste tus ${mias.length}`} · el hito va en {info.pct}% · {info.detalle}</div>
+              <button type="button" className="mh-cab" title={h.descripcion || t('Ver el hito')} onClick={() => onHito?.(h.id)}>
+                <i className={`hito-punto ${claseHito(h, info.estado)}`} /><b>{h.nombre}</b><span className="nd">{fmtTxt(h.fecha)}</span><span className={`mh-est ${COLOR_HITO[info.estado]}`} title={info.detalle}>{t(info.estado)}</span></button>
+              <div className="nd">{pendientes.length ? t('Te {n|falta|faltan} {n} de {m}', { n: pendientes.length, m: mias.length }) : t('Terminaste tus {m}', { m: mias.length })} · {t('el hito va en {p}%', { p: info.pct })} · {info.detalle}</div>
               {!!pendientes.length && <div className="mh-acts">{pendientes.map(a => <button type="button" key={a.id} title={a.actividad} onClick={() => acc.ir(a.id)}>#{a.id} {nomCorto(a)}</button>)}</div>}
             </div>))}</div>}
         </section>
@@ -65,8 +68,8 @@ export function Mias({ sel, doc, lista, quien, usuario, hoy, edicion, novIds, fa
         return (
           <section key={s.k} className="m-sec" style={{ '--k': `var(--c-${c})` } as React.CSSProperties}>
             <h3 className={`m-tit ${cerrado ? 'cerrado' : ''}`} onClick={() => alternar(s.k)}>
-              <span className="flecha">▾</span><span className="m-ic"><Ico n={ic} t={17} /></span>{s.t}<span className="m-n">{s.items.length}</span>
-              {s.desde && s.hasta && <span className="nd">{s.k === 'sem' ? `hasta el ${fmtCorta(s.hasta)}` : `${fmtCorta(s.desde)} – ${fmtCorta(s.hasta)}`}</span>}
+              <span className="flecha">▾</span><span className="m-ic"><Ico n={ic} t={17} /></span>{t(s.t)}<span className="m-n">{s.items.length}</span>
+              {s.desde && s.hasta && <span className="nd">{s.k === 'sem' ? t('hasta el {f}', { f: fmtCorta(s.hasta) }) : `${fmtCorta(s.desde)} – ${fmtCorta(s.hasta)}`}</span>}
             </h3>
             {!cerrado && <div className="m-grid">{s.items.map(a => (
               <TarjetaK key={a.id} a={a} doc={doc} tagNeg mostrarEstado rapidas editable={ed} nov={novIds?.[a.id]} fav={favs.has(a.id)}
@@ -75,8 +78,8 @@ export function Mias({ sel, doc, lista, quien, usuario, hoy, edicion, novIds, fa
         );
       })}
       <div className="g-leyenda">{ed
-        ? <span className="g-ayuda" style={{ marginLeft: 0 }}><Ico n="lapiz" t={13} /> Usa Iniciar y Terminar para avanzar rápido · clic en una tarjeta para editarla</span>
-        : <span className="g-ayuda" style={{ marginLeft: 0 }}><Ico n="candado" t={13} /> Toma el archivo para usar Iniciar y Terminar</span>}</div>
+        ? <span className="g-ayuda" style={{ marginLeft: 0 }}><Ico n="lapiz" t={13} /> {t('Usa Iniciar y Terminar para avanzar rápido · clic en una tarjeta para editarla')}</span>
+        : <span className="g-ayuda" style={{ marginLeft: 0 }}><Ico n="candado" t={13} /> {t('Toma el archivo para usar Iniciar y Terminar')}</span>}</div>
       <span hidden>{hayFiltros}</span>
     </div>
   );

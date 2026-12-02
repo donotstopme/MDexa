@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { Ico } from '../original/iconos';
+import { cambiarIdioma, t, useIdioma } from '../estado/idioma';
 import { describirEstado, type Props as EstadoProps } from './Banner';
-import { SIG, TEMAS, alternarPantalla, type Props as CabeceraProps } from './Cabecera';
+import { IDIOMAS } from '@mdexa/core';
+import { SIG, TEMAS, OTRO_IDIOMA, alternarPantalla, type Props as CabeceraProps } from './Cabecera';
 
 /**
  * Cuando la cabecera deja de verse, este botón flotante (del color del estado) abre un panel con quién edita
  * y todas sus acciones.
  */
 export function Flotante({ estado, cab, onNueva, visible }: { estado: EstadoProps; cab: CabeceraProps; onNueva?(): void; visible?: boolean }) {
+  const idioma = useIdioma();
   const [fuera, setFuera] = useState(!!visible);
   const [abierto, setAbierto] = useState(false), [mas, setMas] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
@@ -33,15 +36,15 @@ export function Flotante({ estado, cab, onNueva, visible }: { estado: EstadoProp
   const globo = n > 0 && <span className={`nov-badge ${cab.menciones ? 'con-men' : ''}`}>{n > 99 ? '99+' : n}</span>;
   const hacer = (fn?: () => void) => () => { setAbierto(false); fn?.(); };
   const boton = (ico: string, txt: string, fn?: () => void, off = false, extra?: React.ReactNode) => (
-    <button key={txt} type="button" disabled={off} onClick={hacer(fn)}><Ico n={ico} t={18} /><span>{txt}</span>{extra}</button>
+    <button key={txt} type="button" disabled={off} onClick={hacer(fn)}><Ico n={ico} t={18} /><span>{t(txt)}</span>{extra}</button>
   );
   return (
     <div className={`flot ${e.cls}`} id="flotante" ref={raiz}>
       {abierto && (
-        <div className="flot-panel" role="dialog" aria-label="Estado y acciones">
+        <div className="flot-panel" role="dialog" aria-label={t('Estado y acciones')}>
           <div className="flot-cab"><Ico n={e.icono} t={20} /><div title={e.ayuda || undefined}><span>{e.titulo}</span>{e.detalle && <span className="det">{e.detalle}</span>}</div></div>
           {e.acciones && <div className="flot-acc" onClick={ev => { if ((ev.target as HTMLElement).closest('button')) setAbierto(false); }}>{e.acciones}</div>}
-          {onNueva && <button type="button" className="prim flot-nueva" onClick={hacer(onNueva)}><Ico n="mas" /> Nueva actividad</button>}
+          {onNueva && <button type="button" className="prim flot-nueva" onClick={hacer(onNueva)}><Ico n="mas" /> {t('Nueva actividad')}</button>}
           <div className="flot-rej">
             {boton('carpeta', 'Abrir', cab.onAbrir)}
             {boton('refrescar', 'Refrescar', cab.onRefrescar)}
@@ -51,15 +54,16 @@ export function Flotante({ estado, cab, onNueva, visible }: { estado: EstadoProp
             {boton('bandera', 'Hitos', cab.onHitos, !cab.hayArchivo)}
             {boton('grafica', 'Reporte', cab.onReporte, !cab.hayArchivo)}
             {boton('libro', 'Manual', cab.onManual)}
-            <button type="button" aria-expanded={mas} onClick={() => setMas(m => !m)}><Ico n="puntos" t={18} /><span>Más</span></button>
-            <button type="button" title={`Tema: ${TEMAS[cab.tema].t}. Clic para cambiar a ${TEMAS[SIG[cab.tema]].t}`} onClick={() => cab.onTema(SIG[cab.tema])}><Ico n={TEMAS[cab.tema].ic} t={18} /><span>Tema</span></button>
+            <button type="button" aria-expanded={mas} onClick={() => setMas(m => !m)}><Ico n="puntos" t={18} /><span>{t('Más')}</span></button>
+            <button type="button" title={t('Tema: {t}', { t: t(TEMAS[cab.tema].t) }) + '. ' + t('Clic para cambiar a {t}', { t: t(TEMAS[SIG[cab.tema]].t) })} onClick={() => cab.onTema(SIG[cab.tema])}><Ico n={TEMAS[cab.tema].ic} t={18} /><span>{t('Tema')}</span></button>
+            <button type="button" title={t('Idioma: {t}', { t: IDIOMAS[idioma] })} onClick={() => cambiarIdioma(OTRO_IDIOMA[idioma])}><b className="flot-idioma">{idioma.toUpperCase()}</b><span>{t('Idioma')}</span></button>
             {boton('expandir', 'Pantalla', alternarPantalla)}
           </div>
           {mas && <div className="flot-mas">{cab.extras.map(x => <button key={x.titulo} type="button" title={x.desc} onClick={hacer(x.onClick)}>{x.titulo}</button>)}</div>}
-          <button type="button" className="flot-arriba" onClick={hacer(() => window.scrollTo({ top: 0, behavior: 'smooth' }))}><Ico n="subir" t={14} /> Volver arriba</button>
+          <button type="button" className="flot-arriba" onClick={hacer(() => window.scrollTo({ top: 0, behavior: 'smooth' }))}><Ico n="subir" t={14} /> {t('Volver arriba')}</button>
         </div>
       )}
-      <button type="button" className="flot-btn" aria-expanded={abierto} aria-label={`Estado y acciones${e.corto ? `: ${e.corto}` : ''}`} title="Estado del archivo y acciones" onClick={() => setAbierto(a => !a)}>
+      <button type="button" className="flot-btn" aria-expanded={abierto} aria-label={t('Estado y acciones') + (e.corto ? `: ${e.corto}` : '')} title={t('Estado del archivo y acciones')} onClick={() => setAbierto(a => !a)}>
         <Ico n={e.icono} t={22} />{e.corto && <span className="flot-txt">{e.corto}</span>}{globo}
       </button>
     </div>

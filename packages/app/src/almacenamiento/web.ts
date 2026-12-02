@@ -1,3 +1,4 @@
+import { tr } from '@mdexa/core';
 import type { Almacenamiento, ArchivoAbierto } from './tipos';
 import type { Local } from './local';
 
@@ -69,7 +70,7 @@ export function crearAlmacenamientoWeb(local?: Local): Almacenamiento {
     async abrirPendiente() {
       const u = await ultimo();
       if (!u) return null;
-      if ((await u.file.requestPermission({ mode: 'read' })) !== 'granted') throw new Error('No se dio permiso para leer el archivo.');
+      if ((await u.file.requestPermission({ mode: 'read' })) !== 'granted') throw new Error(tr('No se dio permiso para leer el archivo.'));
       return usar(u.file);
     },
     async abrir() {
@@ -102,7 +103,7 @@ export function crearAlmacenamientoWeb(local?: Local): Almacenamiento {
     imagenesDisponibles: () => !!manejador && !!w.showDirectoryPicker,
     imagenesAcceso: async () => carpetaOk,
     async pedirCarpeta() {
-      if (!manejador || !w.showDirectoryPicker) return { ok: false, aviso: 'Las imágenes necesitan Chrome o Edge y el archivo abierto desde una carpeta (no funciona con la copia del navegador).' };
+      if (!manejador || !w.showDirectoryPicker) return { ok: false, aviso: tr('Las imágenes necesitan Chrome o Edge y el archivo abierto desde una carpeta (no funciona con la copia del navegador).') };
       try {
         if (carpeta && !carpetaOk) { carpetaOk = (await carpeta.requestPermission({ mode: 'readwrite' })) === 'granted'; if (carpetaOk) return { ok: true }; }
         const d = await w.showDirectoryPicker({ id: 'mdexa-imagenes', mode: 'readwrite', startIn: manejador });
@@ -113,7 +114,7 @@ export function crearAlmacenamientoWeb(local?: Local): Almacenamiento {
         for (const c of await carpetasGuardadas()) { try { if (!(await c.file.isSameEntry?.(manejador))) otras.push(c); } catch { /* se descarta */ } }
         await local?.set('carpetas', [{ file: manejador, dir: d }, ...otras].slice(0, 30));
         return { ok: true };
-      } catch (e) { return (e as DOMException).name === 'AbortError' ? { ok: false } : { ok: false, aviso: 'No se pudo abrir la carpeta: ' + (e as Error).message }; }
+      } catch (e) { return (e as DOMException).name === 'AbortError' ? { ok: false } : { ok: false, aviso: tr('No se pudo abrir la carpeta: {e}', { e: (e as Error).message }) }; }
     },
     async guardarImagen(ruta, datos) {
       const { dir, nombre } = await archivoImg(ruta, true);
@@ -132,7 +133,7 @@ export function crearAlmacenamientoWeb(local?: Local): Almacenamiento {
     },
     liberarImagenes() { urls.forEach(u => u && URL.revokeObjectURL(u)); urls.clear(); },
     async escribir(texto) {
-      if (!manejador) throw new Error('No hay archivo abierto');
+      if (!manejador) throw new Error(tr('No hay archivo abierto'));
       const w = await manejador.createWritable();
       await w.write(texto); await w.close();
     },

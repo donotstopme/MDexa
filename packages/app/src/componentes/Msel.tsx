@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
+import { t } from '../estado/idioma';
 
 export interface OpcionMsel { v: string; sep?: boolean; cls?: string; c?: string }
 
 /** Combo de filtro con selección múltiple (vacío = todos), como el del original */
-export function Msel({ todos, varios, opciones, sel, onChange, icono }: {
+export function Msel({ todos, varios, opciones, sel, onChange, icono, etiqueta }: {
   todos: string; varios: string; opciones: (string | OpcionMsel)[]; sel: string[]; onChange(v: string[]): void; icono?: React.ReactNode;
+  /** Cómo se muestra el valor de una opción (el valor que se filtra no cambia) */
+  etiqueta?(v: string): string;
 }) {
+  const et = (v: string) => (etiqueta ? etiqueta(v) : v);
   const [abierto, setAbierto] = useState(false);
   const [der, setDer] = useState(false);
   const raiz = useRef<HTMLDivElement>(null), pop = useRef<HTMLDivElement>(null);
@@ -21,28 +25,28 @@ export function Msel({ todos, varios, opciones, sel, onChange, icono }: {
   }, [abierto]);
   useEffect(() => { if (abierto && pop.current) setDer(pop.current.getBoundingClientRect().right > innerWidth - 8); }, [abierto]);
 
-  const n = sel.length, texto = !n ? todos : n === 1 ? sel[0] : `${n} ${varios}`;
+  const n = sel.length, texto = !n ? t(todos) : n === 1 ? et(sel[0]!) : `${n} ${t(varios)}`;
   const alternar = (v: string) => onChange(sel.includes(v) ? sel.filter(x => x !== v) : [...sel, v]);
   return (
     <div ref={raiz} className={`msel ${abierto ? 'abierto' : ''} ${n ? 'activo' : ''}`}>
-      <button type="button" className="msel-btn" aria-haspopup="true" aria-expanded={abierto} title={n ? sel.join(', ') : todos} onClick={() => setAbierto(a => !a)}>
+      <button type="button" className="msel-btn" aria-haspopup="true" aria-expanded={abierto} title={n ? sel.map(et).join(', ') : t(todos)} onClick={() => setAbierto(a => !a)}>
         {icono}<span className="msel-txt">{texto}</span><span className="msel-car">▾</span>
       </button>
       {abierto && (
         <div ref={pop} className={`msel-pop ${der ? 'der' : ''}`}>
           <div className="msel-ops">
-            {ops.length ? ops.map(o => o.sep ? <div key={o.v} className="msel-sep">{o.v}</div> : (
+            {ops.length ? ops.map(o => o.sep ? <div key={o.v} className="msel-sep">{t(o.v)}</div> : (
               <label key={o.v} className="msel-op">
                 <input type="checkbox" checked={sel.includes(o.v)} onChange={() => alternar(o.v)} />
                 {o.cls ? <i className={o.cls} /> : o.c ? <i className={`f-${o.c}`} /> : null}
-                <span>{o.v}</span>
-                <a href="#" className="msel-solo" title="Mostrar solo esta" onClick={e => { e.preventDefault(); onChange([o.v]); }}>solo</a>
+                <span>{et(o.v)}</span>
+                <a href="#" className="msel-solo" title={t('Mostrar solo esta')} onClick={e => { e.preventDefault(); onChange([o.v]); }}>{t('solo')}</a>
               </label>
-            )) : <div className="msel-sep">Sin opciones</div>}
+            )) : <div className="msel-sep">{t('Sin opciones')}</div>}
           </div>
           <div className="msel-pie">
-            <button type="button" className="msel-todo" onClick={() => onChange(reales)}>Todos</button>
-            <button type="button" className="msel-nada" onClick={() => onChange([])}>Quitar filtro</button>
+            <button type="button" className="msel-todo" onClick={() => onChange(reales)}>{t('Todos')}</button>
+            <button type="button" className="msel-nada" onClick={() => onChange([])}>{t('Quitar filtro')}</button>
           </div>
         </div>
       )}

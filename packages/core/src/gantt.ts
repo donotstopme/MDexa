@@ -1,6 +1,7 @@
 import type { Actividad, Meta } from './tipos';
 import { creaCiclo, deps } from './dependencias';
 import { addDias, dias } from './utilidades';
+import { tr } from './i18n';
 
 export type Zoom = 'dia' | 'semana' | 'mes';
 /** Píxeles por día según el zoom */
@@ -33,16 +34,16 @@ export function moverBarra(inicio: string, fin: string, tipo: Asa, d: number): {
 export function programarPorClic(a: Actividad, dia: string): Actividad | { error: string } {
   if (a.inicio && a.fin) return a;
   if (!a.inicio && !a.fin) return { ...a, inicio: dia, fin: addDias(dia, (({ L: 2, XL: 5 } as Record<string, number>)[a.tamano] || 1) - 1) };
-  if (a.inicio) return dia < a.inicio ? { error: 'La fecha fin no puede ser antes del inicio' } : { ...a, fin: dia };
-  return dia > a.fin ? { error: 'La fecha inicio no puede ser después del fin' } : { ...a, inicio: dia };
+  if (a.inicio) return dia < a.inicio ? { error: tr('La fecha fin no puede ser antes del inicio') } : { ...a, fin: dia };
+  return dia > a.fin ? { error: tr('La fecha inicio no puede ser después del fin') } : { ...a, inicio: dia };
 }
 
 /** Por qué no se puede hacer que `t` dependa de `src` ('' si se puede) */
 export function problemaEnlace(acts: Actividad[], src: number, t: number): string {
   const a = acts.find(x => x.id === t);
-  if (!a || t === src) return 'Elige otra actividad';
-  if (deps(acts, a).includes(src)) return `#${t} ya depende de #${src}`;
-  if (creaCiclo(acts, t, src)) return `No: #${src} ya depende de #${t} y se formaría un círculo`;
+  if (!a || t === src) return tr('Elige otra actividad');
+  if (deps(acts, a).includes(src)) return tr('#{t} ya depende de #{s}', { t, s: src });
+  if (creaCiclo(acts, t, src)) return tr('No: #{s} ya depende de #{t} y se formaría un círculo', { s: src, t });
   return '';
 }
 export const conDependencia = (a: Actividad, src: number): Actividad => ({ ...a, depende: [...new Set([...a.depende, src])] });

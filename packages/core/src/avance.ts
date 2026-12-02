@@ -1,3 +1,4 @@
+import { tr, localeCore } from './i18n';
 import { TAMANOS } from './constantes';
 import type { Documento } from './tipos';
 import { EST, addDias, dias, hoy as hoyDe, medible } from './utilidades';
@@ -39,11 +40,11 @@ export const etqUnidad = (v: number, u: UnidadAvance): string => (u === 'h' ? `$
 export function resumenAvance(d: DatosAvance): { tipo: 'texto'; txt: string } | { tipo: 'detalle'; actual: string; total: string; ideal: string; dif: { cls: 't-ok' | 't-dan' | 't-ok-plano'; txt: string };
   fin: { tipo: 'completo' } | { tipo: 'fecha'; f: string; vs: number } | { tipo: 'sin-ritmo'; unidades: string } } {
   const u = d.unidad, dif = d.actual - d.idealHoy;
-  if (!d.total) return { tipo: 'texto', txt: u === 'h' ? 'Ninguna actividad medible tiene tamaño: asígnales un tamaño para ver el avance en horas.' : 'Aún no hay actividades Planeadas, En progreso o Terminadas.' };
-  if (!d.hastaReal) return { tipo: 'texto', txt: `La meta aún no inicia (empieza el ${d.ini}).` };
+  if (!d.total) return { tipo: 'texto', txt: u === 'h' ? tr('Ninguna actividad medible tiene tamaño: asígnales un tamaño para ver el avance en horas.') : tr('Aún no hay actividades Planeadas, En progreso o Terminadas.') };
+  if (!d.hastaReal) return { tipo: 'texto', txt: tr('La meta aún no inicia (empieza el {f}).', { f: d.ini }) };
   return {
     tipo: 'detalle', actual: etqUnidad(d.actual, u), total: etqUnidad(d.total, u), ideal: etqUnidad(d.idealHoy, u),
-    dif: Math.abs(dif) < 0.5 ? { cls: 't-ok-plano', txt: 'al día' } : dif > 0 ? { cls: 't-ok', txt: `${etqUnidad(dif, u)} adelante` } : { cls: 't-dan', txt: `${etqUnidad(-dif, u)} atrás` },
+    dif: Math.abs(dif) < 0.5 ? { cls: 't-ok-plano', txt: tr('al día') } : dif > 0 ? { cls: 't-ok', txt: tr('{d} adelante', { d: etqUnidad(dif, u) }) } : { cls: 't-dan', txt: tr('{d} atrás', { d: etqUnidad(-dif, u) }) },
     fin: d.estimada === 'completo' ? { tipo: 'completo' } : d.estimada ? { tipo: 'fecha', f: d.estimada, vs: dias(d.finM, d.estimada) } : { tipo: 'sin-ritmo', unidades: u === 'h' ? 'horas' : 'actividades' },
   };
 }
@@ -55,7 +56,7 @@ export function filasAvance(d: DatosAvance): { f: string; marca: string; real: n
   if (!fs.includes(d.finM)) fs.push(d.finM);
   fs.sort();
   const realEn = (f: string) => { const r = d.real.filter(p => p.f <= f); return f > (d.hastaReal || '') ? null : r.length ? r[r.length - 1].v : 0; };
-  return fs.map(f => { const rv = realEn(f), iv = d.ideal(f); return { f, marca: f === d.hastaReal ? ' (hoy)' : f === d.finM ? ' (fin meta)' : '', real: rv, ideal: iv, dif: rv == null ? null : rv - iv }; });
+  return fs.map(f => { const rv = realEn(f), iv = d.ideal(f); return { f, marca: f === d.hastaReal ? tr(' (hoy)') : f === d.finM ? tr(' (fin meta)') : '', real: rv, ideal: iv, dif: rv == null ? null : rv - iv }; });
 }
 
 const pasoBonito = (v: number) => { const p = Math.pow(10, Math.floor(Math.log10(v))), r = v / p; return (r <= 1 ? 1 : r <= 2 ? 2 : r <= 5 ? 5 : 10) * p; };
@@ -87,11 +88,11 @@ export function geometriaAvance(d: DatosAvance, compacta = false) {
 
 /** El resumen del avance como texto plano (para el reporte en Markdown) */
 export function resumenAvanceTxt(d: DatosAvance): string {
-  const r = resumenAvance(d), f = (s: string) => new Date(s + 'T00:00').toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+  const r = resumenAvance(d), f = (s: string) => new Date(s + 'T00:00').toLocaleDateString(localeCore(), { day: '2-digit', month: 'short', year: 'numeric' });
   if (r.tipo === 'texto') return r.txt.replace(/(\d{4}-\d{2}-\d{2})/, m => f(m));
-  let t = `Hoy: ${r.actual} de ${r.total} terminadas; lo ideal serían ${r.ideal} · ${r.dif.txt}`;
-  if (r.fin.tipo === 'completo') t += ' · ¡Todo terminado!';
-  else if (r.fin.tipo === 'fecha') t += ` · Al ritmo actual se terminaría el ${f(r.fin.f)}${r.fin.vs > 0 ? ` (${r.fin.vs} ${r.fin.vs === 1 ? 'día' : 'días'} después de la meta)` : r.fin.vs < 0 ? ` (${-r.fin.vs} ${-r.fin.vs === 1 ? 'día' : 'días'} antes de la meta)` : ' (justo en la meta)'}`;
-  else t += ` · Aún no hay ${r.fin.unidades} terminadas para estimar el ritmo.`;
+  let t = `${tr('Hoy: {a} de {n} terminadas; lo ideal serían {i}', { a: r.actual, n: r.total, i: r.ideal })} · ${r.dif.txt}`;
+  if (r.fin.tipo === 'completo') t += ` · ${tr('¡Todo terminado!')}`;
+  else if (r.fin.tipo === 'fecha') t += ` · ${tr('Al ritmo actual se terminaría el {f}', { f: f(r.fin.f) })}${r.fin.vs > 0 ? ' ' + tr('({n} {n|día|días} después de la meta)', { n: r.fin.vs }) : r.fin.vs < 0 ? ' ' + tr('({n} {n|día|días} antes de la meta)', { n: -r.fin.vs }) : ' ' + tr('(justo en la meta)')}`;
+  else t += ` · ${tr('Aún no hay {u} terminadas para estimar el ritmo.', { u: tr(r.fin.unidades) })}`;
   return t + '.';
 }

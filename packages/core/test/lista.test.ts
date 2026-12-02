@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { analizarMeta, armarBloques, backlogOculto, filtrar, filtrosVacios, parseMD, statsNegocios, type Filtros } from '../src';
+import { alternarOrden, leerOrden, textoOrden, analizarMeta, armarBloques, backlogOculto, filtrar, filtrosVacios, parseMD, statsNegocios, type Filtros } from '../src';
 
 const doc = parseMD(readFileSync(new URL('./fixtures/demo.md', import.meta.url), 'utf8'));
+const ORDEN_PRI = ['Alta', 'Media', 'Baja'];
 const HOY = '2026-11-06';
-const orden = { k: 'inicio' as const, asc: true };
+const orden = [{ k: 'inicio' as const, asc: true }];
 const con = (p: Partial<Filtros>): Filtros => ({ ...filtrosVacios(), ...p });
 const ids = (f: Partial<Filtros>) => filtrar(doc, con(f), orden, { hoy: HOY }).map(a => a.id);
 
@@ -92,5 +93,34 @@ describe('soltar una tarjeta en el tablero', () => {
   it('sin cambios no hace nada; a "sin negocio" no borra el negocio', () => {
     expect(aplicarSoltar(a, 'Planeado', 'Desarrollo', 'negocio')).toEqual({ a, cambios: [] });
     expect(aplicarSoltar(a, 'Planeado', 'Sin negocio', 'negocio').cambios).toEqual([]);
+  });
+});
+
+describe('orden con varios criterios', () => {
+  const orden2 = [{ k: 'prioridad' as const, asc: true }, { k: 'responsable' as const, asc: true }];
+  it('desempata con el siguiente criterio y deja lo vacío al final', () => {
+    const rangoPri = (p: string) => (p ? ORDEN_PRI.indexOf(p as never) : 99);
+    const esperado = [...doc.actividades].sort((a, b) => rangoPri(a.prioridad) - rangoPri(b.prioridad)
+      || (!a.responsable !== !b.responsable ? (a.responsable ? -1 : 1) : a.responsable.localeCompare(b.responsable, 'es')) || a.id - b.id).map(a => a.id);
+    expect(filtrar(doc, filtrosVacios(), orden2, { hoy: HOY, ignorarResp: true }).map(a => a.id)).toEqual(esperado.filter(id => filtrar(doc, filtrosVacios(), orden2, { hoy: HOY }).some(a => a.id === id)));
+  });
+  it('alternarOrden: clic solo, Mayús+clic añade, invierte y quita', () => {
+    const ini = [{ k: 'inicio' as const, asc: true }];
+    expect(alternarOrden(ini, 'inicio', false)).toEqual([{ k: 'inicio', asc: false }]);
+    expect(alternarOrden(ini, 'prioridad', false)).toEqual([{ k: 'prioridad', asc: true }]);
+    const dos = alternarOrden(ini, 'prioridad', true);
+    expect(dos).toEqual([{ k: 'inicio', asc: true }, { k: 'prioridad', asc: true }]);
+    const inv = alternarOrden(dos, 'prioridad', true);
+    expect(inv[1]).toEqual({ k: 'prioridad', asc: false });
+    expect(alternarOrden(inv, 'prioridad', true)).toEqual(ini);
+    expect(alternarOrden(ini, 'inicio', true)).toEqual([{ k: 'inicio', asc: false }]);
+    expect(alternarOrden(dos, 'responsable', false)).toEqual([{ k: 'responsable', asc: true }]);
+  });
+  it('se guarda y se lee como texto, ignorando basura', () => {
+    expect(textoOrden([{ k: 'prioridad', asc: true }, { k: 'responsable', asc: false }])).toBe('prioridad,responsable-');
+    expect(leerOrden('prioridad,responsable-')).toEqual([{ k: 'prioridad', asc: true }, { k: 'responsable', asc: false }]);
+    expect(leerOrden('prioridad,prioridad-,raro,,')).toEqual([{ k: 'prioridad', asc: true }]);
+    expect(leerOrden('')).toEqual([{ k: 'inicio', asc: true }]);
+    expect(leerOrden(null)).toEqual([{ k: 'inicio', asc: true }]);
   });
 });

@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { t, useIdioma } from '../estado/idioma';
 
 /** Ventana flotante anclada a un botón (subtareas y etiquetas); se cierra al hacer clic fuera o con Escape */
 export function PopFlotante({ ancla, className, onCerrar, children, etiqueta }: { ancla: HTMLElement; className: string; onCerrar(): void; children: React.ReactNode; etiqueta: string }) {
+  useIdioma();
   const r = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: 0, top: 0 });
   useLayoutEffect(() => {
@@ -17,5 +19,5 @@ export function PopFlotante({ ancla, className, onCerrar, children, etiqueta }: 
     document.addEventListener('pointerdown', fuera); document.addEventListener('keydown', esc, true);
     return () => { document.removeEventListener('pointerdown', fuera); document.removeEventListener('keydown', esc, true); };
   }, [ancla, onCerrar]);
-  return <div ref={r} className={className} role="dialog" aria-label={etiqueta} style={{ left: pos.left, top: pos.top }}>{children}</div>;
+  return <div ref={r} className={className} role="dialog" aria-label={t(etiqueta)} style={{ left: pos.left, top: pos.top }}>{children}</div>;
 }

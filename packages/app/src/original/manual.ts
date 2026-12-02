@@ -1,6 +1,8 @@
-import { NOMBRE_APP, PRIORIDADES, TAMANOS } from '@mdexa/core';
+import { NOMBRE_APP, PRIORIDADES, TAMANOS, type Idioma } from '@mdexa/core';
+import { idiomaActual } from '../estado/idioma';
 import { IC } from './iconos';
 import { MANUAL_PLANTILLA } from './manualPlantilla';
+import { MANUAL_PLANTILLA_EN } from './manualPlantillaEn';
 
 const svgIco = (n: string, t: number) => (IC[n] ? `<svg class="ic" viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[n]}"/></svg>` : '');
 const PATH_PRI: Record<string, string> = { Alta: 'M3 8.5l5-5 5 5M3 13l5-5 5 5', Media: 'M3 6h10M3 10.5h10', Baja: 'M3 5.5l5 5 5-5' };
@@ -13,8 +15,8 @@ const badgeTam = (t: string) => {
 const badgePri = (p: string) => `<span class="pri pri-${p}" title="Prioridad ${p}: ${PRIORIDADES[p as keyof typeof PRIORIDADES]?.d ?? ''}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="${PATH_PRI[p] ?? ''}" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>${p}</b></span>`;
 
 /** Manual de uso listo para mostrar (sustituye los marcadores por íconos e insignias reales) */
-export function manualHtml(): string {
-  return MANUAL_PLANTILLA
+export function manualHtml(idioma: Idioma = idiomaActual()): string {
+  return (idioma === 'en' ? MANUAL_PLANTILLA_EN : MANUAL_PLANTILLA)
     // el nombre personalizado; la clave del encabezado del archivo no cambia
     .replace(/(?<!Versión de )MDexa/g, () => NOMBRE_APP)
     .replace(/\{\{ico:([a-z]+):(\d+)\}\}/g, (_m, n: string, t: string) => svgIco(n, +t))

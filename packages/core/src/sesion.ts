@@ -4,7 +4,8 @@ import { registrarBit } from './bitacora';
 import { txtDeps } from './dependencias';
 import { etqs } from './etiquetas';
 import { crearSiguiente } from './recurrencia';
-import { EST, candadoVigente, hoy, pl, siguienteId, txtSubsDe } from './utilidades';
+import { tr } from './i18n';
+import { EST, candadoVigente, hoy, siguienteId, txtSubsDe } from './utilidades';
 
 /* ============ Candado: quién puede escribir el archivo ============ */
 
@@ -125,9 +126,9 @@ export function describirCambio(antes: Instantanea, despues: Instantanea): strin
   const nuevas = [...D.keys()].filter(k => !A.has(k)), borradas = [...A.keys()].filter(k => !D.has(k));
   const cambiadas = [...D.keys()].filter(k => A.has(k) && JSON.stringify(A.get(k)) !== JSON.stringify(D.get(k)));
   const nom = (x: Actividad) => `«${String(x.actividad).split('\n')[0].slice(0, 40)}»`, total = nuevas.length + borradas.length + cambiadas.length;
-  if (!total) return JSON.stringify(antes.hitos) !== JSON.stringify(despues.hitos) ? 'el cambio en los hitos' : JSON.stringify(antes.avisos) !== JSON.stringify(despues.avisos) ? 'el cambio en los avisos' : 'el cambio en la meta o en los colores';
-  if (total === 1) return nuevas.length ? `agregar ${nom(D.get(nuevas[0])!)}` : borradas.length ? `eliminar ${nom(A.get(borradas[0])!)}` : `el cambio en ${nom(D.get(cambiadas[0])!)}`;
-  return [nuevas.length && pl(nuevas.length, 'agregada', 'agregadas'), borradas.length && pl(borradas.length, 'eliminada', 'eliminadas'), cambiadas.length && pl(cambiadas.length, 'cambiada', 'cambiadas')].filter(Boolean).join(', ');
+  if (!total) return JSON.stringify(antes.hitos) !== JSON.stringify(despues.hitos) ? tr('el cambio en los hitos') : JSON.stringify(antes.avisos) !== JSON.stringify(despues.avisos) ? tr('el cambio en los avisos') : tr('el cambio en la meta o en los colores');
+  if (total === 1) return nuevas.length ? tr('agregar {n}', { n: nom(D.get(nuevas[0])!) }) : borradas.length ? tr('eliminar {n}', { n: nom(A.get(borradas[0])!) }) : tr('el cambio en {n}', { n: nom(D.get(cambiadas[0])!) });
+  return [nuevas.length && tr('{n} {n|agregada|agregadas}', { n: nuevas.length }), borradas.length && tr('{n} {n|eliminada|eliminadas}', { n: borradas.length }), cambiadas.length && tr('{n} {n|cambiada|cambiadas}', { n: cambiadas.length })].filter(Boolean).join(', ');
 }
 
 /** Llamar después de cada cambio: si el estado difiere del previo, apila el previo para deshacer. */
@@ -167,11 +168,11 @@ export function conMeta(d: Documento, r: { proyecto: string; inicio: string; fin
 export function estadoEscritura(x: {
   hayArchivo: boolean; masNuevo: boolean; modo: 'lectura' | 'edicion'; puedeEscribir: boolean; candado: Candado | null; usuario: string; versionTxt?: string; ahora?: number;
 }): { ok: boolean; msg: string } {
-  if (!x.hayArchivo) return { ok: false, msg: 'Abre un archivo primero.' };
-  if (x.masNuevo) return { ok: false, msg: `El archivo es de una versión más nueva de MDexa${x.versionTxt ? ` (v${x.versionTxt})` : ''}; actualiza tu HTML para agregar notas.` };
-  if (x.modo === 'edicion') return { ok: true, msg: 'Se guarda en el archivo al momento.' };
-  if (!x.puedeEscribir) return { ok: false, msg: 'Este navegador no puede escribir el archivo compartido; usa Chrome o Edge.' };
+  if (!x.hayArchivo) return { ok: false, msg: tr('Abre un archivo primero.') };
+  if (x.masNuevo) return { ok: false, msg: tr('El archivo es de una versión más nueva de MDexa{v}; actualiza tu HTML para agregar notas.', { v: x.versionTxt ? ` (v${x.versionTxt})` : '' }) };
+  if (x.modo === 'edicion') return { ok: true, msg: tr('Se guarda en el archivo al momento.') };
+  if (!x.puedeEscribir) return { ok: false, msg: tr('Este navegador no puede escribir el archivo compartido; usa Chrome o Edge.') };
   const c = x.candado;
-  if (c && c.usuario !== x.usuario && candadoVigente(c, x.ahora ?? Date.now(), TTL_CANDADO)) return { ok: false, msg: `${c.usuario} está editando el archivo; podrás agregar notas cuando lo suelte.` };
-  return { ok: true, msg: 'Se guarda directo en el archivo compartido; no necesitas tomarlo.' };
+  if (c && c.usuario !== x.usuario && candadoVigente(c, x.ahora ?? Date.now(), TTL_CANDADO)) return { ok: false, msg: tr('{u} está editando el archivo; podrás agregar notas cuando lo suelte.', { u: c.usuario }) };
+  return { ok: true, msg: tr('Se guarda directo en el archivo compartido; no necesitas tomarlo.') };
 }

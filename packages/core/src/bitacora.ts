@@ -57,6 +57,7 @@ export function registrarBit(
 import { ACCIONES_BIT } from './constantes';
 import { negocioDe, normaliza, unicos } from './utilidades';
 import type { Documento } from './tipos';
+import { tr } from './i18n';
 
 /** Nombre de una actividad por su número, aunque ya no exista (se toma de la bitácora) */
 export function nombreActBit(d: Pick<Documento, 'actividades' | 'bitacora'>, id: number): { nombre: string; negocio: string; existe: boolean } {
@@ -64,7 +65,7 @@ export function nombreActBit(d: Pick<Documento, 'actividades' | 'bitacora'>, id:
   if (a) return { nombre: a.actividad.split('\n')[0], negocio: negocioDe(a), existe: true };
   const e = [...d.bitacora].reverse().find(x => x.act === id && x.detalle && x.accion !== 'imagen');
   if (e) { const [neg, ...r] = e.detalle.split(' · '); return { nombre: r.join(' · ') || e.detalle, negocio: neg, existe: false }; }
-  return { nombre: `Actividad #${id}`, negocio: '', existe: false };
+  return { nombre: tr('Actividad #{n}', { n: id }), negocio: '', existe: false };
 }
 
 export interface FiltroBit { texto: string; autor: string; /** días hacia atrás: 1 = hoy, 0 = todo */ periodo: number; act: number | null }
@@ -81,7 +82,7 @@ export const autoresBit = (d: Documento): string[] => unicos(d.bitacora.map(e =>
 export function bitacoraCsv(d: Documento, es: EntradaBit[]): string {
   const q = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const filas = es.map(e => {
-    const act = e.act != null ? nombreActBit(d, e.act) : { nombre: '(meta del proyecto)', negocio: '' };
+    const act = e.act != null ? nombreActBit(d, e.act) : { nombre: tr('(meta del proyecto)'), negocio: '' };
     return [new Date(e.fecha).toLocaleString('es-MX'), e.autor, ACCIONES_BIT[e.accion]?.t || e.accion, e.act ?? '', act.nombre, act.negocio, detalleBit(e).replace(/ → /g, ' -> ')].map(q).join(',');
   });
   return '﻿' + ['Fecha', 'Autor', 'Acción', 'ID', 'Actividad', 'Negocio', 'Detalle'].map(q).join(',') + '\n' + filas.join('\n');

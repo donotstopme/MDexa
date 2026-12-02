@@ -1,3 +1,4 @@
+import { tr } from './i18n';
 import type { Estado, Tamano, Prioridad, Repite, ColorEtiqueta } from './tipos';
 
 /** Nombre del producto: el que va en el formato del archivo y en los identificadores del .ics (no se personaliza) */
@@ -17,7 +18,7 @@ export const ponerNombreApp = (v: unknown): void => { NOMBRE_APP = limpiaMarca(v
 export const VERSION_MDEXA = 19;
 /** Con la que se guardan los archivos sin hitos, para que las versiones anteriores puedan seguir editándolos */
 export const VERSION_SIN_HITOS = 18;
-export const VERSION_TXT = '1.38.0';
+export const VERSION_TXT = '1.39.0';
 export const SIN_HITO = 'Sin hito';
 
 export const SIN_NEGOCIO = 'Sin negocio';
@@ -80,9 +81,9 @@ export const SIN_RESP = 'Sin responsable', SIN_TAM = 'Sin tamaño', SIN_PRI = 'S
 
 /** Acciones de la bitácora: icono, color y texto */
 export const ACCIONES_BIT: Record<string, { ic: string; c: string; t: string }> = {
-  'creó': { ic: 'mas', c: 'verde', t: 'Creó' }, 'cambió': { ic: 'lapiz', c: 'amar', t: 'Cambió' }, 'eliminó': { ic: 'basura', c: 'rojo', t: 'Eliminó' },
-  'meta': { ic: 'bandera', c: 'azul', t: 'Cambió la meta' }, 'restauró': { ic: 'reloj', c: 'azul', t: 'Restauró un respaldo' }, 'sprint': { ic: 'nuevo', c: 'azul', t: 'Creó el sprint' },
-  'recuperó': { ic: 'reloj', c: 'verde', t: 'Recuperó' }, 'imagen': { ic: 'imagen', c: 'azul', t: 'Imagen' }, 'hito': { ic: 'bandera', c: 'azul', t: 'Hito' }, 'aviso': { ic: 'aviso', c: 'azul', t: 'Aviso' },
+  'creó': { ic: 'mas', c: 'verde', get t() { return tr('Creó'); } }, 'cambió': { ic: 'lapiz', c: 'amar', get t() { return tr('Cambió'); } }, 'eliminó': { ic: 'basura', c: 'rojo', get t() { return tr('Eliminó'); } },
+  'meta': { ic: 'bandera', c: 'azul', get t() { return tr('Cambió la meta'); } }, 'restauró': { ic: 'reloj', c: 'azul', get t() { return tr('Restauró un respaldo'); } }, 'sprint': { ic: 'nuevo', c: 'azul', get t() { return tr('Creó el sprint'); } },
+  'recuperó': { ic: 'reloj', c: 'verde', get t() { return tr('Recuperó'); } }, 'imagen': { ic: 'imagen', c: 'azul', get t() { return tr('Imagen'); } }, 'hito': { ic: 'bandera', c: 'azul', get t() { return tr('Hito'); } }, 'aviso': { ic: 'aviso', c: 'azul', get t() { return tr('Aviso'); } },
 };
 
 export const ORDEN_TAMANOS = Object.keys(TAMANOS);

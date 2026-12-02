@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import {
-  ESTADOS, EST, PRIORIDADES, colorEtq, TAMANOS, cerrada, conEstado, metaGrupo, negocioDe, pendientesAlMover, nomCorto, palabras, vencida,
+  ESTADOS, EST, PRIORIDADES, alternarOrden, colorEtq, TAMANOS, cerrada, conEstado, metaGrupo, negocioDe, pendientesAlMover, nomCorto, palabras, vencida,
   type Actividad, type Bloque, type Documento, type Estado, type Novedades, type Orden, type Prioridad, type Tamano, type ClaveOrden, type InfoGrupo,
 } from '@mdexa/core';
 import { Ico, Estrella } from '../original/iconos';
+import { t } from '../estado/idioma';
+import { tituloGrupo } from './titulos';
 import type { Acciones, Seleccion } from './acciones';
 import { CajaGrupo, CajaSel } from './Cajas';
+import { textoDeps } from './mover';
 import { BotonImgs, BotonNotas, BotonSubs, ChipEstado, ChipRepite, ChipsDeps, Etqs, Fecha, IcoTam, MarcaNov, Nd, PriBadge, Resaltar, TamBadge, colorEstado, fmtTxt } from '../original/piezas';
 
 export interface Edicion { editar(fn: (d: Documento) => Documento): void }
@@ -14,7 +17,7 @@ export interface Props {
   sel?: Seleccion;
   renombrar?(g: string): void;
   doc: Documento; bloques: Bloque[]; texto: string; edicion?: Edicion; novIds?: Novedades['porId'];
-  orden: Orden; onOrden(o: Orden): void; colsOcultas: Set<string>; agrupaPorNegocio: boolean; hayAgrupacion: boolean;
+  orden: Orden[]; onOrden(o: Orden[]): void; colsOcultas: Set<string>; agrupaPorNegocio: boolean; hayAgrupacion: boolean;
   colapsados: Set<string>; onGrupo(g: string): void; favs: Set<number>; onFav(id: number): void;
   acc: Acciones; onEditar(id: number): void; onDuplicar?(id: number): void; onEliminar(id: number): void; onFiltrarEtq(t: string): void; msgVacio: string;
 }
@@ -33,11 +36,11 @@ export function IconoGrupo({ info, doc }: { info: InfoGrupo; doc: Documento }) {
 /** Campo de texto que guarda al salir o con Enter; Escape lo deja como estaba. `list` = combo con opciones y alta libre. */
 function CampoEd({ a, campo, tipo = 'text', lista, onGuardar }: { a: Actividad; campo: 'responsable' | 'inicio' | 'fin'; tipo?: string; lista?: string; onGuardar(v: string): void }) {
   const v = a[campo] || '';
-  const [t, setT] = useState(v), [ant, setAnt] = useState(v);
+  const [txt, setT] = useState(v), [ant, setAnt] = useState(v);
   if (v !== ant) { setAnt(v); setT(v); }
-  return <input className={`ed${v ? '' : ' sinvalor'}`} type={tipo} list={lista} value={t} placeholder="—" data-id={a.id} data-campo={campo}
+  return <input className={`ed${v ? '' : ' sinvalor'}`} type={tipo} list={lista} value={txt} placeholder="—" data-id={a.id} data-campo={campo}
     onChange={e => { setT(e.target.value); if (tipo === 'date') onGuardar(e.target.value); }}
-    onBlur={() => { if (tipo !== 'date' && t.trim() !== v) onGuardar(t.trim()); }}
+    onBlur={() => { if (tipo !== 'date' && txt.trim() !== v) onGuardar(txt.trim()); }}
     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setT(v); (e.target as HTMLInputElement).blur(); } }} />;
 }
 
@@ -55,12 +58,12 @@ export function Lista(p: Props) {
   const guardarCampo = (a: Actividad, campo: 'responsable' | 'inicio' | 'fin', v: string) => {
     if ((a[campo] || '') === v) return;
     const ini = campo === 'inicio' ? v : a.inicio, fin = campo === 'fin' ? v : a.fin;
-    if (ini && fin && fin < ini) { window.alert('La fecha fin no puede ser anterior a la fecha inicio.'); return; }
+    if (ini && fin && fin < ini) { window.alert(t('La fecha fin no puede ser anterior a la fecha inicio.')); return; }
     cambiar(a, { [campo]: v });
   };
   const cambiarEstado = (a: Actividad, e: Estado) => {
     const pend = pendientesAlMover(doc.actividades, a, e);
-    if (pend.length && !window.confirm(`"${nomCorto(a)}" depende de:\n\n${pend.map(d => `• #${d.id} ${nomCorto(d)} (${EST(d)})`).join('\n')}\n\n${pend.length === 1 ? 'Esa actividad aún no termina' : 'Esas actividades aún no terminan'}. ¿Pasarla a ${e} de todos modos?`)) return;
+    if (pend.length && !window.confirm(textoDeps(a, pend, e))) return;
     edicion?.editar(d => ({ ...d, actividades: d.actividades.map(x => (x.id === a.id ? conEstado(x, e) : x)) }));
   };
 
@@ -69,8 +72,8 @@ export function Lista(p: Props) {
     const nuevasN = 0;
     return (
       <tr key={a.id} className={`e-${color}${nov ? ' con-nov' : ''}${p.sel?.ids.has(a.id) ? ' seleccionada' : ''}`} data-id={a.id}>
-        {p.sel && <td className="col-sel" data-t="Seleccionar"><CajaSel id={a.id} sel={p.sel} /></td>}
-        <td className="col-fav" data-t="Favorita"><button className={`estrella ${fav ? 'on' : ''}`} title={fav ? 'Quitar de mis favoritas' : 'Marcar como favorita (sólo para ti)'} onClick={() => p.onFav(a.id)}><Estrella /></button></td>
+        {p.sel && <td className="col-sel" data-t={t('Seleccionar')}><CajaSel id={a.id} sel={p.sel} /></td>}
+        <td className="col-fav" data-t={t('Favorita')}><button className={`estrella ${fav ? 'on' : ''}`} title={fav ? t('Quitar de mis favoritas') : t('Marcar como favorita (sólo para ti)')} onClick={() => p.onFav(a.id)}><Estrella /></button></td>
         {conNegocio && <td>{a.negocio ? <span className="tag">{a.negocio}</span> : <Nd />}</td>}
         <td className="txt" data-t="Actividad">
           <Resaltar texto={a.actividad} pals={pals} /> <MarcaNov nov={nov} />
@@ -80,25 +83,25 @@ export function Lista(p: Props) {
           {!!a.subtareas?.length && <BotonSubs a={a} onClick={el => p.acc.subs(a.id, el)} />}
           <ChipRepite a={a} /><ChipsDeps a={a} doc={doc} onIr={p.acc.ir} /><Etqs a={a} doc={doc} onFiltrar={p.onFiltrarEtq} onEditar={ed ? el => p.acc.etq(a.id, el) : undefined} />
         </td>
-        {mostrar('prioridad') && <td data-t="Prioridad">{ed
-          ? <div className="celda-tam"><PriBadge p={a.prioridad} corto /><select className="ed" title={a.prioridad ? 'Prioridad ' + a.prioridad : 'Sin prioridad'} value={a.prioridad} onChange={e => cambiar(a, { prioridad: e.target.value as Prioridad | '' })}>
-            <option value="">—</option>{Object.keys(PRIORIDADES).map(x => <option key={x}>{x}</option>)}</select></div>
+        {mostrar('prioridad') && <td data-t={t('Prioridad')}>{ed
+          ? <div className="celda-tam"><PriBadge p={a.prioridad} corto /><select className="ed" title={a.prioridad ? t('Prioridad {p}', { p: t(a.prioridad) }) : t('Sin prioridad')} value={a.prioridad} onChange={e => cambiar(a, { prioridad: e.target.value as Prioridad | '' })}>
+            <option value="">—</option>{Object.keys(PRIORIDADES).map(x => <option key={x} value={x}>{t(x)}</option>)}</select></div>
           : <PriBadge p={a.prioridad} />}</td>}
-        {mostrar('tamano') && <td data-t="Tamaño">{ed
-          ? <div className="celda-tam">{a.tamano && <span className={`tam tam-${a.tamano}`} title={TAMANOS[a.tamano].txt}><IcoTam t={a.tamano} /></span>}
-            <select className="ed" title={a.tamano ? TAMANOS[a.tamano].txt : 'Sin tamaño'} value={a.tamano} onChange={e => cambiar(a, { tamano: e.target.value as Tamano | '' })}>
-              <option value="">—</option>{Object.keys(TAMANOS).map(x => <option key={x}>{x}</option>)}</select>{a.tamano === 'XL' && <span className="tam tam-XL" title="Debería partirse">⚠</span>}</div>
+        {mostrar('tamano') && <td data-t={t('Tamaño')}>{ed
+          ? <div className="celda-tam">{a.tamano && <span className={`tam tam-${a.tamano}`} title={t(TAMANOS[a.tamano].txt)}><IcoTam t={a.tamano} /></span>}
+            <select className="ed" title={a.tamano ? t(TAMANOS[a.tamano].txt) : t('Sin tamaño')} value={a.tamano} onChange={e => cambiar(a, { tamano: e.target.value as Tamano | '' })}>
+              <option value="">—</option>{Object.keys(TAMANOS).map(x => <option key={x}>{x}</option>)}</select>{a.tamano === 'XL' && <span className="tam tam-XL" title={t('Debería partirse')}>⚠</span>}</div>
           : <TamBadge t={a.tamano} />}</td>}
-        {mostrar('responsable') && <td data-t="Responsable">{ed ? <CampoEd a={a} campo="responsable" lista="listaResp" onGuardar={v => guardarCampo(a, 'responsable', v)} /> : a.responsable || <Nd />}</td>}
-        {mostrar('inicio') && <td data-t="Inicio">{ed ? <CampoEd a={a} campo="inicio" tipo="date" onGuardar={v => guardarCampo(a, 'inicio', v)} /> : <Fecha d={a.inicio} />}</td>}
-        {mostrar('fin') && <td data-t="Fin">{ed ? <CampoEd a={a} campo="fin" tipo="date" onGuardar={v => guardarCampo(a, 'fin', v)} /> : <Fecha d={a.fin} />}</td>}
-        {mostrar('estado') && <td data-t="Estado"><div className="celda-est">
-          {ed ? <select className={`ed est es-${color}`} value={est} onChange={e => cambiarEstado(a, e.target.value as Estado)}>{ESTADOS.map(e => <option key={e}>{e}</option>)}</select> : <ChipEstado e={est} />}
-          {venc && <span className="chip venc" title="La fecha fin ya pasó">Vencida</span>}
+        {mostrar('responsable') && <td data-t={t('Responsable')}>{ed ? <CampoEd a={a} campo="responsable" lista="listaResp" onGuardar={v => guardarCampo(a, 'responsable', v)} /> : a.responsable || <Nd />}</td>}
+        {mostrar('inicio') && <td data-t={t('Inicio')}>{ed ? <CampoEd a={a} campo="inicio" tipo="date" onGuardar={v => guardarCampo(a, 'inicio', v)} /> : <Fecha d={a.inicio} />}</td>}
+        {mostrar('fin') && <td data-t={t('Fin')}>{ed ? <CampoEd a={a} campo="fin" tipo="date" onGuardar={v => guardarCampo(a, 'fin', v)} /> : <Fecha d={a.fin} />}</td>}
+        {mostrar('estado') && <td data-t={t('Estado')}><div className="celda-est">
+          {ed ? <select className={`ed est es-${color}`} value={est} onChange={e => cambiarEstado(a, e.target.value as Estado)}>{ESTADOS.map(e => <option key={e} value={e}>{t(e)}</option>)}</select> : <ChipEstado e={est} />}
+          {venc && <span className="chip venc" title={t('La fecha fin ya pasó')}>{t('Vencida')}</span>}
           {a.terminada && <span className="term">✓ {fmtTxt(a.terminada)}</span>}</div></td>}
-        {ed && <td className="acc"><button className="ico-btn" title="Editar" aria-label="Editar" onClick={() => p.onEditar(a.id)}><Ico n="lapiz" /></button>
-          <button className="ico-btn" title="Duplicar" aria-label="Duplicar" onClick={() => p.onDuplicar?.(a.id)}><Ico n="copiar" /></button>
-          <button className="ico-btn peligro" title="Eliminar" aria-label="Eliminar" onClick={() => p.onEliminar(a.id)}><Ico n="basura" /></button></td>}
+        {ed && <td className="acc"><button className="ico-btn" title={t('Editar')} aria-label={t('Editar')} onClick={() => p.onEditar(a.id)}><Ico n="lapiz" /></button>
+          <button className="ico-btn" title={t('Duplicar')} aria-label={t('Duplicar')} onClick={() => p.onDuplicar?.(a.id)}><Ico n="copiar" /></button>
+          <button className="ico-btn peligro" title={t('Eliminar')} aria-label={t('Eliminar')} onClick={() => p.onEliminar(a.id)}><Ico n="basura" /></button></td>}
       </tr>
     );
   };
@@ -108,8 +111,11 @@ export function Lista(p: Props) {
       <table>
         <thead><tr>
           {p.sel && <th className="col-sel"><CajaGrupo ids={lista.map(a => a.id)} sel={p.sel} todo /></th>}
-          <th className="col-fav" title="Mis favoritas"><span className="estrella" style={{ color: 'var(--muted)', cursor: 'default' }}><Estrella /></span></th>
-          {cols.map(([k, t]) => <th key={k} data-k={k} onClick={() => p.onOrden({ k, asc: p.orden.k === k ? !p.orden.asc : true })}>{t}{p.orden.k === k ? (p.orden.asc ? ' ↑' : ' ↓') : ''}</th>)}
+          <th className="col-fav" title={t('Mis favoritas')}><span className="estrella" style={{ color: 'var(--muted)', cursor: 'default' }}><Estrella /></span></th>
+          {cols.map(([k, nom]) => {
+            const i = p.orden.findIndex(o => o.k === k);
+            return <th key={k} data-k={k} title={t('Clic: ordenar · Mayús+clic: añadir otro criterio de orden')} onClick={e => p.onOrden(alternarOrden(p.orden, k, e.shiftKey))}>{t(nom)}{i >= 0 ? (p.orden[i].asc ? ' ↑' : ' ↓') : ''}{i >= 0 && p.orden.length > 1 && <sup className="ord-n">{i + 1}</sup>}</th>;
+          })}
           {ed && <th />}
         </tr></thead>
         <tbody id="tabla">
@@ -119,10 +125,10 @@ export function Lista(p: Props) {
             const cerrado = p.colapsados.has(b.g), m = metaGrupo(b.items);
             return [
               <tr key={'g' + b.g} className={`grupo ${b.g === '__fav' ? 'g-fav' : ''} ${cerrado ? 'cerrado' : ''}`} data-g={b.g} onClick={() => p.onGrupo(b.g!)}><td colSpan={nCols}>
-                {p.sel && <CajaGrupo ids={b.items.map(a => a.id)} sel={p.sel} />}<span className="flecha">▾</span>{b.g === '__fav' ? <span className="ico-fav"><Estrella relleno /></span> : b.info && <IconoGrupo info={b.info} doc={doc} />}{b.titulo}
-                {p.renombrar && b.g !== '__fav' && <button className="ico-btn g-ren" title="Renombrar este negocio" aria-label="Renombrar negocio" onClick={e => { e.stopPropagation(); p.renombrar!(b.g!); }}><Ico n="lapiz" t={13} /></button>}
-                <span className="meta">{m.total} {m.total === 1 ? 'actividad' : 'actividades'} · {m.hechas} terminada{m.hechas === 1 ? '' : 's'}
-                  {m.venc > 0 && <> · <span className="es-rojo">{m.venc} vencida{m.venc === 1 ? '' : 's'}</span></>}{b.g === '__fav' && ' · sólo las ves tú'}</span>
+                {p.sel && <CajaGrupo ids={b.items.map(a => a.id)} sel={p.sel} />}<span className="flecha">▾</span>{b.g === '__fav' ? <span className="ico-fav"><Estrella relleno /></span> : b.info && <IconoGrupo info={b.info} doc={doc} />}{tituloGrupo(b)}
+                {p.renombrar && b.g !== '__fav' && <button className="ico-btn g-ren" title={t('Renombrar este negocio')} aria-label={t('Renombrar negocio')} onClick={e => { e.stopPropagation(); p.renombrar!(b.g!); }}><Ico n="lapiz" t={13} /></button>}
+                <span className="meta">{t('{n} {n|actividad|actividades} · {h} {h|terminada|terminadas}', { n: m.total, h: m.hechas })}
+                  {m.venc > 0 && <> · <span className="es-rojo">{t('{n} {n|vencida|vencidas}', { n: m.venc })}</span></>}{b.g === '__fav' && t(' · sólo las ves tú')}</span>
               </td></tr>,
               ...(cerrado ? [] : b.items.map(a => fila(a, conNeg, b.g === '__fav' && !p.agrupaPorNegocio))),
             ];

@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { NOMBRE_APP, VERSION_TXT, analizarReporte, reporteMd, hoy, type Documento } from '@mdexa/core';
+import { t, idiomaActual } from '../estado/idioma';
 import { Ico } from '../original/iconos';
 import { CSS_REPORTE as cssReporte } from '../original/reporteCss';
 import { ReporteContenido } from './ReporteContenido';
@@ -21,8 +22,8 @@ function descargar(nombre: string, contenido: string, tipo: string) {
 /** Documento HTML completo e independiente del reporte (para descargar o imprimir) */
 export function documentoReporte(doc: Documento, usuario: string, archivo: string): string {
   const x = analizarReporte(doc);
-  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(doc.meta.proyecto || 'Reporte de actividades')} · ${hoy()}</title>
+  return `<!doctype html><html lang="${idiomaActual()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(doc.meta.proyecto || t('Reporte de actividades'))} · ${hoy()}</title>
 <style>${VARS_IMPRESION}.rep{max-width:1000px;margin:0 auto;padding:28px 20px}${cssReporte}</style></head>
 <body><div class="rep">${renderToStaticMarkup(<ReporteContenido doc={doc} x={x} usuario={usuario} archivo={archivo} />)}</div></body></html>`;
 }
@@ -31,20 +32,20 @@ export function DialogoReporte({ doc, usuario, archivo, onSemanal, onCerrar }: {
   const x = analizarReporte(doc);
   const imprimir = () => {
     const w = window.open('', '_blank');
-    if (!w) { window.alert('El navegador bloqueó la ventana. Permite ventanas emergentes para imprimir.'); return; }
+    if (!w) { window.alert(t('El navegador bloqueó la ventana. Permite ventanas emergentes para imprimir.')); return; }
     w.document.open(); w.document.write(documentoReporte(doc, usuario, archivo)); w.document.close();
     setTimeout(() => { w.focus(); w.print(); }, 400);
   };
   return (
     <Dialogo className="grande" onCerrar={onCerrar}>
       <div className="rep-barra">
-        <strong><Ico n="grafica" t={18} /> Reporte</strong>
+        <strong><Ico n="grafica" t={18} /> {t('Reporte')}</strong>
         <div className="barra">
-          <button onClick={onSemanal}><Ico n="correo" /> Reporte semanal</button>
-          <button onClick={imprimir}><Ico n="impresora" /> Imprimir / PDF</button>
-          <button onClick={() => descargar(nombreReporte(doc, 'html'), documentoReporte(doc, usuario, archivo), 'text/html')}><Ico n="descargar" /> Descargar .html</button>
-          <button onClick={() => descargar(nombreReporte(doc, 'md'), reporteMd(doc, x, { usuario, nombreApp: NOMBRE_APP, version: VERSION_TXT }), 'text/markdown')}><Ico n="descargar" /> Descargar .md</button>
-          <button className="prim" onClick={onCerrar}>Cerrar</button>
+          <button onClick={onSemanal}><Ico n="correo" /> {t('Reporte semanal')}</button>
+          <button onClick={imprimir}><Ico n="impresora" /> {t('Imprimir / PDF')}</button>
+          <button onClick={() => descargar(nombreReporte(doc, 'html'), documentoReporte(doc, usuario, archivo), 'text/html')}><Ico n="descargar" /> {t('Descargar .html')}</button>
+          <button onClick={() => descargar(nombreReporte(doc, 'md'), reporteMd(doc, x, { usuario, nombreApp: NOMBRE_APP, version: VERSION_TXT }), 'text/markdown')}><Ico n="descargar" /> {t('Descargar .md')}</button>
+          <button className="prim" onClick={onCerrar}>{t('Cerrar')}</button>
         </div>
       </div>
       <div className="contenido rep"><ReporteContenido doc={doc} x={x} usuario={usuario} archivo={archivo} /></div>

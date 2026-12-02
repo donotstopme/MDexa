@@ -1,4 +1,5 @@
 import { Ico } from '../original/iconos';
+import { t } from '../estado/idioma';
 import { Dialogo } from './Dialogo';
 
 export const ATAJOS: [string, [string[], string][]][] = [
@@ -12,11 +13,11 @@ export const ATAJOS: [string, [string[], string][]][] = [
 export function DialogoAtajos({ onCerrar }: { onCerrar(): void }) {
   return (
     <Dialogo onCerrar={onCerrar}>
-      <h2><Ico n="teclado" t={20} /> Atajos de teclado</h2>
+      <h2><Ico n="teclado" t={20} /> {t('Atajos de teclado')}</h2>
       <div>{ATAJOS.map(([tit, l]) => (
-        <div key={tit}><h3 className="atj-h">{tit}</h3>
-          <table className="atj"><tbody>{l.map(([k, d]) => <tr key={k.join('+') + d}><td>{k.map((x, i) => <span key={i}>{i > 0 && '+'}<kbd>{x}</kbd></span>)}</td><td>{d}</td></tr>)}</tbody></table></div>))}</div>
-      <div className="pie"><span className="ayuda">Funcionan cuando no estás escribiendo en un campo.</span><div className="barra"><button type="button" onClick={onCerrar}>Cerrar</button></div></div>
+        <div key={tit}><h3 className="atj-h">{t(tit)}</h3>
+          <table className="atj"><tbody>{l.map(([k, d]) => <tr key={k.join('+') + d}><td>{k.map((x, i) => <span key={i}>{i > 0 && '+'}<kbd>{x}</kbd></span>)}</td><td>{t(d)}</td></tr>)}</tbody></table></div>))}</div>
+      <div className="pie"><span className="ayuda">{t('Funcionan cuando no estás escribiendo en un campo.')}</span><div className="barra"><button type="button" onClick={onCerrar}>{t('Cerrar')}</button></div></div>
     </Dialogo>
   );
 }

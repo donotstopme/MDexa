@@ -1,6 +1,7 @@
 import type { Aviso, Documento } from './tipos';
 import { hashTxt } from './novedades';
 import { hoy as hoyDe, normaliza, unicos } from './utilidades';
+import { tr } from './i18n';
 
 /*
  * Avisos: notas globales del equipo (vacaciones, guardias, recordatorios…) con categoría libre,
@@ -51,12 +52,12 @@ const anotar = (d: Documento, usuario: string, detalle: string, ahora: Date): Do
 /** Crea o modifica un aviso. Si la categoría ya existe (sin importar mayúsculas ni acentos) se usa su nombre. */
 export function guardarAviso(d: Documento, datos: DatosAviso, usuario: string, ahora: Date = new Date()): ResultadoAviso {
   const texto = datos.texto.trim(), cat = limpiaCategoria(datos.categoria);
-  if (!cat) return { error: 'Escribe la categoría, por ejemplo Vacaciones o Guardias.' };
-  if (!texto) return { error: 'Escribe el aviso.' };
-  if (datos.desde && datos.hasta && datos.hasta < datos.desde) return { error: 'La fecha «hasta» no puede ser anterior a «desde».' };
+  if (!cat) return { error: tr('Escribe la categoría, por ejemplo Vacaciones o Guardias.') };
+  if (!texto) return { error: tr('Escribe el aviso.') };
+  if (datos.desde && datos.hasta && datos.hasta < datos.desde) return { error: tr('La fecha «hasta» no puede ser anterior a «desde».') };
   const categoria = d.avisos.find(a => normaliza(a.categoria) === normaliza(cat))?.categoria ?? cat;
   const previo = datos.id ? d.avisos.find(a => a.id === datos.id) : undefined;
-  if (datos.id && !previo) return { error: 'Ese aviso ya no existe.' };
+  if (datos.id && !previo) return { error: tr('Ese aviso ya no existe.') };
   if (previo) {
     const nuevo: Aviso = { ...previo, categoria, texto, desde: datos.desde || '', hasta: datos.hasta || '' };
     if (firmaAviso(nuevo) === firmaAviso(previo)) return { doc: d, id: previo.id };
@@ -82,5 +83,12 @@ export function borrarAviso(d: Documento, id: number, usuario: string, ahora: Da
 
 /** Las fechas de un aviso en una frase corta: «15 dic – 19 dic», «desde 15 dic», «hasta 19 dic» */
 export function textoFechasAviso(a: Pick<Aviso, 'desde' | 'hasta'>, fmt: (f: string) => string): string {
-  return a.desde && a.hasta ? (a.desde === a.hasta ? fmt(a.desde) : `${fmt(a.desde)} – ${fmt(a.hasta)}`) : a.desde ? `desde ${fmt(a.desde)}` : a.hasta ? `hasta ${fmt(a.hasta)}` : '';
+  return a.desde && a.hasta ? (a.desde === a.hasta ? fmt(a.desde) : `${fmt(a.desde)} – ${fmt(a.hasta)}`) : a.desde ? tr('desde {f}', { f: fmt(a.desde) }) : a.hasta ? tr('hasta {f}', { f: fmt(a.hasta) }) : '';
+}
+
+const TONOS_CATEGORIA = [215, 265, 330, 8, 28, 45, 95, 150, 175, 195];
+/** Tono (0–359) con el que se pinta una categoría de avisos; es el mismo siempre para el mismo nombre */
+export function tonoCategoria(nombre: string): number {
+  let h = 0; for (const ch of nombre.trim().toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return TONOS_CATEGORIA[h % TONOS_CATEGORIA.length];
 }
