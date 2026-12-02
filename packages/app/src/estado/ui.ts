@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { filtrosVacios, leerOrden, textoOrden, type Agrupar, type Filtros, type Orden } from '@mdexa/core';
+import { alternarFavsFusion, claveFavoritas, favsFusionadas, filtrosVacios, leerOrden, textoOrden, type Agrupar, type Filtros, type Fusion, type Orden } from '@mdexa/core';
 
 export const VISTAS = { lista: 'Lista', gantt: 'Línea de tiempo', kanban: 'Tablero', cal: 'Calendario', mias: 'Mis actividades', carga: 'Carga' } as const;
 export type Vista = keyof typeof VISTAS;
@@ -23,10 +23,14 @@ export function leerFiltros(txt: string | null, verBacklog: boolean): Filtros {
   return f;
 }
 
+/** En el Portafolio las favoritas se guardan por proyecto con el id original: `llaves` dice con qué clave guarda cada proyecto (la de su vista normal) */
+export interface FavsPortafolio { fusion: Fusion; llaves: ReadonlyMap<string, string> }
+const leerSet = (clave: string): Set<number> => { try { return new Set(JSON.parse(leer(clave) || '[]')); } catch { return new Set(); } };
+
 /** Preferencias de pantalla; se recuerdan en este navegador con las mismas claves que el HTML original */
-export function useUI(archivo: string, proyecto: string) {
+export function useUI(archivo: string, proyecto: string, pf?: FavsPortafolio) {
   const [vista, setVistaS] = useState<Vista>(() => { const v = leer('mdexa.vista') as Vista; return v in VISTAS ? v : 'lista'; });
-  const [agrupar, setAgruparS] = useState<Agrupar>(() => { const v = leer('mdexa.agrupar'); return v !== null && ['', 'negocio', 'responsable', 'prioridad', 'estado', 'etiqueta', 'hito'].includes(v) ? (v as Agrupar) : 'negocio'; });
+  const [agrupar, setAgruparS] = useState<Agrupar>(() => { const v = leer('mdexa.agrupar'); return v !== null && ['', 'negocio', 'responsable', 'prioridad', 'estado', 'etiqueta', 'hito', 'proyecto'].includes(v) ? (v as Agrupar) : 'negocio'; });
   // La búsqueda y los filtros se recuerdan por archivo, para que recargar la página no los pierda
   const claveFiltros = archivo ? `mdexa.filtros|${archivo}` : '';
   const [guardados, setGuardados] = useState(() => ({ clave: '', f: { ...filtrosVacios(), verBacklog: leer('mdexa.verBacklog') !== '0' } }));
@@ -42,9 +46,20 @@ export function useUI(archivo: string, proyecto: string) {
   const [verAvance, setVerAvanceS] = useState(() => leer('mdexa.verAvance') === '1');
   const [metaCompacta, setMetaCompactaS] = useState(() => leer('mdexa.metaCompacta') === '1');
   const [unidadAvance, setUnidadAvanceS] = useState<'act' | 'h'>(() => (leer('mdexa.avanceUnidad') === 'h' ? 'h' : 'act'));
-  const claveFavs = `mdexa.favoritas|${archivo}|${proyecto}`;
+  const claveFavs = claveFavoritas(archivo, proyecto);
   const [favs, setFavs] = useState<Set<number>>(new Set());
   useEffect(() => { try { setFavs(new Set(JSON.parse(leer(claveFavs) || '[]'))); } catch { setFavs(new Set()); } }, [claveFavs]);
+  // Portafolio: favoritas por proyecto (id original), leídas con la clave de la vista normal de cada archivo
+  const [porClave, setPorClave] = useState<ReadonlyMap<string, ReadonlySet<number>>>(new Map());
+  const llavesTxt = pf ? [...pf.llaves].map(([k, v]) => k + '\0' + v).join('\n') : '';
+  useEffect(() => { setPorClave(new Map(llavesTxt ? llavesTxt.split('\n').map(l => { const [k, v] = l.split('\0'); return [k!, leerSet(v!)] as const; }) : [])); }, [llavesTxt]);
+  const favsPf = useMemo(() => (pf ? favsFusionadas(pf.fusion, porClave) : null), [pf?.fusion, porClave]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const cambiarFavsPf = useCallback((ids: number[]) => {
+    if (!pf) return;
+    const cambios = alternarFavsFusion(pf.fusion, porClave, ids);
+    for (const [k, v] of cambios) { const llave = pf.llaves.get(k); if (llave) guardar(llave, JSON.stringify([...v])); }
+    setPorClave(new Map([...porClave, ...cambios]));
+  }, [pf?.fusion, llavesTxt, porClave]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (tema === 'auto') delete document.documentElement.dataset.tema; else document.documentElement.dataset.tema = tema;
@@ -72,17 +87,20 @@ export function useUI(archivo: string, proyecto: string) {
     setPersona: (p: string) => { setPersonaS(p); guardar('mdexa.persona', p); },
   }), []);
 
-  const alternarFav = useCallback((id: number) => setFavs(s => {
+  const alternarFavNormal = useCallback((id: number) => setFavs(s => {
     const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id);
     guardar(claveFavs, JSON.stringify([...n])); return n;
   }), [claveFavs]);
 
-  const alternarFavs = useCallback((ids: number[]) => setFavs(s => {
+  const alternarFavsNormal = useCallback((ids: number[]) => setFavs(s => {
     const n = new Set(s), quitar = ids.every(i => s.has(i));
     ids.forEach(i => (quitar ? n.delete(i) : n.add(i)));
     guardar(claveFavs, JSON.stringify([...n])); return n;
   }), [claveFavs]);
 
-  return { alternarFavs, vista, agrupar, filtros, orden, colapsados, colsOcultas, compacto, tema, zoom, persona, favs, alternarFav, verAvance, unidadAvance, metaCompacta, ...act };
+  const alternarFav = useCallback((id: number) => (pf ? cambiarFavsPf([id]) : alternarFavNormal(id)), [pf, cambiarFavsPf, alternarFavNormal]);
+  const alternarFavs = useCallback((ids: number[]) => (pf ? cambiarFavsPf(ids) : alternarFavsNormal(ids)), [pf, cambiarFavsPf, alternarFavsNormal]);
+
+  return { alternarFavs, vista, agrupar, filtros, orden, colapsados, colsOcultas, compacto, tema, zoom, persona, favs: favsPf ?? favs, alternarFav, verAvance, unidadAvance, metaCompacta, ...act };
 }
 export type UI = ReturnType<typeof useUI>;

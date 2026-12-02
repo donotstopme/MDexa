@@ -1,11 +1,15 @@
 import { useState } from 'react';
-import { actividadesIcs, generarICS, hitosIcs, normaliza, type Actividad, type Documento } from '@mdexa/core';
+import { actividadesIcs, generarICS, hitosIcs, normaliza, type Actividad, type Documento, type Hito } from '@mdexa/core';
 import { Ico } from '../original/iconos';
 import { t, tx } from '../estado/idioma';
 import { Dialogo } from './Dialogo';
 
 /** Exportar las fechas fin al calendario (.ics para Outlook, Google o Apple) */
-export function DialogoIcs({ doc, archivo, usuario, visibles, onExportar, onCerrar }: { doc: Documento; archivo: string; usuario: string; visibles: Actividad[]; onExportar(nombre: string, contenido: string, n: number): void; onCerrar(): void }) {
+export function DialogoIcs({ doc, archivo, usuario, visibles, generar, onExportar, onCerrar }: {
+  doc: Documento; archivo: string; usuario: string; visibles: Actividad[]; onExportar(nombre: string, contenido: string, n: number): void; onCerrar(): void;
+  /** Portafolio: arma el calendario con los eventos de cada proyecto */
+  generar?(acts: Actividad[], alarma: boolean, hitos: Hito[]): string;
+}) {
   const [que, setQue] = useState<'mias' | 'filtradas' | 'todas'>(usuario ? 'mias' : 'todas'), [term, setTerm] = useState(false), [alarma, setAlarma] = useState(true), [conHitos, setConHitos] = useState(true);
   const { lista, sinFin } = actividadesIcs(doc, que, visibles, usuario, term);
   const hitos = conHitos ? hitosIcs(doc, que, visibles, usuario, term) : [];
@@ -14,10 +18,10 @@ export function DialogoIcs({ doc, archivo, usuario, visibles, onExportar, onCerr
     if (!lista.length && !hitos.length) return;
     const slug = (s: string) => normaliza(s).replace(/[^a-z0-9]+/g, '-');
     const nombre = `${slug(doc.meta.proyecto || archivo.replace(/\.md$/i, '')) || 'actividades'}${que === 'mias' ? '-' + slug(usuario) : ''}.ics`;
-    onExportar(nombre, generarICS(doc, lista, alarma, archivo, new Date(), hitos), lista.length + hitos.length);
+    onExportar(nombre, generar ? generar(lista, alarma, hitos) : generarICS(doc, lista, alarma, archivo, new Date(), hitos), lista.length + hitos.length);
   };
   return (
-    <Dialogo onCerrar={onCerrar}>
+    <Dialogo id="dlgIcs" onCerrar={onCerrar}>
       <form noValidate onSubmit={enviar}>
         <h2><Ico n="calendario" t={20} /> {t('Exportar al calendario')}</h2>
         <p className="nd" style={{ marginTop: 0 }}>{tx('Genera un archivo {i}: ábrelo con doble clic y Outlook agrega las fechas fin como eventos de todo el día (también sirve para Google Calendar o Apple).', { i: <b>.ics</b> })}</p>
@@ -33,7 +37,7 @@ export function DialogoIcs({ doc, archivo, usuario, visibles, onExportar, onCerr
           ? tx('Se exportarán {a} y {h} como eventos de todo el día en su fecha fin.', { a: <b>{t('{n} {n|actividad|actividades}', { n: lista.length })}</b>, h: <b>{t('{n} {n|hito|hitos}', { n: hitos.length })}</b> })
           : tx('Se exportarán {a} como eventos de todo el día en su fecha fin.', { a: <b>{t('{n} {n|actividad|actividades}', { n: lista.length })}</b> })}{sinFin > 0 && ' ' + t('{n} {n|no tiene fecha fin y se omitirá|no tienen fecha fin y se omitirán}.', { n: sinFin })}</p>
         <p className="nd" style={{ fontSize: 12 }}>{t('Si vuelves a importar el archivo después, Outlook actualiza los eventos que ya tenía en lugar de duplicarlos.')}</p>
-        <div className="pie"><span /><div className="barra"><button type="button" onClick={onCerrar}>{t('Cancelar')}</button><button type="submit" className="prim" disabled={!lista.length && !hitos.length}><Ico n="descargar" /> {t('Descargar .ics')}</button></div></div>
+        <div className="pie"><span /><div className="barra"><button type="button" onClick={onCerrar}><Ico n="x" /> {t('Cancelar')}</button><button type="submit" className="prim" disabled={!lista.length && !hitos.length}><Ico n="descargar" /> {t('Descargar .ics')}</button></div></div>
       </form>
     </Dialogo>
   );

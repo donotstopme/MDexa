@@ -11,7 +11,7 @@ export function DialogoRenombrar({ doc, inicial, onRenombrar, onCerrar }: { doc:
   const [viejo, setViejo] = useState(ini), [nuevo, setNuevo] = useState(ini);
   const i = infoRenombrarNegocio(doc, viejo, nuevo), nu = nuevo.trim();
   return (
-    <Dialogo onCerrar={onCerrar}>
+    <Dialogo id="dlgNeg" onCerrar={onCerrar}>
       <form noValidate onSubmit={e => { e.preventDefault(); if (nu && nu !== viejo) { onRenombrar(viejo, nu); onCerrar(); } }}>
         <h2><Ico n="tienda" t={20} /> {t('Renombrar negocio')}</h2>
         <div className="grid">

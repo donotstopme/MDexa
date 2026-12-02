@@ -5,7 +5,7 @@ import { t } from '../estado/idioma';
 
 export interface AccionesMasivas {
   menu(tipo: TipoMasivo, ancla: HTMLElement): void; etiquetas(ancla: HTMLElement): void;
-  favoritas(): void; eliminar(): void; todas(): void; limpiar(): void;
+  favoritas(): void; eliminar(): void; /** Portafolio: pasar las seleccionadas a otro proyecto */ mover?(): void; todas(): void; limpiar(): void;
 }
 
 const MENUS: [TipoMasivo, string, string][] = [
@@ -37,6 +37,7 @@ export function BarraMasiva({ n, todasFav, nVisibles, hayMasVisibles, abierto, a
       <span className="ms-sep" />
       <button type="button" className="ms-menu" data-mas="duplicar" title={t('Duplicar las seleccionadas')} aria-label={t('Duplicar')} aria-haspopup="true" aria-expanded={abierto === 'duplicar'}
         onClick={e => acc.menu('duplicar', e.currentTarget)}><Ico n="copiar" /><span className="t">{t('Duplicar')}</span></button>
+      {acc.mover && <button type="button" className="ms-menu" data-mas="mover" title={t('Pasar las seleccionadas a otro proyecto')} aria-label={t('Mover a proyecto…')} onClick={acc.mover}><Ico n="portafolio" /><span className="t">{t('Mover a proyecto…')}</span></button>}
       <button type="button" className={`ms-fav ${todasFav ? 'on' : ''}`} title={fav} aria-label={fav} aria-pressed={todasFav} onClick={acc.favoritas}><Ico n="estrella" /></button>
       <button type="button" className="peligro" title={t('Eliminar las seleccionadas')} aria-label={t('Eliminar')} onClick={acc.eliminar}><Ico n="basura" /></button>
     </div>

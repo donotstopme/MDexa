@@ -93,8 +93,9 @@ import { EN_VISTAS } from './i18n-vistas';
 import { EN_HTML } from './i18n-html';
 import { EN_MANUAL } from './i18n-manual';
 import { EN_REPORTES } from './i18n-reportes';
-/** Diccionario completo: base (cabecera y estado) + filtros/lista + otras vistas + textos que sólo usa mdexa.html */
-export const EN: Record<string, string> = { ...EN_BASE, ...EN_FILTROS, ...EN_VISTAS, ...EN_FORMULARIOS, ...EN_VENTANAS, ...EN_CORE, ...EN_HTML, ...EN_MANUAL, ...EN_REPORTES };
+import { EN_PORTAFOLIO } from './i18n-portafolio';
+/** Diccionario completo: base (cabecera y estado) + filtros/lista + otras vistas + textos de la barra de vistas, filtros y selección múltiple */
+export const EN: Record<string, string> = { ...EN_BASE, ...EN_FILTROS, ...EN_VISTAS, ...EN_FORMULARIOS, ...EN_VENTANAS, ...EN_CORE, ...EN_HTML, ...EN_MANUAL, ...EN_REPORTES, ...EN_PORTAFOLIO };
 
 /* Idioma con el que el core arma los mensajes que devuelve a la interfaz (rechazos, avisos, textos de recurrencia…).
    La app lo fija al arrancar y al cambiar de idioma; por defecto es español, que es lo que esperan las pruebas. */

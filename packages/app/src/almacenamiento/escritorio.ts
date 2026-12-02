@@ -12,6 +12,7 @@ export function crearAlmacenamientoEscritorio(api: ApiEscritorio): Almacenamient
   return {
     async abrir() { const a = await api.abrir(); if (a) { abierto = true; liberar(); } return a; },
     async reabrirUltimo() { const a = await api.abrirUltimo(); if (a) { abierto = true; liberar(); } return a; },
+    async abrirRef(ref) { const a = await api.portafolio.abrir(ref); if (a) { abierto = true; liberar(); } return a; },
     async releer() { return abierto ? api.releer() : null; },
     puedeEscribir: () => abierto,
     permisoEscritura: async () => abierto,

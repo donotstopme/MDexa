@@ -18,7 +18,7 @@ export function DialogoEtiquetasAdmin({ doc, editando, onRenombrar, onColor, onB
   const [colorDe, setColorDe] = useState('');
   const l = todasEtq(doc.actividades);
   return (
-    <Dialogo onCerrar={onCerrar}>
+    <Dialogo id="dlgEtqAdm" onCerrar={onCerrar}>
       <h2><Ico n="etiqueta" t={20} /> {tr('Administrar etiquetas')}</h2>
       <p className="nd">{l.length ? tr('{n} {n|etiqueta|etiquetas} en uso. Los cambios se aplican en todas las actividades.', { n: l.length }) : ''}</p>
       <div className="etq-adm">
@@ -39,7 +39,7 @@ export function DialogoEtiquetasAdmin({ doc, editando, onRenombrar, onColor, onB
         }) : <div className="vacio"><Ico n="etiqueta" t={24} /><p>{tr('Aún no hay etiquetas.')}</p></div>}
       </div>
       <div className="pie"><span className="ayuda">{editando ? <><Ico n="check" t={13} /> {tr('Escribe el nuevo nombre y presiona Enter. Si ya existe, se juntan. Se puede deshacer con Ctrl+Z.')}</> : <><Ico n="candado" t={13} /> {tr('Toma el archivo para editar las etiquetas.')}</>}</span>
-        <div className="barra"><button type="button" onClick={onCerrar}>{tr('Cerrar')}</button></div></div>
+        <div className="barra"><button type="button" onClick={onCerrar}><Ico n="x" /> {tr('Cerrar')}</button></div></div>
     </Dialogo>
   );
 }

@@ -15,10 +15,10 @@ const SEC: Record<string, { ic: string; c: string }> = {
   luego: { ic: 'bandera', c: 'gris' }, sinf: { ic: 'calendario', c: 'gris' }, term: { ic: 'check', c: 'verde' },
 };
 
-export function Mias({ sel, doc, lista, quien, usuario, hoy, edicion, novIds, favs, onFav, acc, onEditar, onNombre, hayFiltros, msgVacio, onHito }: {
+export function Mias({ abrirProyecto, sel, doc, lista, quien, usuario, hoy, edicion, novIds, favs, onFav, acc, onEditar, onNombre, hayFiltros, msgVacio, onHito }: {
   onHito?(id: number): void;
   doc: Documento; lista: Actividad[]; quien: string; usuario: string; hoy: string; edicion?: Edicion; novIds?: Novedades['porId'];
-  favs: Set<number>; onFav(id: number): void; acc: Acciones; sel?: Seleccion; onEditar(id: number): void; onNombre(): void; hayFiltros: boolean; msgVacio: string;
+  favs: Set<number>; onFav(id: number): void; acc: Acciones; sel?: Seleccion; onEditar(id: number): void; abrirProyecto?: boolean; onNombre(): void; hayFiltros: boolean; msgVacio: string;
 }) {
   useIdioma();
   const [abiertos, setAbiertos] = useState<Set<string>>(new Set());   // secciones "plegadas" invertidas: term empieza plegada
@@ -72,7 +72,7 @@ export function Mias({ sel, doc, lista, quien, usuario, hoy, edicion, novIds, fa
               {s.desde && s.hasta && <span className="nd">{s.k === 'sem' ? t('hasta el {f}', { f: fmtCorta(s.hasta) }) : `${fmtCorta(s.desde)} – ${fmtCorta(s.hasta)}`}</span>}
             </h3>
             {!cerrado && <div className="m-grid">{s.items.map(a => (
-              <TarjetaK key={a.id} a={a} doc={doc} tagNeg mostrarEstado rapidas editable={ed} nov={novIds?.[a.id]} fav={favs.has(a.id)}
+              <TarjetaK key={a.id} a={a} doc={doc} tagNeg mostrarEstado rapidas editable={ed} abrible={!ed && !!abrirProyecto} nov={novIds?.[a.id]} fav={favs.has(a.id)}
                 onFav={() => onFav(a.id)} acc={acc} sel={sel} onAbrir={() => onEditar(a.id)} onMover={mover} />))}</div>}
           </section>
         );

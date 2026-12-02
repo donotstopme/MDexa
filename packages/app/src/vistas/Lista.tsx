@@ -20,6 +20,8 @@ export interface Props {
   orden: Orden[]; onOrden(o: Orden[]): void; colsOcultas: Set<string>; agrupaPorNegocio: boolean; hayAgrupacion: boolean;
   colapsados: Set<string>; onGrupo(g: string): void; favs: Set<number>; onFav(id: number): void;
   acc: Acciones; onEditar(id: number): void; onDuplicar?(id: number): void; onEliminar(id: number): void; onFiltrarEtq(t: string): void; msgVacio: string;
+  /** Portafolio (sólo lectura): botón por fila para abrir el proyecto de la actividad y editarla ahí */
+  abrir?(id: number): void;
 }
 
 const COLS: [ClaveOrden, string][] = [['negocio', 'Negocio'], ['actividad', 'Actividad'], ['prioridad', 'Prioridad'], ['tamano', 'Tamaño'], ['responsable', 'Responsable'], ['inicio', 'Inicio'], ['fin', 'Fin'], ['estado', 'Estado']];
@@ -51,7 +53,7 @@ export function Lista(p: Props) {
   const mostrar = (k: string) => !colsOcultas.has(k);
   const conNeg = !p.agrupaPorNegocio && mostrar('negocio');
   const cols = COLS.filter(([k]) => (k === 'negocio' ? conNeg : k === 'actividad' || mostrar(k)));
-  const nCols = cols.length + 1 + (ed ? 2 : 0);
+  const nCols = cols.length + 1 + (ed ? 2 : 0) + (!ed && p.abrir ? 1 : 0);
   const lista = p.bloques.flatMap(b => b.items);
 
   const cambiar = (a: Actividad, parche: Partial<Actividad>) => edicion?.editar(d => ({ ...d, actividades: d.actividades.map(x => (x.id === a.id ? { ...x, ...parche } : x)) }));
@@ -99,6 +101,7 @@ export function Lista(p: Props) {
           {ed ? <select className={`ed est es-${color}`} value={est} onChange={e => cambiarEstado(a, e.target.value as Estado)}>{ESTADOS.map(e => <option key={e} value={e}>{t(e)}</option>)}</select> : <ChipEstado e={est} />}
           {venc && <span className="chip venc" title={t('La fecha fin ya pasó')}>{t('Vencida')}</span>}
           {a.terminada && <span className="term">✓ {fmtTxt(a.terminada)}</span>}</div></td>}
+        {!ed && p.abrir && <td className="acc"><button className="ico-btn" title={t('Abrir proyecto')} aria-label={t('Abrir proyecto')} onClick={() => p.abrir!(a.id)}><Ico n="carpeta" /></button></td>}
         {ed && <td className="acc"><button className="ico-btn" title={t('Editar')} aria-label={t('Editar')} onClick={() => p.onEditar(a.id)}><Ico n="lapiz" /></button>
           <button className="ico-btn" title={t('Duplicar')} aria-label={t('Duplicar')} onClick={() => p.onDuplicar?.(a.id)}><Ico n="copiar" /></button>
           <button className="ico-btn peligro" title={t('Eliminar')} aria-label={t('Eliminar')} onClick={() => p.onEliminar(a.id)}><Ico n="basura" /></button></td>}
@@ -116,7 +119,7 @@ export function Lista(p: Props) {
             const i = p.orden.findIndex(o => o.k === k);
             return <th key={k} data-k={k} title={t('Clic: ordenar · Mayús+clic: añadir otro criterio de orden')} onClick={e => p.onOrden(alternarOrden(p.orden, k, e.shiftKey))}>{t(nom)}{i >= 0 ? (p.orden[i].asc ? ' ↑' : ' ↓') : ''}{i >= 0 && p.orden.length > 1 && <sup className="ord-n">{i + 1}</sup>}</th>;
           })}
-          {ed && <th />}
+          {(ed || p.abrir) && <th />}
         </tr></thead>
         <tbody id="tabla">
           {!lista.length && <tr><td colSpan={nCols} className="vacio">{p.msgVacio}</td></tr>}
@@ -126,7 +129,7 @@ export function Lista(p: Props) {
             return [
               <tr key={'g' + b.g} className={`grupo ${b.g === '__fav' ? 'g-fav' : ''} ${cerrado ? 'cerrado' : ''}`} data-g={b.g} onClick={() => p.onGrupo(b.g!)}><td colSpan={nCols}>
                 {p.sel && <CajaGrupo ids={b.items.map(a => a.id)} sel={p.sel} />}<span className="flecha">▾</span>{b.g === '__fav' ? <span className="ico-fav"><Estrella relleno /></span> : b.info && <IconoGrupo info={b.info} doc={doc} />}{tituloGrupo(b)}
-                {p.renombrar && b.g !== '__fav' && <button className="ico-btn g-ren" title={t('Renombrar este negocio')} aria-label={t('Renombrar negocio')} onClick={e => { e.stopPropagation(); p.renombrar!(b.g!); }}><Ico n="lapiz" t={13} /></button>}
+                {' '}{p.renombrar && b.g !== '__fav' && <button className="ico-btn g-ren" title={t('Renombrar este negocio')} aria-label={t('Renombrar negocio')} onClick={e => { e.stopPropagation(); p.renombrar!(b.g!); }}><Ico n="lapiz" t={13} /></button>}{' '}
                 <span className="meta">{t('{n} {n|actividad|actividades} · {h} {h|terminada|terminadas}', { n: m.total, h: m.hechas })}
                   {m.venc > 0 && <> · <span className="es-rojo">{t('{n} {n|vencida|vencidas}', { n: m.venc })}</span></>}{b.g === '__fav' && t(' · sólo las ves tú')}</span>
               </td></tr>,

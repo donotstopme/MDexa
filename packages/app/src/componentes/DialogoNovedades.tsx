@@ -8,14 +8,16 @@ const valorNov = (k: string, v: string) => (!v ? '—' : k === 'inicio' || k ===
 const valorBit = (k: string, v: string) => (!v ? '—' : ['inicio', 'fin', 'metaInicio', 'metaFin'].includes(k) && /^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtTxt(v) : k === 'prioridad' || k === 'tamano' ? t(v) : v);
 
 /** Ventana de novedades: lo que otras personas cambiaron o comentaron desde tu última visita */
-export function DialogoNovedades({ doc, nov, usuario, vistoFecha, acc, onVisto, onNotaVista, onTodo, onSoloNovedades, onBitacora, onCerrar, onAvisos }: {
+export function DialogoNovedades({ doc, nov, usuario, vistoFecha, vistoDe, vistoDeProyecto, acc, onVisto, onNotaVista, onTodo, onSoloNovedades, onBitacora, onCerrar, onAvisos }: {
   doc: Documento; nov: Novedades; usuario: string; vistoFecha: string;
+  /** Portafolio: cada proyecto se compara con su propia última visita */
+  vistoDe?(act: number): string; vistoDeProyecto?(proyecto: string): string;
   acc: { ir(id: number): void; notas(id: number): void }; onVisto(id: number): void; onNotaVista(n: Nota): void; onTodo(): void; onSoloNovedades(): void; onBitacora(): void; onCerrar(): void; onAvisos?(): void;
 }) {
   const personas = personasConocidas(doc, usuario);
   const fmtV = (k: string, v: string) => (k === 'estado' ? <span className={`es-${colorEstado(v || 'Backlog')}`}>{t(v || 'Backlog')}</span> : <>{valorNov(k, v)}</>);
   const quien = (id: number, verbo: string) => {
-    const a = autoresDesde(doc, id, vistoFecha, usuario);
+    const a = autoresDesde(doc, id, vistoDe ? vistoDe(id) : vistoFecha, usuario);
     return a ? <div className="nov-quien"><Ico n="usuario" t={12} /> {tx('{v} por {q}', { v: t(verbo), q: <b>{a.quienes.join(', ')}</b> })} · {haceLargo(a.ultima)}</div> : null;
   };
   const ok = (onClick: () => void, titulo = t('Marcar como visto')) => <button className="ico-btn nov-ok" title={titulo} aria-label={titulo} onClick={e => { e.stopPropagation(); onClick(); }}><Ico n="check" t={14} /></button>;
@@ -38,10 +40,10 @@ export function DialogoNovedades({ doc, nov, usuario, vistoFecha, acc, onVisto, 
       </li>
     );
   };
-  const metaNov = doc.bitacora.filter(e => e.accion === 'meta' && e.fecha > vistoFecha && e.autor !== usuario);
+  const metaNov = doc.bitacora.filter(e => e.accion === 'meta' && e.fecha > (vistoDeProyecto && e.proyecto ? vistoDeProyecto(e.proyecto) : vistoFecha) && e.autor !== usuario);
   const otras = nov.notas.filter(x => !nov.menciones.includes(x));
   return (
-    <Dialogo onCerrar={onCerrar}>
+    <Dialogo id="dlgNov" onCerrar={onCerrar}>
       <h2><Ico n="campana" t={20} /> {t('Novedades')}</h2>
       <p>{nov.total
         ? t('Cambios de otras personas desde tu última visita ({f}). Tus propios cambios no aparecen aquí. Clic en una actividad para ir a ella.', { f: fmtHora(vistoFecha) })
@@ -68,18 +70,18 @@ export function DialogoNovedades({ doc, nov, usuario, vistoFecha, acc, onVisto, 
             {quien(b.id, 'Eliminada')}
           </li>))}</ul></>}
         {metaNov.length > 0 && <><h3><Ico n="bandera" t={15} /> {t('Meta del proyecto')}</h3><ul className="nov-lista">{metaNov.map(e => (
-          <li key={e.fecha} className="nov-it borrada" style={{ cursor: 'default' }}>
-            <div className="nov-top"><span className="nov-mark cambio">{t('Meta')}</span><b style={{ textDecoration: 'none', color: 'var(--text)' }}>{t('Cambió la meta del proyecto')}</b></div>
+          <li key={e.fecha + (e.proyecto ?? '')} className="nov-it borrada" style={{ cursor: 'default' }}>
+            <div className="nov-top"><span className="nov-mark cambio">{t('Meta')}</span><b style={{ textDecoration: 'none', color: 'var(--text)' }}>{t('Cambió la meta del proyecto')}{e.proyecto ? ` · ${e.proyecto}` : ''}</b></div>
             <div className="nov-quien"><Ico n="usuario" t={12} /> {tx('por {a}', { a: <b>{e.autor}</b> })} · {haceLargo(e.fecha)}</div>
             <ul className="nov-cambios">{e.campos.map(c => <li key={c.k}>{t(c.etq)}: <s>{valorBit(c.k, c.antes)}</s> → <b>{valorBit(c.k, c.despues)}</b></li>)}</ul></li>))}</ul></>}
         {otras.length > 0 && <><h3><Ico n="nota" t={15} /> {t('Notas nuevas')} <span className="m-n">{otras.length}</span></h3><ul className="nov-lista">{otras.map(x => notaNov(x, false))}</ul></>}
       </div>
       <div className="pie">
         <div className="barra" style={{ justifyContent: 'flex-start' }}>
-          <button type="button" disabled={!(nov.nuevas.length + nov.cambios.length)} onClick={onSoloNovedades}>{t('Ver solo novedades')}</button>
-          <button type="button" onClick={onBitacora}>{t('Ver bitácora')}</button>
+          <button type="button" disabled={!(nov.nuevas.length + nov.cambios.length)} onClick={onSoloNovedades}><Ico n="buscar" /> {t('Ver solo novedades')}</button>
+          <button type="button" onClick={onBitacora}><Ico n="reloj" /> {t('Ver bitácora')}</button>
         </div>
-        <div className="barra"><button type="button" onClick={onCerrar}>{t('Cerrar')}</button><button type="button" className="prim" disabled={!nov.total} onClick={onTodo}>{t('Marcar todo como visto')}</button></div>
+        <div className="barra"><button type="button" onClick={onCerrar}><Ico n="x" /> {t('Cerrar')}</button><button type="button" className="prim" disabled={!nov.total} onClick={onTodo}><Ico n="check" /> {t('Marcar todo como visto')}</button></div>
       </div>
     </Dialogo>
   );

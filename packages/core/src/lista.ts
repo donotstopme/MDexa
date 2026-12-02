@@ -7,10 +7,11 @@ import { conEstado } from './sesion';
 import { conHito, hitosOrdenados, nombreHitoDe } from './hitos';
 import { EST, cerrada, dias, hoy as hoyDe, medible, negocioDe, normaliza, unicos, vencida } from './utilidades';
 import { tr } from './i18n';
+import { proyectoDeNegocio } from './portafolio-nombres';
 
 /* ============ Filtros y orden ============ */
 
-export type Agrupar = '' | 'negocio' | 'responsable' | 'prioridad' | 'estado' | 'etiqueta' | 'hito';
+export type Agrupar = '' | 'negocio' | 'responsable' | 'prioridad' | 'estado' | 'etiqueta' | 'hito' | 'proyecto';
 export interface Filtros {
   texto: string;
   neg: string[]; resp: string[]; est: string[]; tam: string[]; pri: string[]; etq: string[]; hito: string[];
@@ -91,6 +92,7 @@ export function filtrar(doc: Documento, f: Filtros, orden: Orden | readonly Orde
 export function gruposDe(a: Actividad, por: Agrupar, todas: Actividad[], hitos: Documento['hitos'] = []): string[] {
   if (por === 'hito') return ['hito:' + (hitos.some(h => h.id === a.hito) ? a.hito : '')];
   if (por === 'negocio') return [negocioDe(a)];
+  if (por === 'proyecto') return ['proyecto:' + proyectoDeNegocio(a.negocio)];
   if (por === 'responsable') return ['responsable:' + (a.responsable || '')];
   if (por === 'prioridad') return ['prioridad:' + (a.prioridad || '')];
   if (por === 'estado') return ['estado:' + EST(a)];
@@ -98,7 +100,7 @@ export function gruposDe(a: Actividad, por: Agrupar, todas: Actividad[], hitos: 
   return [''];
 }
 
-export interface InfoGrupo { titulo: string; icono: 'tienda' | 'usuario' | 'prioridad' | 'estado' | 'etiqueta' | 'bandera'; orden: string; valor: string }
+export interface InfoGrupo { titulo: string; icono: 'tienda' | 'usuario' | 'prioridad' | 'estado' | 'etiqueta' | 'bandera' | 'portafolio'; orden: string; valor: string }
 export function infoGrupo(g: string, por: Agrupar, hitos: Documento['hitos'] = []): InfoGrupo {
   if (por === 'negocio') return { titulo: g || SIN_NEGOCIO, icono: 'tienda', orden: g && g !== SIN_NEGOCIO ? '0' + g : '9', valor: g };
   const i = g.indexOf(':'), valor = i < 0 ? g : g.slice(i + 1);
@@ -106,6 +108,7 @@ export function infoGrupo(g: string, por: Agrupar, hitos: Documento['hitos'] = [
     const orden = hitosOrdenados(hitos), n = orden.findIndex(h => String(h.id) === valor);
     return { titulo: n < 0 ? SIN_HITO : orden[n].nombre, icono: 'bandera', orden: n < 0 ? '9' : '0' + String(n).padStart(5, '0'), valor };
   }
+  if (por === 'proyecto') return { titulo: valor || SIN_NEGOCIO, icono: 'portafolio', orden: valor ? '0' + normaliza(valor) : '9', valor };
   if (por === 'responsable') return { titulo: valor || SIN_RESP, icono: 'usuario', orden: valor ? '0' + valor : '9', valor };
   if (por === 'prioridad') return { titulo: valor || SIN_PRI, icono: 'prioridad', orden: String(valor ? ORDEN_PRI.indexOf(valor) : 9), valor };
   if (por === 'estado') return { titulo: valor, icono: 'estado', orden: String(ESTADOS.indexOf(valor as Estado)), valor };
@@ -203,6 +206,7 @@ export function aplicarSoltar(a: Actividad, estado: Estado, g: string | null, po
   if (v?.campo === 'negocio' && v.valor && v.valor !== negocioDe(a)) { x = { ...x, negocio: v.valor }; cambios.push(tr('negocio {v}', { v: v.valor })); }
   else if (v?.campo === 'responsable' && v.valor !== (a.responsable || '')) { x = { ...x, responsable: v.valor }; cambios.push(v.valor ? tr('responsable {v}', { v: v.valor }) : tr('sin responsable')); }
   else if (v?.campo === 'prioridad' && v.valor !== (a.prioridad || '')) { x = { ...x, prioridad: v.valor as Actividad['prioridad'] }; cambios.push(v.valor ? tr('prioridad {v}', { v: v.valor }) : tr('sin prioridad')); }
+  else if (v?.campo === 'proyecto' && v.valor !== proyectoDeNegocio(a.negocio)) return { a: x, cambios, rechazo: tr('Para pasar una actividad a otro proyecto usa «Mover a proyecto…».') };
   else if (v?.campo === 'hito' && (+v.valor || 0) !== (a.hito || 0)) {
     const y = conHito({ hitos }, x, +v.valor || 0), h = hitos.find(z => z.id === +v.valor);
     if (!y) return { a: x, cambios, rechazo: tr('El hito «{h}» es de {n}', { h: h?.nombre ?? '', n: h?.negocios.join(', ') ?? '' }) };

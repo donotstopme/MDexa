@@ -68,7 +68,7 @@ export function DialogoManual({ onCerrar }: { onCerrar(): void }) {
   };
 
   return (
-    <Dialogo className="grande" onCerrar={onCerrar}>
+    <Dialogo id="dlgManual" className="grande" onCerrar={onCerrar}>
       <div className="rep-barra" onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); campo.current?.focus(); campo.current?.select(); } }}>
         <strong><Ico n="libro" t={18} /> {t('Manual de uso')}</strong>
         <div className="buscar man-buscar"><Ico n="buscar" />
@@ -78,7 +78,7 @@ export function DialogoManual({ onCerrar }: { onCerrar(): void }) {
               if (e.key === 'Escape' && q) { e.preventDefault(); e.stopPropagation(); cambia(''); }
             }} /></div>
         <span className="man-res" aria-live="polite">{res}</span>
-        <div className="barra"><button onClick={imprimir}><Ico n="impresora" /> {t('Imprimir')}</button><button className="prim" onClick={onCerrar}>{t('Cerrar')}</button></div>
+        <div className="barra"><button onClick={imprimir}><Ico n="impresora" /> {t('Imprimir')}</button><button className="prim" onClick={onCerrar}><Ico n="x" /> {t('Cerrar')}</button></div>
       </div>
       <div className="contenido" ref={cont} onClick={e => {
         const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href^="#man-"]'); if (!a) return;

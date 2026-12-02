@@ -4,3 +4,4 @@ dist/
 release/
 # Imagen de marca propia (cada quien pone la suya junto a mdexa.html)
 /logo.png
+dist-html/

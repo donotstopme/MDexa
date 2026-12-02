@@ -1,4 +1,4 @@
-# Compila y prueba la app de escritorio en macOS, Windows y Linux, y deja los instaladores como artefactos.
+# Compila y prueba la app de escritorio en macOS, Windows y Linux (instaladores como artefactos) y genera mdexa.html.
 name: Escritorio
 on:
   push: { branches: [main], tags: ['v*'] }
@@ -34,4 +34,23 @@ jobs:
             packages/desktop/release/*.exe
             packages/desktop/release/*.AppImage
             packages/desktop/release/*.deb
+          if-no-files-found: error
+
+  # mdexa.html (un solo archivo) se genera desde la app React; se publica como artefacto junto a su plantilla de configuración.
+  html:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:html -w @mdexa/app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mdexa-html
+          path: |
+            packages/app/dist-html/mdexa.html
+            packages/app/dist-html/mdexa-config.js
           if-no-files-found: error

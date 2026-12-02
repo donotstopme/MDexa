@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { detectarIdioma, EN, traducir } from '../src/i18n';
 
@@ -26,11 +25,5 @@ describe('idioma', () => {
   it('cada traducción conserva los mismos marcadores que el original', () => {
     const marcas = (s: string) => [...s.matchAll(/\{(\w+)/g)].map(m => m[1]).sort().join();
     for (const [es, en] of Object.entries(EN)) expect(marcas(en), es).toBe(marcas(es));
-  });
-  it('mdexa.html lleva el mismo diccionario inglés (si falla, corre el generador de diccionario)', () => {
-    const html = readFileSync(new URL('../../../mdexa.html', import.meta.url), 'utf8');
-    const m = /\/\*EN-INICIO\*\/\s*const EN = (\{[\s\S]*?\n\});\s*\/\*EN-FIN\*\//.exec(html);
-    expect(m).not.toBeNull();
-    expect(new Function('return ' + m![1])()).toEqual(EN);
   });
 });

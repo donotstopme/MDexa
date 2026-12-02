@@ -19,7 +19,7 @@ En la página de [Releases](https://github.com/donotstopme/MDexa/releases/latest
 | macOS | `mdexa-<versión>-mac-arm64.dmg` (Apple Silicon) · `mdexa-<versión>-mac-x64.dmg` (Intel) |
 | Windows | `mdexa-<versión>-instalador-windows.exe` · `mdexa-<versión>-portable-windows.exe` |
 | Linux | `mdexa-<versión>-linux-x86_64.AppImage` · `mdexa-<versión>-linux-amd64.deb` |
-| Navegador | `mdexa.html`: un solo archivo, se abre con doble clic en Chrome o Edge. Opcional: `mdexa-config.js`, para [personalizar el nombre](#personalizar-nombre-e-imagen) |
+| Navegador | `mdexa.html`: un solo archivo (~1 MB), se abre con doble clic. Para guardar cambios en el archivo compartido necesita Chrome o Edge; en Firefox y Safari edita una copia local. Opcional: `mdexa-config.js`, para [personalizar el nombre](#personalizar-nombre-e-imagen) |
 
 Cada release publica también la suma de verificación SHA-256 de todos los archivos, para comprobar que la descarga está íntegra (`shasum -a 256 <archivo>` en macOS y Linux, `Get-FileHash <archivo>` en Windows).
 
@@ -30,7 +30,7 @@ Cada release publica también la suma de verificación SHA-256 de todos los arch
 | **macOS** | Abre el `.dmg` y arrastra MDexa a Aplicaciones (elige `arm64` para Apple Silicon: M1 o posterior; `x64` para Macs Intel). Como la app aún no está firmada, la primera vez ábrela con **clic derecho → Abrir**. |
 | **Windows** | Ejecuta el instalador `.exe`, o usa la versión portable sin instalar. Si aparece SmartScreen, pulsa **Más información → Ejecutar de todas formas**. |
 | **Linux** | `.AppImage`: `chmod +x mdexa-*.AppImage && ./mdexa-*.AppImage`. `.deb`: `sudo apt install ./mdexa-*.deb`. |
-| **Navegador** | Descarga `mdexa.html` y ábrelo con doble clic en Chrome o Edge. No instala nada ni envía datos a ningún lado. |
+| **Navegador** | Descarga `mdexa.html` del release (o [genéralo](#generar-mdexahtml)) y ábrelo con doble clic en Chrome o Edge. No instala nada ni envía datos a ningún lado. |
 
 Los instaladores de Windows y Linux se generan en cada release pero todavía no se han probado en equipos reales; si algo falla, abre un *issue*.
 
@@ -46,6 +46,7 @@ Los instaladores de Windows y Linux se generan en cada release pero todavía no 
 - [Formato del archivo](#formato-del-archivo)
 - [Tus datos y privacidad](#tus-datos-y-privacidad)
 - [Limitaciones conocidas](#limitaciones-conocidas)
+- [Generar mdexa.html](#generar-mdexahtml)
 - [Personalizar nombre e imagen](#personalizar-nombre-e-imagen)
 - [Preguntas frecuentes](#preguntas-frecuentes)
 - [Desarrollo](#desarrollo)
@@ -81,7 +82,7 @@ Para equipos de 2 a 15 personas que llevan sus pendientes en Excel, en notas sue
 
 ## Empezar en 5 minutos
 
-**Requisitos:** [Node.js](https://nodejs.org) 22 o superior y **Chrome o Edge** (necesitan poder escribir el archivo; en otros navegadores solo se puede leer).
+**Requisitos:** [Node.js](https://nodejs.org) 22 o superior y **Chrome o Edge** (necesitan poder escribir el archivo; en otros navegadores solo se edita una copia local que se descarga).
 
 ```bash
 git clone https://github.com/donotstopme/MDexa.git
@@ -97,7 +98,7 @@ npm run dev          # abre http://localhost:5173
 
 Para empezar un proyecto propio: **Más → Nuevo .md** (te pide el nombre y las fechas de la meta) o **Más → Importar desde Excel o CSV**.
 
-> ¿Prefieres no instalar nada? [mdexa.html](mdexa.html) es la versión de un solo archivo: se abre con doble clic en Chrome o Edge y recibe las mismas funciones.
+> ¿Prefieres no instalar nada? `mdexa.html` es la versión de un solo archivo: se descarga del release (o se [genera](#generar-mdexahtml)), se abre con doble clic en Chrome o Edge y tiene las mismas funciones que la aplicación web.
 
 ## Aplicación de escritorio (macOS, Windows y Linux)
 
@@ -197,6 +198,17 @@ Con **Compactar**, el bloque de la meta se reduce a tres líneas: el tiempo tran
 
 La aplicación se ve en **español o inglés**. La primera vez usa el idioma de tu equipo (si no es ni uno ni otro, español); el botón **ES / EN** de la barra superior lo cambia al momento y se recuerda en ese equipo. Incluye el manual, los reportes, el reporte semanal y el calendario `.ics`. El archivo `.md` **no cambia**: estados, encabezados y bitácora se guardan siempre en español, así que un equipo con idiomas mezclados comparte el mismo archivo.
 
+### Portafolio: varios proyectos a la vez
+
+El botón **Portafolio** de la barra superior junta varios proyectos (cada uno es un archivo `.md`) para verlos y editarlos sin abrirlos uno por uno. Está en la aplicación de escritorio, en la aplicación web y en `mdexa.html` (en este último, como la escritura, requiere Chrome o Edge: sin File System Access el botón queda deshabilitado).
+
+- **Cómo se crea**: con **Agregar archivos** eliges uno o varios `.md`; con **Agregar carpeta**, todos los `.md` de una carpeta (los nuevos entran solos). Pueden estar en carpetas distintas o en una ruta compartida. La lista de proyectos es **por computadora**: no se guarda en los archivos ni cambia su formato, y puedes tener varios portafolios.
+- **Resumen**: una tarjeta por proyecto con tiempo, avance, atraso, próximos hitos, quién lo edita y avisos vigentes. Las otras pestañas son las seis vistas de siempre con las actividades de todos los proyectos (los negocios aparecen como *Proyecto › Negocio*) y se pueden agrupar **por proyecto**.
+- **Editar con candado por proyecto**: el cambio se guarda en el archivo de *su* proyecto. Cada proyecto se **toma solo en tu primer cambio** y se **suelta solo a los 5 minutos sin cambios tuyos** (te avisa); puedes tener varios tomados a la vez. Si un proyecto lo edita otra persona, ese cambio no se aplica y el aviso dice «Cambiadas N de M». Deshacer usa un solo historial.
+- **Todo junto**: Reporte y Reporte semanal de todos los proyectos, Bitácora general (filtrable por proyecto), Novedades y Avisos de todos (cada proyecto contra tu última visita a ese archivo; los avisos, agrupados por proyecto), y exportar a **CSV** y **.ics** (con una columna *Proyecto*). **Importar CSV**, **Renombrar negocio** y **Administrar etiquetas** piden primero el proyecto.
+- **Mover una actividad a otro proyecto**: desde la ventana de la actividad o la selección múltiple. Se toman los dos proyectos (si uno lo edita otra persona no se hace nada), se escribe el destino y después se borra del origen; se puede deshacer. En el destino recibe un número nuevo y **no lleva sus dependencias ni su hito**.
+- **Límites**: no hay **dependencias entre proyectos** (el formato del archivo sólo guarda las del propio proyecto; se rechazan con un aviso) y las **imágenes** no están disponibles en el Portafolio (abre el proyecto para verlas o agregarlas). Los hitos se editan abriendo el proyecto.
+
 ### Día a día
 
 1. **Abrir .md** y elegir el archivo del equipo. Si nadie lo está editando, verás "Solo lectura".
@@ -273,10 +285,22 @@ Un `.md` normal: encabezado con el proyecto y la meta, una tabla de actividades 
 
 ## Limitaciones conocidas
 
-- Escribir archivos desde el navegador requiere **Chrome o Edge**; Firefox y Safari solo leen.
+- Escribir archivos desde el navegador requiere **Chrome o Edge**; Firefox y Safari editan una copia local (sin candado) que se descarga con **Más → Descargar copia .md**.
 - Un proyecto es un archivo: no hay permisos por persona ni cuentas (quien puede abrir el archivo puede editarlo).
 - El candado depende de la velocidad con que sincronice la carpeta compartida (ver [Trabajar en equipo](#trabajar-en-equipo)).
+- El Portafolio no maneja dependencias entre proyectos ni imágenes (ver [Portafolio](#portafolio-varios-proyectos-a-la-vez)).
 - La aplicación de escritorio aún no está firmada y solo se ha ejecutado en macOS.
+
+## Generar mdexa.html
+
+`mdexa.html` ya no se escribe a mano: se genera desde la aplicación React.
+
+```
+npm install
+npm run build:html -w @mdexa/app
+```
+
+Deja `packages/app/dist-html/mdexa.html` (un solo archivo, con todo el JS y el CSS dentro) y `mdexa-config.js`. Abre el HTML con doble clic; para escribir en el archivo compartido necesita Chrome o Edge (Firefox y Safari editan una copia local).
 
 ## Personalizar nombre e imagen
 
@@ -284,7 +308,7 @@ Dos archivos opcionales cambian el nombre y la imagen de la cabecera (sin `logo.
 
 ```
 carpeta/
-├── mdexa.html
+├── mdexa.html        ← lo descargas del release
 ├── mdexa-config.js   ← el nombre
 └── logo.png          ← tu imagen
 ```
@@ -297,7 +321,7 @@ window.MDEXA_CONFIG = {
 
 | Versión | Dónde van los dos archivos |
 |---|---|
-| `mdexa.html` | En su misma carpeta |
+| `mdexa.html` | En su misma carpeta (`npm run build:html` deja una plantilla de `mdexa-config.js`) |
 | Web (React) | Junto a `index.html`; en desarrollo (`npm run dev`) se usan los de la raíz del proyecto |
 | Escritorio | En la carpeta del `.md` abierto, así todo el equipo ve lo mismo (el archivo sólo se lee, no se ejecuta) |
 
@@ -333,6 +357,7 @@ npm run dev               # la app en el navegador (http://localhost:5173)
 npm test                  # pruebas de los tres paquetes
 npm run typecheck         # revisión de tipos
 npm run build             # compila la app web (packages/app/dist)
+npm run build:html -w @mdexa/app   # genera mdexa.html (packages/app/dist-html)
 npm run escritorio        # compila y abre la app de escritorio
 npm run escritorio:dist   # instaladores del sistema actual
 ```

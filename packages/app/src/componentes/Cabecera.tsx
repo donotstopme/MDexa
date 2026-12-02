@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { IDIOMAS, NOMBRE_APP, VERSION_TXT, type Idioma } from '@mdexa/core';
+import { IDIOMAS, NOMBRE_APP, VERSION_TXT, versionFecha, type Idioma } from '@mdexa/core';
 import { cambiarIdioma, t, useIdioma } from '../estado/idioma';
 import { Ico } from '../original/iconos';
 import { ICONO_APP } from '../original/iconoApp';
@@ -19,6 +19,8 @@ export interface Props {
   /** Avisos del tablón sin ver, y si alguno te menciona */
   avisos?: number; avisosMen?: boolean; onAvisos?(): void;
   onAbrir(): void; onRefrescar(): void; onNovedades(): void; onBitacora(): void; onHitos?(): void; logo?: string; onReporte(): void; onManual(): void; onTema(t: Tema): void; onUsuario(): void;
+  /** Botón del Portafolio; con `activo` (abierto) se deshabilitan lo que sólo aplica a un proyecto */
+  portafolio?: { activo: boolean; onClick(): void; noDisponible?: boolean };
   extras: { titulo: string; desc: string; onClick(): void }[];
   version?: string;
 }
@@ -36,6 +38,7 @@ export function Cabecera(p: Props) {
   const [menu, setMenu] = useState(false);
   const [pantalla, setPantalla] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
+  const sinProy = !!p.portafolio?.activo;
   useEffect(() => {
     const f = () => setPantalla(!!document.fullscreenElement);
     document.addEventListener('fullscreenchange', f); return () => document.removeEventListener('fullscreenchange', f);
@@ -64,8 +67,10 @@ export function Cabecera(p: Props) {
       {p.estado}
       <div className="barra">
         <button onClick={p.onAbrir} aria-label={t('Abrir .md')}><Ico n="carpeta" /><Pista t={t('Abrir .md')} d={t('Elegir otro archivo de proyecto')} /></button>
+        {p.portafolio && <button disabled={!!p.portafolio.noDisponible && !p.portafolio.activo} onClick={p.portafolio.onClick} className={p.portafolio.activo ? 'on' : ''} aria-label={t('Portafolio')} aria-pressed={p.portafolio.activo}><Ico n="portafolio" />
+          <Pista t={t('Portafolio')} d={p.portafolio.activo ? t('Volver al proyecto abierto') : p.portafolio.noDisponible ? t('Necesita Chrome o Edge: este navegador no permite elegir archivos ni carpetas del equipo') : t('Ver y editar varios proyectos a la vez')} /></button>}
         <button onClick={p.onRefrescar} aria-label={t('Refrescar')}><Ico n="refrescar" /><Pista t={t('Refrescar')} d={t('Volver a leer el archivo para ver los cambios de otras personas')} /></button>
-        <button className={p.novedades ? 'hay' : ''} aria-label={t('Novedades')} onClick={p.onNovedades}>
+        <button id="btnNovedades" className={p.novedades ? 'hay' : ''} aria-label={t('Novedades')} onClick={p.onNovedades}>
           <Ico n="campana" />{p.novedades > 0 && <span className={`nov-badge ${p.menciones ? 'con-men' : ''}`}>{(p.menciones ? '@ ' : '') + (p.novedades > 99 ? '99+' : p.novedades)}</span>}
           <Pista t={t('Novedades')} d={p.novedades ? t('{n} {n|novedad|novedades} desde tu última visita', { n: p.novedades }) + (p.menciones ? (p.menciones === 1 ? t(' · te mencionaron una vez') : t(' · te mencionaron {n} veces', { n: p.menciones })) : '') : t('Sin cambios desde tu última visita')} />
         </button>
@@ -73,9 +78,9 @@ export function Cabecera(p: Props) {
           <Ico n="aviso" />{!!p.avisos && <span className={`nov-badge ${p.avisosMen ? 'con-men' : ''}`}>{(p.avisosMen ? '@ ' : '') + (p.avisos > 99 ? '99+' : p.avisos)}</span>}
           <Pista t={t('Avisos')} d={p.avisos ? t('{n} {n|aviso|avisos} sin ver', { n: p.avisos }) + (p.avisosMen ? t(' · te mencionan') : '') : t('Notas del equipo: vacaciones, guardias y recordatorios')} />
         </button>
-        <button onClick={p.onBitacora} aria-label={t('Bitácora')} disabled={!p.hayArchivo}><Ico n="reloj" /><Pista t={t('Bitácora')} d={t('Quién cambió qué y cuándo')} /></button>
-        <button onClick={p.onHitos} aria-label={t('Hitos')} disabled={!p.hayArchivo}><Ico n="bandera" /><Pista t={t('Hitos')} d={t('Fechas, avance y estado de los hitos y fases')} /></button>
-        <button onClick={p.onReporte} aria-label={t('Reporte')} disabled={!p.hayArchivo}><Ico n="grafica" /><Pista t={t('Reporte')} d={t('Avance del proyecto para ver, imprimir o descargar')} /></button>
+        <button onClick={p.onBitacora} aria-label={t('Bitácora')} disabled={!p.hayArchivo}><Ico n="reloj" /><Pista t={t('Bitácora')} d={sinProy ? t('Quién cambió qué y cuándo, en todos los proyectos') : t('Quién cambió qué y cuándo')} /></button>
+        <button onClick={p.onHitos} aria-label={t('Hitos')} disabled={!p.hayArchivo || sinProy}><Ico n="bandera" /><Pista t={t('Hitos')} d={sinProy ? t('En el Portafolio los hitos se ven en la línea de tiempo y el calendario; para editarlos abre el proyecto') : t('Fechas, avance y estado de los hitos y fases')} /></button>
+        <button onClick={p.onReporte} aria-label={t('Reporte')} disabled={!p.hayArchivo}><Ico n="grafica" /><Pista t={t('Reporte')} d={sinProy ? t('Avance de todos los proyectos juntos para ver, imprimir o descargar') : t('Avance del proyecto para ver, imprimir o descargar')} /></button>
         <button onClick={p.onManual} aria-label={t('Manual')}><Ico n="libro" /><Pista t={t('Manual')} d={t('Guía de uso con buscador')} /></button>
         <button className="btn-tema" aria-label={t('Tema')} onClick={() => p.onTema(SIG[p.tema])}>
           <Ico n={TEMAS[p.tema].ic} t={17} /><Pista t={t('Tema: {t}', { t: t(TEMAS[p.tema].t) })} d={t('{d}. Clic para cambiar a {t}', { d: t(TEMAS[p.tema].d), t: t(TEMAS[SIG[p.tema]].t) })} /></button>
@@ -84,11 +89,11 @@ export function Cabecera(p: Props) {
         <button className="btn-tema" aria-label={t('Pantalla completa')} aria-pressed={pantalla} onClick={alternarPantalla}>
           <Ico n={pantalla ? 'contraer' : 'expandir'} t={17} /><Pista t={t(pantalla ? 'Salir de pantalla completa' : 'Pantalla completa')} d={t(pantalla ? 'Tecla F o Esc' : 'Ocupa todo el monitor · tecla F')} /></button>
         <div className="menu-wrap" ref={raiz}>
-          <button aria-label={t('Más')} aria-haspopup="true" aria-expanded={menu} onClick={() => setMenu(m => !m)}><Ico n="puntos" /><Pista t={t('Más opciones')} d={t('Archivo nuevo, sprint, importar, exportar, respaldos y atajos')} /></button>
+          <button id="btnMas" aria-label={t('Más')} aria-haspopup="true" aria-expanded={menu} onClick={() => setMenu(m => !m)}><Ico n="puntos" /><Pista t={t('Más opciones')} d={t('Archivo nuevo, sprint, importar, exportar, respaldos y atajos')} /></button>
           {menu && (
             <div className="menu">
               {p.extras.map(x => <button key={x.titulo} onClick={() => { setMenu(false); x.onClick(); }}><span><b>{x.titulo}</b><span className="menu-desc">{x.desc}</span></span></button>)}
-              <div className="menu-pie">{NOMBRE_APP} · {t('versión')} {VERSION_TXT}</div>
+              <div className="menu-pie">{NOMBRE_APP} · {t('versión')} {VERSION_TXT} · {versionFecha(idioma)}</div>
             </div>
           )}
         </div>

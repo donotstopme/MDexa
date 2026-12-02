@@ -22,10 +22,10 @@ export function DialogoHitos({ doc, usuario, editando, onNuevo, onEditarHito, on
     onEditar(d => borrarHito(d, h.id, usuario)); aviso(t('Hito eliminado'));
   };
   return (
-    <Dialogo className="grande" onCerrar={onCerrar}>
+    <Dialogo id="dlgHitos" className="grande" onCerrar={onCerrar}>
       <div className="rep-barra">
         <strong><Ico n="bandera" t={18} /> {t('Hitos')} <span className="nd" style={{ fontWeight: 400 }}>· {t('{n} {n|hito|hitos}', { n: lista.length })}</span></strong>
-        <div className="barra">{editando && <button onClick={onNuevo}><Ico n="mas" /> {t('Nuevo hito')}</button>}<button className="prim" onClick={onCerrar}>{t('Cerrar')}</button></div>
+        <div className="barra">{editando && <button onClick={onNuevo}><Ico n="mas" /> {t('Nuevo hito')}</button>}<button className="prim" onClick={onCerrar}><Ico n="x" /> {t('Cerrar')}</button></div>
       </div>
       <div className="contenido">
         {!editando && <p className="nd">{t('Toma el archivo para crear o cambiar hitos.')}</p>}

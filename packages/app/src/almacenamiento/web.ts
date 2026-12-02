@@ -1,6 +1,7 @@
-import { tr } from '@mdexa/core';
+import { parseMD, tr } from '@mdexa/core';
 import type { Almacenamiento, ArchivoAbierto } from './tipos';
 import type { Local } from './local';
+import { manejadorDeRef } from './portafolios-web';
 
 const tiposMD = [{ description: 'Markdown', accept: { 'text/markdown': ['.md'] } }];
 
@@ -28,7 +29,7 @@ async function leer(h: Manejador): Promise<ArchivoAbierto> {
   return { nombre: f.name, texto: await f.text() };
 }
 
-function viaInput(): Promise<ArchivoAbierto | null> {
+export function viaInput(): Promise<ArchivoAbierto | null> {
   return new Promise(resolve => {
     const i = document.createElement('input');
     i.type = 'file'; i.accept = '.md,text/markdown';
@@ -60,11 +61,50 @@ export function crearAlmacenamientoWeb(local?: Local): Almacenamiento {
   const ultimo = async () => { try { return (await local?.get<Ultimo>('ultimo')) ?? null; } catch { return null; } };
   const recordar = async (file: Manejador, nombre: string) => { try { await local?.set('ultimo', { file, nombre }); } catch { /* no se pudo guardar: habrá que elegirlo otra vez */ } };
   const usar = async (h: Manejador) => { manejador = h; await buscarCarpeta(); return leer(h); };
+  /* Archivos recientes: misma clave y forma que el HTML de un solo archivo ('recientes' en IndexedDB `mdexa`) */
+  type Reciente = { name: string; handle: Manejador; abierto: string; proyecto?: string };
+  const leerRecientes = async () => { try { return (await local?.get<Reciente[]>('recientes')) ?? []; } catch { return []; } };
+  const guardarRecientes = async (r: Reciente[]) => { try { await local?.set('recientes', r); } catch { /* sin almacenamiento local */ } };
+  const registrar = async (h: Manejador, texto: string) => {
+    const otros: Reciente[] = [];
+    for (const r of await leerRecientes()) { try { if (!(await r.handle.isSameEntry?.(h))) otros.push(r); } catch { otros.push(r); } }
+    let proyecto = ''; try { proyecto = parseMD(texto).meta.proyecto || ''; } catch { /* sin nombre de proyecto */ }
+    await guardarRecientes([{ name: (h as Manejador & { name?: string }).name ?? '', handle: h, abierto: new Date().toISOString(), proyecto }, ...otros].slice(0, 12));
+  };
+  const conRecientes = w.showOpenFilePicker && local ? {
+    async recientes() {
+      const lista = await leerRecientes();
+      return Promise.all(lista.map(async r => ({ nombre: r.name, proyecto: r.proyecto || '', abierto: r.abierto, actual: await (async () => { try { return !!manejador && !!(await r.handle.isSameEntry?.(manejador)); } catch { return false; } })() })));
+    },
+    async abrirReciente(i: number) {
+      const r = (await leerRecientes())[i];
+      if (!r) return null;
+      let perm = await r.handle.queryPermission?.({ mode: 'read' });
+      if (perm !== 'granted') perm = await r.handle.requestPermission({ mode: 'read' });
+      if (perm !== 'granted') throw new Error(tr('No se dio permiso para leer el archivo.'));
+      const a = await usar(r.handle);
+      await recordar(r.handle, a.nombre); await registrar(r.handle, a.texto);
+      return a;
+    },
+    async quitarReciente(i: number) { const l = await leerRecientes(); l.splice(i, 1); await guardarRecientes(l); },
+    async limpiarRecientes() { await guardarRecientes([]); },
+  } : {};
   return {
+    ...conRecientes,
     async reabrirUltimo() {
       const u = await ultimo();
       if (!u || (await u.file.queryPermission?.({ mode: 'read' })) !== 'granted') return null;
       return usar(u.file);
+    },
+    async abrirRef(ref) {
+      if (!local) return null;
+      try {
+        const h = await manejadorDeRef(local, ref, true);
+        if (!h) return null;
+        const a = await usar(h as unknown as Manejador);
+        await recordar(h as unknown as Manejador, a.nombre);
+        return a;
+      } catch { return null; }
     },
     async pendiente() { return (await ultimo())?.nombre ?? null; },
     async abrirPendiente() {
@@ -82,7 +122,7 @@ export function crearAlmacenamientoWeb(local?: Local): Almacenamiento {
         throw e;
       }
       const a = await usar(manejador);
-      await recordar(manejador, a.nombre);
+      await recordar(manejador, a.nombre); await registrar(manejador, a.texto);
       return a;
     },
     async releer() { return manejador ? leer(manejador) : null; },

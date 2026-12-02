@@ -1,4 +1,4 @@
-import { NOMBRE_APP, PRIORIDADES, TAMANOS, type Idioma } from '@mdexa/core';
+import { NOMBRE_APP, PRIORIDADES, TAMANOS, VERSION_TXT, versionFecha, type Idioma } from '@mdexa/core';
 import { idiomaActual } from '../estado/idioma';
 import { IC } from './iconos';
 import { MANUAL_PLANTILLA } from './manualPlantilla';
@@ -19,6 +19,7 @@ export function manualHtml(idioma: Idioma = idiomaActual()): string {
   return (idioma === 'en' ? MANUAL_PLANTILLA_EN : MANUAL_PLANTILLA)
     // el nombre personalizado; la clave del encabezado del archivo no cambia
     .replace(/(?<!Versión de )MDexa/g, () => NOMBRE_APP)
+    .replace(/\{\{ver\}\}/g, VERSION_TXT).replace(/\{\{fecha\}\}/g, versionFecha(idioma))
     .replace(/\{\{ico:([a-z]+):(\d+)\}\}/g, (_m, n: string, t: string) => svgIco(n, +t))
     .replace(/\{\{pri:(\w+)\}\}/g, (_m, p: string) => badgePri(p))
     .replace(/\{\{tam:(\w+)\}\}/g, (_m, t: string) => badgeTam(t))

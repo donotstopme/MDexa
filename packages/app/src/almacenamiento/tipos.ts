@@ -5,9 +5,16 @@
 export interface ArchivoAbierto {
   nombre: string;
   texto: string;
+  /** (Copia local) Viene de la copia guardada en este navegador, que puede no ser la más reciente */
+  restaurado?: boolean;
 }
 
 export interface Almacenamiento {
+  /**
+   * Navegadores sin File System Access (Firefox, Safari): se edita una copia en memoria, sin candado ni escritura
+   * al archivo compartido; `escribir` sólo guarda la copia del navegador y la persona descarga el .md.
+   */
+  copiaLocal?: boolean;
   /** Pide al usuario un .md y devuelve su contenido (null si cancela) */
   abrir(): Promise<ArchivoAbierto | null>;
   /** Vuelve a leer el archivo abierto (null si no hay uno o no se puede releer) */
@@ -38,12 +45,20 @@ export interface Almacenamiento {
   /** Libera las URL creadas (al abrir otro archivo) */
   liberarImagenes(): void;
 
+  /** El proyecto del portafolio con ese `ref` pasa a ser EL archivo abierto (null si falta o no hay permiso; en el navegador, llamar desde un clic) */
+  abrirRef?(ref: string): Promise<ArchivoAbierto | null>;
   /** Reabre el último archivo al iniciar (en el navegador, sólo si aún tiene permiso para leerlo) */
   reabrirUltimo?(): Promise<ArchivoAbierto | null>;
   /** (Navegador) Nombre del último archivo, cuando hace falta un clic para volver a abrirlo */
   pendiente?(): Promise<string | null>;
   /** (Navegador) Pide permiso y abre el último archivo; debe llamarse desde un clic */
   abrirPendiente?(): Promise<ArchivoAbierto | null>;
+  /** (Navegador) Archivos abiertos antes en este navegador; si falta, «Abrir» va directo al selector del sistema */
+  recientes?(): Promise<{ nombre: string; proyecto: string; abierto: string; actual: boolean }[]>;
+  /** (Navegador) Abre el reciente `i` (pide permiso; llamar desde un clic) */
+  abrirReciente?(i: number): Promise<ArchivoAbierto | null>;
+  quitarReciente?(i: number): Promise<void>;
+  limpiarRecientes?(): Promise<void>;
   /** (Escritorio) Avisa cuando el archivo cambió en disco; devuelve la función para dejar de escuchar */
   alCambiar?(cb: () => void): () => void;
 }

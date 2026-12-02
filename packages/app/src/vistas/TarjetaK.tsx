@@ -7,19 +7,19 @@ import { CajaSel } from './Cajas';
 import { t } from '../estado/idioma';
 
 export interface PropsTarjeta {
-  a: Actividad; doc: Documento; tagNeg?: boolean; mostrarEstado?: boolean; rapidas?: boolean; arrastrable?: boolean; editable: boolean;
+  a: Actividad; doc: Documento; tagNeg?: boolean; mostrarEstado?: boolean; rapidas?: boolean; arrastrable?: boolean; editable: boolean; /** Portafolio: el clic abre el proyecto de la actividad */ abrible?: boolean;
   nov?: Novedades['porId'][number]; pals?: string[]; fav: boolean;
   onFav(): void; acc: Acciones; onAbrir(): void; onMover(id: number, e: Estado): void;
   onArrastrar?(id: number): void; onSoltar?(): void; sel?: Seleccion;
 }
 
 /** Tarjeta de actividad del Tablero y de Mis actividades (mismo marcado que el original) */
-export function TarjetaK({ a, doc, tagNeg = false, mostrarEstado = false, rapidas = false, arrastrable = false, editable, nov, pals = [], fav, onFav, acc, onAbrir, onMover, onArrastrar, onSoltar, sel }: PropsTarjeta) {
+export function TarjetaK({ a, doc, tagNeg = false, mostrarEstado = false, rapidas = false, arrastrable = false, editable, abrible = false, nov, pals = [], fav, onFav, acc, onAbrir, onMover, onArrastrar, onSoltar, sel }: PropsTarjeta) {
   const est = EST(a), c = colorEstado(est), venc = vencida(a);
-  const tip = `${a.actividad}${editable ? (arrastrable ? t('\n\nArrastra a otra columna para cambiar el estado · clic para editar') : t('\n\nClic para editar')) : ''}`;
+  const tip = `${a.actividad}${abrible && !editable ? t('\n\nClic para abrir su proyecto') : ''}${editable ? (arrastrable ? t('\n\nArrastra a otra columna para cambiar el estado · clic para editar') : t('\n\nClic para editar')) : ''}`;
   return (
     <article className={`k-tarjeta ${venc ? 'venc' : ''} ${editable ? 'arr' : ''} ${sel?.ids.has(a.id) ? 'seleccionada' : ''}`} data-id={a.id} draggable={arrastrable} style={{ '--k': `var(--c-${c})` } as React.CSSProperties} title={tip}
-      onClick={e => { if (editable && !(e.target as HTMLElement).closest('button')) onAbrir(); }}
+      onClick={e => { if ((editable || abrible) && !(e.target as HTMLElement).closest('button')) onAbrir(); }}
       onDragStart={e => { if (!arrastrable) return; e.dataTransfer.setData('text/plain', String(a.id)); e.dataTransfer.effectAllowed = 'move'; onArrastrar?.(a.id); }}
       onDragEnd={() => onSoltar?.()}>
       {nov && <div className="k-nov"><MarcaNov nov={nov} />{nov.tipo === 'cambio' && <span className="nd">{nov.campos.map(x => t(CAMPOS_NOV[x.k] ?? '')).join(', ')}</span>}</div>}

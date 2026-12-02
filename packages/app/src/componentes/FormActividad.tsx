@@ -13,13 +13,13 @@ export type Copia = Omit<Actividad, 'id'> & { de: number; negocioOrigen: string;
 export interface Preset { negocio?: string; responsable?: string; fin?: string; copia?: Copia }
 interface Props {
   doc: Documento; id: number | null; preset?: Preset; nNotas?: number;
-  onCerrar(): void; onGuardar(fn: (d: Documento) => Documento): void; onEliminar(id: number): void; onDuplicar?(id: number): void; onNotas(id: number): void; onImagenes(id: number): void; nImgs?: number; onHistorial(id: number): void;
+  onCerrar(): void; /** En el Portafolio devuelve una promesa: si resuelve false el guardado falló y el formulario sigue abierto con lo escrito */ onGuardar(fn: (d: Documento) => Documento): void | Promise<boolean>; onEliminar(id: number): void; onDuplicar?(id: number): void; /** Portafolio: pasar la actividad a otro proyecto */ onMover?(id: number): void; /** Portafolio: motivo por el que las imágenes no están disponibles aquí */ sinImagenes?: string; onNotas(id: number): void; onImagenes(id: number): void; nImgs?: number; onHistorial(id: number): void;
 }
 
 const separarLineas = (txt: string) => txt.split(/\r?\n/).map(l => l.replace(/^\s*(?:[-*•·]|\d+[.)])\s+/, '').trim()).filter(Boolean);
 
 /** Ventana de actividad: negocio y responsable son combos con alta libre (se elige uno existente o se escribe uno nuevo) */
-export function FormActividad({ doc, id, preset = {}, nNotas = 0, onCerrar, onGuardar, onEliminar, onNotas, onImagenes, nImgs = 0, onHistorial, onDuplicar }: Props) {
+export function FormActividad({ doc, id, preset = {}, nNotas = 0, onCerrar, onGuardar, onEliminar, onNotas, onImagenes, nImgs = 0, onHistorial, onDuplicar, onMover, sinImagenes }: Props) {
   useIdioma();
   const dlg = useRef<HTMLDialogElement>(null);
   const a = id ? doc.actividades.find(x => x.id === id) ?? null : null;
@@ -95,7 +95,7 @@ export function FormActividad({ doc, id, preset = {}, nNotas = 0, onCerrar, onGu
     const subsF = subs.map(x => ({ t: limpiaSub(x.t), ok: !!x.ok })).filter(x => x.t);
     const etqF = [...new Set([...etiquetas, ...leerEtqs(etqTxt)])];
     const comunes = { negocio, responsable: f.responsable.trim(), inicio: f.inicio, fin: f.fin, tamano: f.tamano, prioridad: f.prioridad, repite: f.repite };
-    onGuardar(d => {
+    const r = onGuardar(d => {
       let acts = [...d.actividades];
       textos.forEach((t, i) => {
         const datos: Partial<Actividad> = { ...comunes, ...(hito ? { hito } : {}), actividad: t, etiquetas: [...etqF], depende: [...depende], ...(subsF.length ? { subtareas: subsF.map(x => ({ ...x })) } : {}) };
@@ -104,10 +104,11 @@ export function FormActividad({ doc, id, preset = {}, nNotas = 0, onCerrar, onGu
       });
       return { ...d, actividades: acts };
     });
-    if (seguir) {
+    const terminar = () => { if (seguir) {
       setF(x => ({ ...x, actividad: '', inicio: '', fin: '', tamano: '', estado: 'Backlog', terminada: '', repite: '' }));
       setDepende([]); setSubs([]); setVarias(null); setCopia(undefined);
-    } else onCerrar();
+    } else onCerrar(); };
+    if (r && typeof r.then === 'function') void r.then(ok => { if (ok !== false) terminar(); }); else terminar();
   };
 
   const enter = (e: React.KeyboardEvent, fn: () => void) => { if ((e.key === 'Enter' && !e.ctrlKey && !e.metaKey) || e.key === ',') { e.preventDefault(); e.stopPropagation(); fn(); } };
@@ -154,7 +155,7 @@ export function FormActividad({ doc, id, preset = {}, nNotas = 0, onCerrar, onGu
                 onKeyDown={e => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); e.stopPropagation(); agregarSubs(subTxt); setSubTxt(''); } }}
                 onPaste={e => { const t = e.clipboardData.getData('text'); if (/\n/.test(t.trim())) { e.preventDefault(); agregarSubs(t); setSubTxt(''); } }} /></div>
             <label className="todo"><CampoTit ico="cadena">{tr('Depende de')}</CampoTit>
-              <div className="etq-input"><span>{depende.map((n, i) => { const d = doc.actividades.find(x => x.id === n); return (
+              <div className="etq-input" id="fDep"><span id="fDepChips">{depende.map((n, i) => { const d = doc.actividades.find(x => x.id === n); return (
                 <span key={n} className={`dep ${d && cerrada(d) ? 'ok' : 'bloq'}`} title={d ? `${nomCorto(d)} (${tr(EST(d))})` : ''}>#{n}{d ? ' ' + nomCorto(d).slice(0, 32) : ''}
                   <button type="button" className="etq-x" aria-label={tr('Quitar #{n}', { n })} onClick={() => setDepende(depende.filter((_, j) => j !== i))}>×</button></span>); })}</span>
                 <input list="listaActs" placeholder={tr('Escribe #número o el nombre de la actividad y presiona Enter')} autoComplete="off" value={depTxt} onChange={e => setDepTxt(e.target.value)}
@@ -162,7 +163,7 @@ export function FormActividad({ doc, id, preset = {}, nNotas = 0, onCerrar, onGu
                   onBlur={() => { if (/^#\d+ /.test(depTxt)) agregarDep(); }} /></div>
               <span className="nota-dep">{quienesDependen.length ? tr('De esta actividad dependen: {l}', { l: quienesDependen.map(x => '#' + x.id + ' ' + nomCorto(x)).join(', ') }) : ''}</span></label>
             <label className="todo"><CampoTit ico="etiqueta">{tr('Etiquetas')}</CampoTit>
-              <div className="etq-input"><span>{etiquetas.map((t, i) => (
+              <div className="etq-input" id="fEtq"><span id="fEtqChips">{etiquetas.map((t, i) => (
                 <span key={t} className={`etq etq-${colorEtq(t, doc.coloresEtq)}`}>{t}<button type="button" className="etq-x" aria-label={tr('Quitar {t}', { t })} onClick={() => setEtiquetas(etiquetas.filter((_, j) => j !== i))}>×</button></span>))}</span>
                 <input list="listaEtq" placeholder={tr('Escribe una etiqueta y presiona Enter')} autoComplete="off" value={etqTxt} onChange={e => setEtqTxt(e.target.value)}
                   onKeyDown={e => { if ((e.key === 'Enter' && !e.ctrlKey && !e.metaKey) || e.key === ',') { e.preventDefault(); e.stopPropagation(); agregarEtq(); } else if (e.key === 'Backspace' && !etqTxt && etiquetas.length) setEtiquetas(etiquetas.slice(0, -1)); }}
@@ -174,8 +175,9 @@ export function FormActividad({ doc, id, preset = {}, nNotas = 0, onCerrar, onGu
               {a && <button type="button" className="peligro solo" title={tr('Eliminar')} aria-label={tr('Eliminar')} onClick={() => onEliminar(a.id)}><Ico n="basura" /></button>}
               {a && <button type="button" id="btnDuplicarForm" onClick={pedirCopia}><Ico n="copiar" /> {tr('Duplicar')}</button>}
               {a && <button type="button" onClick={() => onNotas(a.id)}><Ico n="nota" /> {nNotas ? tr('Notas ({n})', { n: nNotas }) : tr('Notas')}</button>}
-              {a && <button type="button" onClick={() => onImagenes(a.id)}><Ico n="imagen" /> {nImgs ? tr('Imágenes ({n})', { n: nImgs }) : tr('Imágenes')}</button>}
+              {a && <button type="button" disabled={!!sinImagenes} title={sinImagenes || undefined} onClick={() => onImagenes(a.id)}><Ico n="imagen" /> {nImgs ? tr('Imágenes ({n})', { n: nImgs }) : tr('Imágenes')}</button>}
               {a && <button type="button" onClick={() => onHistorial(a.id)}><Ico n="reloj" /> {tr('Historial')}</button>}
+              {a && onMover && <button type="button" id="btnMoverForm" onClick={() => onMover(a.id)}><Ico n="portafolio" /> {tr('Mover a proyecto…')}</button>}
             </div>
             <div className="barra">
               <button type="button" onClick={onCerrar}><Ico n="x" /> {tr('Cancelar')}</button>
@@ -190,7 +192,7 @@ export function FormActividad({ doc, id, preset = {}, nNotas = 0, onCerrar, onGu
         <datalist id="listaActs">{otras.map(x => <option key={x.id} value={`#${x.id} ${nomCorto(x).slice(0, 60)}`} />)}</datalist>
       </dialog>
       {varias && (
-        <dialog ref={el => { if (el && !el.open) el.showModal(); }} onClose={() => setVarias(null)}>
+        <dialog id="dlgVar" ref={el => { if (el && !el.open) el.showModal(); }} onClose={() => setVarias(null)}>
           <h2>{tr('El texto tiene {n} líneas', { n: varias.lineas.length })}</h2>
           <p>{a ? tr('¿Es una sola actividad, o quieres dividirla? La primera línea reemplaza a la actividad que editas y el resto se agregan nuevas') : tr('¿Es una sola actividad con varias líneas, o son varias actividades?')} ({tr('negocio: {n}', { n: f.negocio.trim() })}{f.responsable.trim() ? ', ' + tr('responsable: {n}', { n: f.responsable.trim() }) : ''}).</p>
           <ol>{varias.lineas.map((l, i) => <li key={i}>{l}</li>)}</ol>

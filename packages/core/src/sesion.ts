@@ -167,10 +167,13 @@ export function conMeta(d: Documento, r: { proyecto: string; inicio: string; fin
 /** ¿Se pueden escribir notas, subtareas o cambios sueltos ahora? (con el archivo tomado, o libre si nadie lo edita) */
 export function estadoEscritura(x: {
   hayArchivo: boolean; masNuevo: boolean; modo: 'lectura' | 'edicion'; puedeEscribir: boolean; candado: Candado | null; usuario: string; versionTxt?: string; ahora?: number;
+  /** Navegador sin File System Access: las notas van a la copia en memoria, sin candado */
+  copiaLocal?: boolean;
 }): { ok: boolean; msg: string } {
   if (!x.hayArchivo) return { ok: false, msg: tr('Abre un archivo primero.') };
   if (x.masNuevo) return { ok: false, msg: tr('El archivo es de una versión más nueva de MDexa{v}; actualiza tu HTML para agregar notas.', { v: x.versionTxt ? ` (v${x.versionTxt})` : '' }) };
   if (x.modo === 'edicion') return { ok: true, msg: tr('Se guarda en el archivo al momento.') };
+  if (x.copiaLocal) return { ok: true, msg: tr('Se guarda en la copia de este navegador; usa "Más → Descargar copia .md" para compartirla.') };
   if (!x.puedeEscribir) return { ok: false, msg: tr('Este navegador no puede escribir el archivo compartido; usa Chrome o Edge.') };
   const c = x.candado;
   if (c && c.usuario !== x.usuario && candadoVigente(c, x.ahora ?? Date.now(), TTL_CANDADO)) return { ok: false, msg: tr('{u} está editando el archivo; podrás agregar notas cuando lo suelte.', { u: c.usuario }) };

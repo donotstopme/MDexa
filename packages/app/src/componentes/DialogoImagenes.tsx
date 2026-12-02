@@ -40,7 +40,7 @@ export function DialogoImagenes({ doc, id, archivo, almacen, escritura, onAgrega
 
   return (
     <>
-      <Dialogo onCerrar={onCerrar}>
+      <Dialogo id="dlgImg" onCerrar={onCerrar}>
         <h2><Ico n="imagen" t={20} /> {nomCorto(a)}</h2>
         <p>{negocioDe(a)} · <span className={`es-${colorEstado(est)}`}>{t(est)}</span> · {t('{n} {n|imagen|imágenes}', { n: lista.length })} · {tx('se guardan en la carpeta {c} junto al archivo', { c: <code>{carpetaImagenes(archivo)}</code> })}</p>
         {(!disponible || !acceso) && (
@@ -70,7 +70,7 @@ export function DialogoImagenes({ doc, id, archivo, almacen, escritura, onAgrega
         <input ref={entrada} type="file" accept="image/*" multiple hidden onChange={e => { void agregar([...(e.target.files ?? [])]); e.target.value = ''; }} />
         <div className="pie">
           <span className="ayuda"><Ico n={escritura.ok ? 'check' : 'candado'} t={13} /> {idiomaActual() === 'en' ? escritura.msg.replace(/\bnotes\b/g, 'images').replace(/\bnote\b/g, 'image') : escritura.ok ? escritura.msg.replace('nota', 'imagen') : escritura.msg.replace(/notas/g, 'imágenes')}</span>
-          <div className="barra"><button type="button" onClick={onCerrar}>{t('Cerrar')}</button></div>
+          <div className="barra"><button type="button" onClick={onCerrar}><Ico n="x" /> {t('Cerrar')}</button></div>
         </div>
       </Dialogo>
       {visor !== null && lista[visor] && <Visor lista={lista} i={visor} urls={urls} onI={setVisor} onCerrar={() => setVisor(null)} />}
@@ -81,9 +81,9 @@ export function DialogoImagenes({ doc, id, archivo, almacen, escritura, onAgrega
 function Visor({ lista, i, urls, onI, onCerrar }: { lista: Imagen[]; i: number; urls: Record<string, string | null>; onI(i: number): void; onCerrar(): void }) {
   const x = lista[i], u = urls[x.archivo], n = lista.length, ir = (d: number) => onI((i + d + n) % n);
   return (
-    <Dialogo className="visor" onCerrar={onCerrar}>
+    <Dialogo id="dlgVisor" className="visor" onCerrar={onCerrar}>
       <div onKeyDown={e => { if (e.key === 'ArrowLeft') ir(-1); if (e.key === 'ArrowRight') ir(1); }} onClick={e => { if (e.target === e.currentTarget) onCerrar(); }} tabIndex={-1} ref={el => el?.focus()}>
-        <img src={u || ''} alt={x.nombre} />
+        <img id="visorImg" src={u || ''} alt={x.nombre} />
         <div className="visor-pie"><span>{x.nombre} · {x.autor} · {fmtHora(x.fecha)}{n > 1 ? ' · ' + t('{i} de {n}', { i: i + 1, n }) : ''}</span>
           <div className="barra">
             {n > 1 && <><button type="button" title={t('Anterior (←)')} aria-label={t('Anterior')} onClick={() => ir(-1)}>‹</button><button type="button" title={t('Siguiente (→)')} aria-label={t('Siguiente')} onClick={() => ir(1)}>›</button></>}

@@ -37,7 +37,7 @@ export function DialogoReporte({ doc, usuario, archivo, onSemanal, onCerrar }: {
     setTimeout(() => { w.focus(); w.print(); }, 400);
   };
   return (
-    <Dialogo className="grande" onCerrar={onCerrar}>
+    <Dialogo id="dlgRep" className="grande" onCerrar={onCerrar}>
       <div className="rep-barra">
         <strong><Ico n="grafica" t={18} /> {t('Reporte')}</strong>
         <div className="barra">
@@ -45,7 +45,7 @@ export function DialogoReporte({ doc, usuario, archivo, onSemanal, onCerrar }: {
           <button onClick={imprimir}><Ico n="impresora" /> {t('Imprimir / PDF')}</button>
           <button onClick={() => descargar(nombreReporte(doc, 'html'), documentoReporte(doc, usuario, archivo), 'text/html')}><Ico n="descargar" /> {t('Descargar .html')}</button>
           <button onClick={() => descargar(nombreReporte(doc, 'md'), reporteMd(doc, x, { usuario, nombreApp: NOMBRE_APP, version: VERSION_TXT }), 'text/markdown')}><Ico n="descargar" /> {t('Descargar .md')}</button>
-          <button className="prim" onClick={onCerrar}>{t('Cerrar')}</button>
+          <button className="prim" onClick={onCerrar}><Ico n="x" /> {t('Cerrar')}</button>
         </div>
       </div>
       <div className="contenido rep"><ReporteContenido doc={doc} x={x} usuario={usuario} archivo={archivo} /></div>

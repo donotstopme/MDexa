@@ -36,7 +36,7 @@ export function PopSubtareas({ doc, id, ancla, escritura, editando, onCambiar, o
 
   return (
     <PopFlotante ancla={ancla} className="etq-pop sub-pop" onCerrar={onCerrar} etiqueta="Subtareas">
-      <div className="etq-pop-cab sub-cab"><span>{tr('Subtareas de #{id}', { id: a.id })} {nomCorto(a).slice(0, 40)}</span><span>{n ? `${h}/${n}` : ''}</span></div>
+      <div className="etq-pop-cab sub-cab"><span id="subTitulo">{tr('Subtareas de #{id}', { id: a.id })} {nomCorto(a).slice(0, 40)}</span><span id="subAv">{n ? `${h}/${n}` : ''}</span></div>
       <div className="sub-bar grande"><i style={{ width: n ? `${Math.round(h / n * 100)}%` : 0 }} /></div>
       <div className="sub-lista">
         {l.length ? l.map((x, i) => (

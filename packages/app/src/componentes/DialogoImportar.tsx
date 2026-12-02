@@ -31,13 +31,13 @@ export function DialogoImportar({ doc, editando, onImportar, onCerrar }: { doc: 
   const descargarPlantilla = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([PLANTILLA_CSV], { type: 'text/csv' })); a.download = 'plantilla-actividades.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
 
   return (
-    <Dialogo className="grande" onCerrar={onCerrar}>
-      <div className="rep-barra"><strong><Ico n="subir" t={18} /> {t('Importar actividades')}</strong><div className="barra"><button onClick={descargarPlantilla}>{t('Descargar plantilla')}</button><button onClick={onCerrar}>{t('Cerrar')}</button></div></div>
-      <div className="contenido">
+    <Dialogo id="dlgImp" className="grande" onCerrar={onCerrar}>
+      <div className="rep-barra"><strong><Ico n="subir" t={18} /> {t('Importar actividades')}</strong><div className="barra"><button onClick={descargarPlantilla}><Ico n="descargar" /> {t('Descargar plantilla')}</button><button onClick={onCerrar}><Ico n="x" /> {t('Cerrar')}</button></div></div>
+      <div className="contenido" id="impCont">
         <div className="imp-origen">
           <div className="imp-op"><b>{t('1. Elige el archivo')}</b>
             <p className="nd">{tx('Un {c} guardado desde Excel (Archivo → Guardar como → CSV UTF-8). Se aceptan comas, punto y coma o tabuladores.', { c: <code>.csv</code> })}</p>
-            <button className="prim" onClick={() => archivo.current?.click()}>{t('Elegir archivo .csv')}</button>
+            <button className="prim" onClick={() => archivo.current?.click()}><Ico n="archivo" /> {t('Elegir archivo .csv')}</button>
             <input ref={archivo} type="file" accept=".csv,.txt,text/csv" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void elegir(f); e.target.value = ''; }} />
             <span className="nd"> {nombre}</span></div>
           <div className="imp-o">{t('o')}</div>
@@ -80,7 +80,7 @@ export function DialogoImportar({ doc, editando, onImportar, onCerrar }: { doc: 
       {filas && (
         <div className="rep-barra imp-pie">
           <span className="nd">{mapa.actividad == null ? t('Elige qué columna tiene la actividad.') : editando ? t('Se guardará en el archivo al momento.') : t('Al importar se tomará el archivo para editarlo.')}</span>
-          <div className="barra"><button onClick={onCerrar}>{t('Cancelar')}</button>
+          <div className="barra"><button onClick={onCerrar}><Ico n="x" /> {t('Cancelar')}</button>
             <button className="prim" disabled={!n || mapa.actividad == null} onClick={() => onImportar(previa, mapa)}><Ico n="subir" /> {n ? t('Importar {n} {n|actividad|actividades}', { n }) : t('Importar')}</button></div>
         </div>
       )}

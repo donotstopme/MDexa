@@ -1,7 +1,8 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstructorOptions } from 'electron';
 import { watch, promises as fs, type FSWatcher } from 'node:fs';
 import * as path from 'node:path';
-import { escrituraAtomica, guardarDato, leerDato, leerMarca, nombreSeguro, rutaImagenSegura } from './archivos';
+import { randomUUID } from 'node:crypto';
+import { cargarRegistro, escrituraAtomica, fechasModificacion, guardarDato, guardarRegistro, leerDato, leerMarca, leerOrigen, leerRef, escribirRef, nombreSeguro, publico, registrar, rutaImagenSegura, rutaDeRef, type OrigenRegistro } from './archivos';
 
 const esMac = process.platform === 'darwin', esDev = !app.isPackaged && !!process.env.MDEXA_DEV_URL;
 const carpetaDatos = () => path.join(app.getPath('userData'), 'datos');
@@ -12,6 +13,12 @@ const rutaVentana = () => path.join(app.getPath('userData'), 'ventana.json');
 let archivoActual: string | null = null;
 let ventana: BrowserWindow | null = null;
 let vigilante: FSWatcher | null = null, temporizador: NodeJS.Timeout | null = null;
+
+// Portafolio: id opaco -> ruta, sólo en este proceso (la página nunca ve rutas)
+const rutaRegistro = () => path.join(app.getPath('userData'), 'portafolio-origenes.json');
+let registro: OrigenRegistro[] | null = null;
+const origenes = async () => (registro ??= await cargarRegistro(rutaRegistro()));
+const nuevoOrigen = async (tipo: 'archivo' | 'carpeta', ruta: string) => { const r = await origenes(), o = registrar(r, tipo, ruta, randomUUID); await guardarRegistro(rutaRegistro(), r).catch(() => {}); return publico(o); };
 
 const filtros = [{ name: 'Markdown', extensions: ['md'] }];
 const leer = async (ruta: string) => ({ nombre: path.basename(ruta), texto: await fs.readFile(ruta, 'utf8') });
@@ -78,6 +85,29 @@ function registrarIpc() {
     const abs = archivoActual && typeof ruta === 'string' ? rutaImagenSegura(archivoActual, ruta) : null;
     if (abs) await fs.rm(abs, { force: true });
   });
+  ipcMain.handle('portafolio:archivos', async () => {
+    const r = await dialog.showOpenDialog(ventana!, { title: 'Agregar archivos al portafolio', properties: ['openFile', 'multiSelections'], filters: filtros });
+    if (r.canceled || !r.filePaths.length) return null;
+    const out = []; for (const f of r.filePaths) out.push(await nuevoOrigen('archivo', f));
+    return out;
+  });
+  ipcMain.handle('portafolio:carpeta', async () => {
+    const r = await dialog.showOpenDialog(ventana!, { title: 'Agregar carpeta al portafolio', properties: ['openDirectory'] });
+    return r.canceled || !r.filePaths[0] ? null : nuevoOrigen('carpeta', r.filePaths[0]);
+  });
+  ipcMain.handle('portafolio:quitar', async (_e, id: unknown) => {
+    const r = await origenes(), i = r.findIndex(o => o.id === id);
+    if (i >= 0) { r.splice(i, 1); await guardarRegistro(rutaRegistro(), r).catch(() => {}); }
+  });
+  ipcMain.handle('portafolio:leer', async (_e, id: unknown) => leerOrigen((await origenes()).find(o => o.id === id)));
+  ipcMain.handle('portafolio:modificados', async (_e, refs: unknown) => fechasModificacion(await origenes(), refs));
+  ipcMain.handle('portafolio:abrir', async (_e, ref: unknown) => {
+    const ruta = rutaDeRef(await origenes(), ref);
+    if (!ruta) return null;
+    try { const a = await leer(ruta); await fijarArchivo(ruta); return a; } catch { return null; }
+  });
+  ipcMain.handle('portafolio:releer', async (_e, ref: unknown) => leerRef(await origenes(), ref));
+  ipcMain.handle('portafolio:escribir', async (_e, ref: unknown, texto: unknown) => escribirRef(await origenes(), ref, texto));
   ipcMain.handle('marca:leer', () => leerMarca(archivoActual));
   ipcMain.handle('dato:leer', (_e, clave: unknown) => (typeof clave === 'string' ? leerDato(carpetaDatos(), clave) : undefined));
   ipcMain.handle('dato:guardar', (_e, clave: unknown, valor: unknown) => { if (typeof clave === 'string') return guardarDato(carpetaDatos(), clave, valor); });

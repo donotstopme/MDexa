@@ -27,14 +27,14 @@ export function DialogoSemanal({ doc, archivo, aviso, onCerrar }: { doc: Documen
     location.href = `mailto:?subject=${encodeURIComponent(texto.titulo)}&body=${encodeURIComponent(cuerpo)}`;
   };
   return (
-    <Dialogo className="grande" onCerrar={onCerrar}>
+    <Dialogo id="dlgSem" className="grande" onCerrar={onCerrar}>
       <div className="rep-barra">
         <strong><Ico n="correo" t={18} /> {t('Reporte semanal')}</strong>
         <div className="barra">
           <select style={{ width: 'auto' }} value={cual} onChange={e => setCual(+e.target.value)}><option value={0}>{t('Esta semana')}</option><option value={-1}>{t('Semana pasada')}</option></select>
           <button className="prim" onClick={() => void copiar()}><Ico n="copiar" /> {t('Copiar para correo')}</button>
           <button onClick={correo}><Ico n="correo" /> {t('Abrir en el correo')}</button>
-          <button onClick={onCerrar}>{t('Cerrar')}</button>
+          <button onClick={onCerrar}><Ico n="x" /> {t('Cerrar')}</button>
         </div>
       </div>
       <div className="contenido"><div className="sem-hoja" ref={hoja} dangerouslySetInnerHTML={{ __html: html.cuerpo }} /></div>

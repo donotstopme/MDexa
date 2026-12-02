@@ -14,6 +14,12 @@ function apiFalsa() {
     crear: async (n, t) => { est.texto = t; est.nombre = n; return n; },
     imagen: { guardar: async (r, d) => { est.imgs.set(r, d); }, leer: async r => est.imgs.get(r) ?? null, borrar: async r => { est.imgs.delete(r); } },
     dato: { leer: async k => est.datos.get(k), guardar: async (k, v) => { est.datos.set(k, v); } },
+    portafolio: {
+      agregarArchivos: async () => null, agregarCarpeta: async () => null, quitar: async () => {},
+      leer: async () => ({ estado: 'falta' as const, proyectos: [] }), modificados: async () => ({}),
+      releer: async () => null, escribir: async () => {},
+      abrir: async ref => { if (ref !== 'ok') return null; est.abierto = true; return { nombre: 'q.md', texto: '# Q\n' }; },
+    },
     marca: async () => ({ config: null, logo: null }),
     alCambiarArchivo: cb => { est.cb = cb; return () => { est.cb = null; }; },
   };
@@ -21,6 +27,11 @@ function apiFalsa() {
 }
 
 describe('almacenamiento de escritorio', () => {
+  it('abrirRef deja el proyecto del portafolio como archivo abierto', async () => {
+    const { api } = apiFalsa(), a = crearAlmacenamientoEscritorio(api);
+    expect(await a.abrirRef!('malo')).toBeNull(); expect(a.puedeEscribir()).toBe(false);
+    expect(await a.abrirRef!('ok')).toEqual({ nombre: 'q.md', texto: '# Q\n' }); expect(a.puedeEscribir()).toBe(true);
+  });
   it('no puede escribir ni leer hasta abrir un archivo', async () => {
     const { api } = apiFalsa(), a = crearAlmacenamientoEscritorio(api);
     expect(a.puedeEscribir()).toBe(false); expect(await a.releer()).toBeNull(); expect(await a.permisoEscritura()).toBe(false); expect(a.imagenesDisponibles()).toBe(false);

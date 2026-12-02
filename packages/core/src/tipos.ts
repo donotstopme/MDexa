@@ -53,6 +53,8 @@ export interface EntradaBit {
   accion: string;
   campos: CampoBit[];
   detalle: string;
+  /** Sólo en el documento fusionado del Portafolio: de qué proyecto viene (nunca se guarda en el .md) */
+  proyecto?: string;
 }
 
 /** Todo lo que vive en el .md */

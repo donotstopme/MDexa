@@ -18,7 +18,7 @@ export interface PropsTablero {
   sel?: Seleccion;
   renombrar?(g: string): void;
   doc: Documento; bloques: Bloque[]; texto: string; agrupar: Agrupar; ocultaBacklog: boolean; edicion?: Edicion; novIds?: Novedades['porId'];
-  colapsados: Set<string>; onGrupo(g: string): void; favs: Set<number>; onFav(id: number): void; acc: Acciones; onEditar(id: number): void;
+  colapsados: Set<string>; onGrupo(g: string): void; favs: Set<number>; onFav(id: number): void; acc: Acciones; onEditar(id: number): void; /** Portafolio: el clic en una tarjeta abre su proyecto */ abrirProyecto?: boolean;
   aviso?(m: string): void; msgVacio: string; icono(b: Bloque): React.ReactNode;
 }
 
@@ -54,12 +54,12 @@ export function Tablero(p: PropsTablero) {
     edicion?.editar(d => ({ ...d, actividades: d.actividades.map(x => (x.id === id ? r.a : x)) }));
   };
   const tarjeta = (a: Actividad, tagNeg: boolean) => (
-    <TarjetaK key={a.id} a={a} doc={doc} tagNeg={tagNeg} editable={ed} arrastrable={ed} pals={pals} nov={p.novIds?.[a.id]} fav={p.favs.has(a.id)}
+    <TarjetaK key={a.id} a={a} doc={doc} tagNeg={tagNeg} editable={ed} abrible={!ed && !!p.abrirProyecto} arrastrable={ed} pals={pals} nov={p.novIds?.[a.id]} fav={p.favs.has(a.id)}
       onFav={() => p.onFav(a.id)} acc={p.acc} onAbrir={() => p.onEditar(a.id)} onMover={mover} sel={p.sel} onArrastrar={setArr} onSoltar={() => { setArr(null); setSobre(''); }} />
   );
 
   return (
-    <div className={`kanban ${ed ? 'editable' : ''} ${arr !== null ? 'soltando' : ''}`} style={{ '--kcols': COLS.length } as React.CSSProperties}>
+    <div id="kanban" className={`kanban ${ed ? 'editable' : ''} ${arr !== null ? 'soltando' : ''}`} style={{ '--kcols': COLS.length } as React.CSSProperties}>
       <div className="k-cab">{COLS.map(e => <div key={e} className="k-col-cab" style={{ '--k': `var(--c-${colorEstado(e)})` } as React.CSSProperties}><i /><span className={`es-${colorEstado(e)}`}>{t(e)}</span><b>{tot(e)}</b></div>)}</div>
       {p.bloques.map(b => {
         const cerrado = b.g !== null && p.colapsados.has(b.g), fav = b.g === '__fav', m = metaGrupo(b.items);

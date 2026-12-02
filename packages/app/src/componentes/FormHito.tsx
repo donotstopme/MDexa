@@ -35,7 +35,7 @@ export function FormHito({ doc, id, usuario, onGuardar, aviso, onCerrar }: {
     aviso(`${h ? t('Hito guardado') : t('Hito creado')} · ${t('{n} {n|actividad|actividades}', { n: sel.size })}`); onCerrar();
   };
   return (
-    <Dialogo onCerrar={onCerrar}>
+    <Dialogo id="dlgHito" onCerrar={onCerrar}>
       <form noValidate onSubmit={guardar} id="formHito">
         <h2><Ico n="bandera" t={20} /> {h ? t('Editar hito') : t('Nuevo hito')}</h2>
         <div className="grid">

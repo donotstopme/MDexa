@@ -18,7 +18,15 @@ export const ponerNombreApp = (v: unknown): void => { NOMBRE_APP = limpiaMarca(v
 export const VERSION_MDEXA = 19;
 /** Con la que se guardan los archivos sin hitos, para que las versiones anteriores puedan seguir editándolos */
 export const VERSION_SIN_HITOS = 18;
-export const VERSION_TXT = '1.39.0';
+export const VERSION_TXT = '1.40.0';
+/** Fecha de esta versión («d mmm aaaa» en español), la que se ve junto a la versión en el menú Más y en el manual */
+export const VERSION_FECHA = '2 dic 2026';
+/** La fecha de la versión en el idioma pedido (en inglés, «Dec 1, 2026») */
+export function versionFecha(idioma: 'es' | 'en'): string {
+  if (idioma !== 'en') return VERSION_FECHA;
+  const m = VERSION_FECHA.match(/^(\d+) (\w{3}) (\d{4})$/), i = m ? ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'].indexOf(m[2]!) : -1;
+  return !m || i < 0 ? VERSION_FECHA : new Date(+m[3]!, i, +m[1]!).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
 export const SIN_HITO = 'Sin hito';
 
 export const SIN_NEGOCIO = 'Sin negocio';
@@ -84,6 +92,7 @@ export const ACCIONES_BIT: Record<string, { ic: string; c: string; t: string }> 
   'creó': { ic: 'mas', c: 'verde', get t() { return tr('Creó'); } }, 'cambió': { ic: 'lapiz', c: 'amar', get t() { return tr('Cambió'); } }, 'eliminó': { ic: 'basura', c: 'rojo', get t() { return tr('Eliminó'); } },
   'meta': { ic: 'bandera', c: 'azul', get t() { return tr('Cambió la meta'); } }, 'restauró': { ic: 'reloj', c: 'azul', get t() { return tr('Restauró un respaldo'); } }, 'sprint': { ic: 'nuevo', c: 'azul', get t() { return tr('Creó el sprint'); } },
   'recuperó': { ic: 'reloj', c: 'verde', get t() { return tr('Recuperó'); } }, 'imagen': { ic: 'imagen', c: 'azul', get t() { return tr('Imagen'); } }, 'hito': { ic: 'bandera', c: 'azul', get t() { return tr('Hito'); } }, 'aviso': { ic: 'aviso', c: 'azul', get t() { return tr('Aviso'); } },
+  'movió': { ic: 'portafolio', c: 'azul', get t() { return tr('Movió'); } },
 };
 
 export const ORDEN_TAMANOS = Object.keys(TAMANOS);

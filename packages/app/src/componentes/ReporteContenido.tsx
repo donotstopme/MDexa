@@ -71,7 +71,7 @@ export function ReporteContenido({ doc, x, usuario, archivo, ahora = new Date() 
         <TablaResumen titulo="Avance por responsable" lista={x.porResp} col="Responsable" />
         <TablaResumen titulo="Avance por negocio" lista={x.porNeg} col="Negocio" />
         <h2>{t('Tamaño y esfuerzo')}</h2>
-        <p className="sub" style={{ margin: '0 0 8px' }}>Horas máximas estimadas según el tamaño (XS 1 h, S 4 h, M 8 h, L 16 h, XL 40 h). No incluye las de Backlog ni las canceladas. Total: <b>{x.horasTotal} h</b> · terminadas: <b>{x.horasHechas} h</b> · por hacer: <b>{x.horasTotal - x.horasHechas} h</b>.</p>
+        <p className="sub" style={{ margin: '0 0 8px' }}>{t('Horas máximas estimadas según el tamaño (XS 1 h, S 4 h, M 8 h, L 16 h, XL 40 h). No incluye las de Backlog ni las canceladas.')} {t('Total')}: <b>{x.horasTotal} h</b> · terminadas: <b>{x.horasHechas} h</b> · por hacer: <b>{x.horasTotal - x.horasHechas} h</b>.</p>
         <div className="scroll"><table><thead><tr><th>{t('Tamaño')}</th><th>{t('Significa')}</th><th className="num">{t('Actividades')}</th><th className="num">{t('Terminadas')}</th><th className="num">{t('Horas máx.')}</th></tr></thead><tbody>
           {x.porTam.filter(r => r.total).map(r => (
             <tr key={r.t}><td>{r.t ? <TamBadge t={r.t as keyof typeof TAMANOS} /> : <span className="t-mut">{t('Sin tamaño')}</span>}</td><td>{r.t ? t(TAMANOS[r.t as keyof typeof TAMANOS].txt) : t('No se estimó')}</td>

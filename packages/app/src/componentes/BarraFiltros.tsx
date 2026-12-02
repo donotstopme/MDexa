@@ -45,8 +45,10 @@ function Columnas({ ui }: { ui: UI }) {
   );
 }
 
-export function BarraFiltros({ doc, ui, personas, persona, editando, nBacklog, onNueva, onPresentar }: {
-  doc: Documento; ui: UI; personas: string[]; persona: string; editando: boolean; nBacklog: number; onNueva(): void; onPresentar(): void;
+export function BarraFiltros({ doc, ui, personas, persona, editando, nBacklog, onNueva, onPresentar, resumen }: {
+  doc: Documento; ui: UI; personas: string[]; persona: string; editando: boolean; nBacklog: number; onNueva(): void; onPresentar?(): void;
+  /** Portafolio: pestaña «Resumen» antes de las seis vistas; con ella activa sólo se ven las pestañas */
+  resumen?: { activo: boolean; onResumen(): void; onVista(): void };
 }) {
   const f = ui.filtros, v = ui.vista, acts = doc.actividades;
   const negs = unicos(acts.map(a => a.negocio)), resp = unicos(acts.map(a => a.responsable)), etiquetas = todasEtq(acts);
@@ -56,11 +58,14 @@ export function BarraFiltros({ doc, ui, personas, persona, editando, nBacklog, o
       <div className="f-sec">
         <div className="f-linea">
           <div className="seg" role="tablist">
+            {resumen && <button role="tab" aria-label={t('Resumen')} aria-selected={resumen.activo} className={resumen.activo ? 'on' : ''} title={t('Una tarjeta por proyecto (tecla 0)')} onClick={resumen.onResumen}>
+              <Ico n="portafolio" /><span>{t('Resumen')}</span></button>}
             {(Object.keys(VISTAS) as Vista[]).map((k, i) => (
-              <button key={k} role="tab" aria-label={t(VISTAS[k])} aria-selected={v === k} className={v === k ? 'on' : ''} title={t('{v} (tecla {n})', { v: t(TIT_VISTA[k]), n: i + 1 })} onClick={() => ui.setVista(k)}>
+              <button key={k} role="tab" aria-label={t(VISTAS[k])} aria-selected={v === k && !resumen?.activo} className={v === k && !resumen?.activo ? 'on' : ''} title={t('{v} (tecla {n})', { v: t(TIT_VISTA[k]), n: i + 1 })} onClick={() => { ui.setVista(k); resumen?.onVista(); }}>
                 <Ico n={ICO_VISTA[k]} /><span>{t(VISTAS[k])}</span></button>
             ))}
           </div>
+          {resumen?.activo ? null : <>
           <div className="buscar"><Ico n="buscar" />
             <input placeholder={t('Buscar…  ( / )')} value={f.texto} onChange={e => ui.setFiltros({ texto: e.target.value })}
               title={t('Busca en el nombre, negocio, responsable, etiquetas, subtareas, notas y #número. Varias palabras: deben estar todas.')} /></div>
@@ -71,16 +76,17 @@ export function BarraFiltros({ doc, ui, personas, persona, editando, nBacklog, o
           <label className="check" title={t('Mostrar u ocultar las actividades en Backlog')}>
             <input type="checkbox" checked={f.verBacklog} onChange={e => ui.setFiltros({ verBacklog: e.target.checked })} /> <span>{t('Backlog')}{nBacklog ? ` (${nBacklog})` : ''}</span></label>
           {v === 'lista' && <Columnas ui={ui} />}
-          <button type="button" className="f-ico" title={t('Presentar: modo presentación para juntas (tecla P)')} aria-label={t('Presentar')} onClick={onPresentar}><Ico n="presentar" /></button>
+          {onPresentar && <button type="button" className="f-ico" title={t('Presentar: modo presentación para juntas (tecla P)')} aria-label={t('Presentar')} onClick={onPresentar}><Ico n="presentar" /></button>}
           {!['mias', 'cal', 'carga'].includes(v) && (
             <label className="check" title={t('Agrupar por')}><Ico n="capas" t={15} /><select className="sel-agrupar" aria-label={t('Agrupar por')} title={t('Agrupar la lista, el tablero y la línea de tiempo por…')} value={ui.agrupar} onChange={e => ui.setAgrupar(e.target.value as Agrupar)}>
               <option value="negocio">{t('Negocio')}</option><option value="responsable">{t('Responsable')}</option><option value="prioridad">{t('Prioridad')}</option>
-              <option value="estado">{t('Estado')}</option><option value="etiqueta">{t('Etiqueta')}</option><option value="hito">{t('Hito')}</option><option value="">{t('Sin agrupar')}</option></select></label>
+              <option value="estado">{t('Estado')}</option><option value="etiqueta">{t('Etiqueta')}</option><option value="hito">{t('Hito')}</option>{resumen && <option value="proyecto">{t('Proyecto')}</option>}<option value="">{t('Sin agrupar')}</option></select></label>
           )}
           {editando && <button className="prim f-fin" title={t('Nueva actividad (tecla N)')} onClick={onNueva}><Ico n="mas" /> {t('Nueva')}</button>}
+          </>}
         </div>
       </div>
-      <div className="f-sec">
+      {!resumen?.activo && <div className="f-sec">
         <Msel etiqueta={sinT} todos="Todos los negocios" varios="negocios" sel={f.neg} onChange={neg => ui.setFiltros({ neg })} opciones={acts.some(a => !a.negocio) ? [...negs, SIN_NEGOCIO] : negs} />
         {!enM && <Msel etiqueta={sinT} todos="Todos los responsables" varios="responsables" sel={f.resp} onChange={r => ui.setFiltros({ resp: r })} opciones={acts.some(a => !a.responsable) ? [...resp, SIN_RESP] : resp} />}
         <Msel etiqueta={fijoT} todos="Todos los estados" varios="estados" sel={f.est} onChange={est => ui.setFiltros({ est })}
@@ -91,7 +97,7 @@ export function BarraFiltros({ doc, ui, personas, persona, editando, nBacklog, o
         <Msel etiqueta={sinT} todos="Todas las etiquetas" varios="etiquetas" sel={f.etq} onChange={etq => ui.setFiltros({ etq })}
           opciones={[...etiquetas.map(t => ({ v: t, cls: `etq-punto etq-${colorEtq(t, doc.coloresEtq)}` })), ...(acts.some(a => !etqs(a).length) ? [SIN_ETQ] : [])]} />
         {!!doc.hitos.length && <Msel etiqueta={sinT} todos="Todos los hitos" varios="hitos" sel={f.hito} onChange={hito => ui.setFiltros({ hito })} opciones={[...hitosOrdenados(doc.hitos).map(h => (h.color ? { v: h.nombre, cls: `etq-punto etq-${h.color}` } : h.nombre)), SIN_HITO]} />}
-      </div>
+      </div>}
     </div>
   );
 }

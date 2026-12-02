@@ -23,7 +23,7 @@ export function DialogoSprint({ doc, archivo, hoy, onCrear, onCerrar }: { doc: D
     onCrear(o);
   };
   return (
-    <Dialogo onCerrar={onCerrar}>
+    <Dialogo id="dlgSprint" onCerrar={onCerrar}>
       <form noValidate onSubmit={enviar}>
         <h2><Ico n="sprint" t={20} /> {t('Nuevo sprint')}</h2>
         <p>{t('Crea un archivo nuevo con las actividades que elijas de este. El archivo actual no se modifica.')}</p>
@@ -44,9 +44,9 @@ export function DialogoSprint({ doc, archivo, hoy, onCrear, onCerrar }: { doc: D
           <label className="check"><input type="checkbox" checked={quitarFechas} onChange={e => setQuitarFechas(e.target.checked)} /> {t('Quitar fechas de inicio y fin para volver a planearlas')}</label>
           <label className="check"><input type="checkbox" checked={reiniciar} onChange={e => setReiniciar(e.target.checked)} /> {t('Regresar las "En progreso" a "Planeado"')}</label></div></div>
         <div className="s-resumen">{l.length
-          ? <><Ico n="check" t={14} /> {nNotas > 0 && notas ? tx('Se copiarán {a} y {n}.', { a: <b>{t('{n} {n|actividad|actividades}', { n: l.length })}</b>, n: <b>{t('{n} {n|nota|notas}', { n: nNotas })}</b> }) : tx('Se copiarán {a}.', { a: <b>{t('{n} {n|actividad|actividades}', { n: l.length })}</b> })} {ESTADOS.map(e => { const k = l.filter(a => EST(a) === e).length; return k ? <span key={e} className={`es-${colorEstado(e)}`}>{t(e)}: {k} </span> : null; })}</>
+          ? <><Ico n="check" t={14} /> {nNotas > 0 && notas ? tx('Se copiarán {a} y {n}.', { a: <b>{t('{n} {n|actividad|actividades}', { n: l.length })}</b>, n: <b>{t('{n} {n|nota|notas}', { n: nNotas })}</b> }) : tx('Se copiarán {a}.', { a: <b>{t('{n} {n|actividad|actividades}', { n: l.length })}</b> })} {ESTADOS.map(e => ({ e, k: l.filter(a => EST(a) === e).length })).filter(x => x.k).map((x, i) => <span key={x.e}>{i > 0 && ' · '}<span className={`es-${colorEstado(x.e)}`}>{t(x.e)}: {x.k}</span></span>)}</>
           : <><Ico n="alerta" t={14} /> {t('No se copiará ninguna actividad: el sprint empezará vacío.')}</>}</div>
-        <div className="pie"><span /><div className="barra"><button type="button" onClick={onCerrar}>{t('Cancelar')}</button><button type="submit" className="prim"><Ico n="sprint" /> {t('Crear sprint')}</button></div></div>
+        <div className="pie"><span /><div className="barra"><button type="button" onClick={onCerrar}><Ico n="x" /> {t('Cancelar')}</button><button type="submit" className="prim"><Ico n="check" /> {t('Crear sprint')}</button></div></div>
       </form>
     </Dialogo>
   );

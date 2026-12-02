@@ -38,6 +38,12 @@ export interface EstadoSesion {
   novedades: Novedades;
   /** ¿Se puede escribir el archivo abierto? (false en navegadores sin File System Access API) */
   puedeEscribir: boolean;
+  /** Copia local (navegador sin File System Access): se edita en memoria, sin candado ni escritura al archivo */
+  copiaLocal: boolean;
+  /** Copia local: lo que se ve viene de la copia guardada en este navegador, que puede no ser la más reciente */
+  copiaRestaurada: boolean;
+  /** Copia local: hay cambios que no se han descargado */
+  sinDescargar: boolean;
   /** Cuándo viste por última vez este archivo (base de las novedades) */
   vistoFecha: string;
   /** Último archivo, a la espera de un clic para reabrirlo ('' = ninguno) */
@@ -72,6 +78,7 @@ export class Sesion {
   private cola: Promise<void> = Promise.resolve();
   private timer: ReturnType<typeof setInterval> | null = null;
   private readonly alm: Almacenamiento;
+  private readonly copiaLocal: boolean;
   private readonly ui: Interaccion;
   private readonly local: Local;
   private visto: Foto | null = null;
@@ -85,8 +92,8 @@ export class Sesion {
   private ultimoRespaldoT = 0;
 
   constructor(private op: OpcionesSesion) {
-    this.alm = op.almacen; this.ui = op.ui;
-    this.estado = { doc: null, nombre: '', modo: 'lectura', usuario: op.usuario ?? '', masNuevo: false, error: '', guardado: null, puedeDeshacer: false, puedeRehacer: false, novedades: sinNovedades(), puedeEscribir: true, vistoFecha: '', pendiente: '' };
+    this.alm = op.almacen; this.ui = op.ui; this.copiaLocal = !!op.almacen.copiaLocal;
+    this.estado = { doc: null, nombre: '', modo: 'lectura', usuario: op.usuario ?? '', masNuevo: false, error: '', guardado: null, puedeDeshacer: false, puedeRehacer: false, novedades: sinNovedades(), puedeEscribir: true, copiaLocal: !!op.almacen.copiaLocal, copiaRestaurada: false, sinDescargar: false, vistoFecha: '', pendiente: '' };
     this.local = op.local ?? localEnMemoria();
   }
 
@@ -107,7 +114,27 @@ export class Sesion {
     return doc;
   }
 
-  abrir() { return this.cargar(() => this.alm.abrir()); }
+  abrir() { return this.cargarYAvisar(() => this.alm.abrir()); }
+  /** Abre uno de los archivos recientes (navegador) */
+  abrirReciente(i: number) { return this.cargarYAvisar(() => this.alm.abrirReciente!(i)); }
+  /** Como el original: al abrir un archivo desde «Abrir» se avisa «Abierto: nombre» */
+  private async cargarYAvisar(leer: () => Promise<ArchivoAbierto | null>) {
+    let abierto: string | null = null;
+    await this.cargar(async () => { const a = await leer(); abierto = a?.nombre ?? null; return a; });
+    if (abierto && !this.estado.error) this.ui.avisar(tr('Abierto: {n}', { n: abierto }));
+  }
+  /** Abre un proyecto del Portafolio como archivo actual (en el navegador, llamar desde un clic) */
+  async abrirRef(ref: string) {
+    if (!this.alm.abrirRef) return false;
+    let abierto = false;
+    await this.cargar(async () => {
+      const a = await this.alm.abrirRef!(ref);
+      if (!a) this.set({ error: tr('No se pudo abrir el proyecto: no se encuentra o falta el permiso.') });
+      else abierto = true;
+      return a;
+    });
+    return abierto && !this.estado.error;
+  }
   /** Vuelve a abrir el último archivo (tras recargar la página, el navegador pide confirmarlo con un clic) */
   abrirPendiente() { return this.cargar(() => this.alm.abrirPendiente!()); }
 
@@ -118,7 +145,7 @@ export class Sesion {
       if (a) {
         await this.cerrarVisita();
         this.visto = null;
-        this.aplicar(a.texto, a.nombre); this.set({ modo: 'lectura', puedeEscribir: this.alm.puedeEscribir() });
+        this.aplicar(a.texto, a.nombre); this.set({ modo: 'lectura', puedeEscribir: this.alm.puedeEscribir(), copiaRestaurada: false, sinDescargar: false });
         await this.cargarVisto(a.nombre);
         await this.respaldar('Al abrir el archivo', a.texto);
         this.avisarMenciones();
@@ -129,7 +156,7 @@ export class Sesion {
   async refrescar({ silencioso = false } = {}) {
     let a: ArchivoAbierto | null;
     try { a = await this.alm.releer(); } catch (e) { if (!silencioso) this.set({ error: tr('No se pudo leer el archivo: {e}', { e: (e as Error).message }) }); return; }
-    if (!a) return;
+    if (!a) { if (!silencioso && this.copiaLocal) this.ui.avisar(tr('En este navegador vuelve a abrir el archivo con "Abrir .md".')); return; }
     const d = parseMD(a.texto);
     if (this.estado.modo === 'edicion') {
       if (d.candado && d.candado.usuario !== this.estado.usuario) this.perderCandado(d, a.texto);
@@ -159,6 +186,7 @@ export class Sesion {
   async tomar() {
     const { modo, doc } = this.estado;
     if (modo === 'edicion' || !doc) return;
+    if (this.copiaLocal) return this.tomarCopia(doc);
     if (!this.alm.puedeEscribir()) { this.ui.avisar(tr('Este navegador no permite escribir el archivo. Usa Chrome o Edge.')); return; }
     try { if (!(await this.alm.permisoEscritura())) { this.ui.avisar(tr('Se necesita permiso de escritura para editar el archivo.')); return; } }
     catch (e) { this.ui.avisar(tr('Vuelve a intentarlo. ({e})', { e: (e as Error).message })); return; }
@@ -182,6 +210,16 @@ export class Sesion {
     this.ui.avisar(tr('Archivo tomado. Nadie más puede editarlo hasta que lo sueltes.'));
   }
 
+  /** Copia local: «Editar» entra a editar en memoria, sin candado ni escritura al archivo compartido */
+  private async tomarCopia(doc: Documento) {
+    if (this.estado.masNuevo) { this.ui.avisar(this.avisoVersion(doc)); return; }
+    if (this.estado.copiaRestaurada && !(await this.ui.confirmar(tr('Estás viendo la copia guardada en este navegador, que puede no ser la más reciente. ¿Editarla de todos modos?')))) return;
+    this.set({ modo: 'edicion' });
+  }
+
+  /** Copia local: la persona descargó el .md, así que ya no hay cambios pendientes */
+  marcarDescargado() { this.set({ sinDescargar: false }); }
+
   /**
    * Crea un archivo nuevo con `doc` (un sprint o un proyecto vacío) y pasa a editarlo. Antes suelta el archivo actual.
    * Devuelve false si se canceló o si sólo se pudo descargar (en navegadores sin acceso a archivos).
@@ -191,16 +229,16 @@ export class Sesion {
     if (respaldoPrevio) await this.respaldar(respaldoPrevio);
     if (!(await this.soltar())) return false;
     await this.cerrarVisita();
-    const conCandado = { ...doc, candado: candadoNuevo(null, this.estado.usuario) }, texto = toMD(conCandado);
+    const conCandado = this.copiaLocal ? doc : { ...doc, candado: candadoNuevo(null, this.estado.usuario) }, texto = toMD(conCandado);
     let nombre: string | null;
     try { nombre = await this.alm.crear(sugerido, texto); } catch (e) { this.set({ error: tr('No se pudo crear el archivo: {e}', { e: (e as Error).message }) }); return false; }
     if (!nombre) { this.ui.avisar(this.alm.puedeEscribir() ? tr('Creación cancelada') : tr('Se descargó {n}. Ábrelo con "Abrir .md" para editarlo.', { n: sugerido })); return false; }
     await this.local.set(`visto|${nombre}`, null);
     this.visto = null;
     this.aplicar(texto, nombre);
-    this.set({ modo: 'edicion', puedeEscribir: true });
+    this.set({ modo: 'edicion', puedeEscribir: true, copiaRestaurada: false, sinDescargar: this.copiaLocal });
     await this.cargarVisto(nombre);
-    this.iniciarLatido();
+    if (!this.copiaLocal) this.iniciarLatido();
     await this.respaldar('Al crear el archivo');
     return true;
   }
@@ -224,6 +262,11 @@ export class Sesion {
 
   async soltar(): Promise<boolean> {
     if (this.estado.modo !== 'edicion') return true;
+    if (this.copiaLocal) {   // salir de edición: no hay candado que soltar; los cambios sin descargar se confirman
+      if (this.estado.sinDescargar && !(await this.ui.confirmar(tr('Hay cambios que no has descargado. ¿Salir de edición de todos modos?')))) return false;
+      this.set({ modo: 'lectura' });
+      return true;
+    }
     this.detenerLatido();
     this.absorber(false);
     void this.respaldar('Al soltar el archivo');
@@ -288,7 +331,7 @@ export class Sesion {
     try {
       const a = await this.alm.reabrirUltimo();
       if (!a) { const p = await this.alm.pendiente?.(); if (p && !this.estado.doc) this.set({ pendiente: p }); return; }
-      this.visto = null; this.aplicar(a.texto, a.nombre); this.set({ modo: 'lectura', puedeEscribir: this.alm.puedeEscribir() });
+      this.visto = null; this.aplicar(a.texto, a.nombre); this.set({ modo: 'lectura', puedeEscribir: this.alm.puedeEscribir(), copiaRestaurada: !!a.restaurado });
       await this.cargarVisto(a.nombre); await this.respaldar('Al abrir el archivo', a.texto); this.avisarMenciones();
     } catch { /* sin archivo previo */ }
   }
@@ -353,6 +396,16 @@ export class Sesion {
   async editarSinTomar(fn: (d: Documento) => Documento, que: Que = 'la nota'): Promise<boolean> {
     if (this.estado.modo === 'edicion') { this.editar(fn); return true; }
     if (!this.estado.doc) return false;
+    if (this.copiaLocal) {   // sin archivo compartido: el cambio se aplica a la copia en memoria
+      if (this.estado.masNuevo) { this.ui.avisar(this.avisoVersion(this.estado.doc)); return false; }
+      const nuevo = fn(this.estado.doc);
+      if (nuevo === this.estado.doc) return false;
+      this.set({ doc: nuevo, sinDescargar: true });
+      this.absorber(false);
+      this.cola = this.cola.then(() => this.escribir(this.estado.doc!)).catch(e => this.set({ error: MSG_QUE[que].error((e as Error).message) }));
+      await this.cola;
+      return true;
+    }
     if (!this.alm.puedeEscribir()) { this.ui.avisar(tr('Este navegador no permite escribir el archivo. Usa Chrome o Edge.')); return false; }
     try { if (!(await this.alm.permisoEscritura())) { this.ui.avisar(MSG_QUE[que].permiso()); return false; } }
     catch (e) { this.ui.avisar(tr('Vuelve a intentarlo. ({e})', { e: (e as Error).message })); return false; }
@@ -418,6 +471,11 @@ export class Sesion {
     this.absorber(restaurando);
     this.historial = registrarDeshacer(this.historial, this.estado.doc!);   // incluye lo creado por recurrencia
     this.flags();
+    if (this.copiaLocal) {   // sin candado ni archivo compartido: sólo se actualiza la copia del navegador
+      this.set({ sinDescargar: true });
+      this.cola = this.cola.then(() => this.escribir(this.estado.doc!)).catch(e => this.set({ error: tr('No se pudo guardar: {e}', { e: (e as Error).message }) }));
+      return;
+    }
     this.cola = this.cola.then(() => this.escribirAhora()).catch(e => this.set({ error: tr('No se pudo guardar: {e}', { e: (e as Error).message }) }));
   }
 
@@ -467,6 +525,8 @@ export class Sesion {
     this.set({ vistoFecha: this.vistoFecha });
     this.recalcular();
   }
+  /** Vuelve a leer lo que «viste» de este archivo (lo cambió otra parte de la app, como las Novedades del Portafolio) */
+  async releerVisto() { if (this.estado.doc && this.estado.nombre) await this.cargarVisto(this.estado.nombre); }
   private recalcular() {
     const { doc, usuario } = this.estado;
     this.set({ novedades: doc ? calcularNovedades(doc, this.visto, this.notasVistas, usuario, this.avisosVistos) : sinNovedades() });

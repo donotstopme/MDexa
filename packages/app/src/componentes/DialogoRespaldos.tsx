@@ -19,10 +19,10 @@ export function DialogoRespaldos({ sesion, nombre, onCerrar }: { sesion: Sesion;
   };
   const l = lista ?? [];
   return (
-    <Dialogo className="grande" onCerrar={onCerrar}>
+    <Dialogo id="dlgResp" className="grande" onCerrar={onCerrar}>
       <div className="rep-barra">
         <strong><Ico n="capas" t={18} /> {t('Respaldos de {n}', { n: nombre })} <span className="nd" style={{ fontWeight: 400 }}>· {t('{n} {n|copia|copias}', { n: l.length })}</span></strong>
-        <div className="barra"><button className="prim" onClick={onCerrar}>{t('Cerrar')}</button></div>
+        <div className="barra"><button className="prim" onClick={onCerrar}><Ico n="x" /> {t('Cerrar')}</button></div>
       </div>
       <div className="contenido">
         <p className="sub" style={{ margin: '0 0 14px', color: 'var(--muted)' }}>{t('Este navegador guarda una copia del archivo al abrirlo, cuando llegan cambios de otras personas, antes de editar, al soltarlo y cada 10 minutos mientras editas (solo si cambió algo). Se conservan las últimas 40. Solo existen en este equipo.')}</p>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ESTADOS, EST, PX_DIA, addDias, avanceSubs, choqueFechas, cerrada, conDependencia, descRepite, deps, dias, diaEn, metaGrupo, moverBarra, negocioDe, nomCorto, palabras,
+  ESTADOS, EST, PX_DIA, addDias, avanceSubs, choqueFechas, cerrada, conDependencia, descRepite, deps, dias, diaEn, metaGrupo, moverBarra, negocioDe, textoDependenciaCruzada, nomCorto, palabras,
   carrilesHitos, claseHito, infoHito, previosDe, textoRecorrido, problemaEnlace, programarPorClic, type Hito, rangoGantt, rutaFlecha, sinDependencia, vencida, xDe, type Actividad, type Asa, type Bloque, type Documento, type Novedades, type Zoom,
 } from '@mdexa/core';
 import { Estrella, Ico } from '../original/iconos';
@@ -22,6 +22,8 @@ export interface PropsGantt {
   doc: Documento; bloques: Bloque[]; texto: string; zoom: Zoom; hoy: string; edicion?: Edicion; novIds?: Novedades['porId']; colapsados: Set<string>; onGrupo(g: string): void;
   favs: Set<number>; onFav(id: number): void; acc: Acciones; onEditar(id: number): void; aviso?(m: string): void; msgVacio: string; agrupaPorNegocio: boolean; icono(b: Bloque): React.ReactNode;
   hitos?: Hito[]; onHito?(id: number): void; onMoverHito?(id: number, fecha: string): void;
+  /** Portafolio: ¿son de proyectos distintos? Las dependencias sólo se guardan dentro de un proyecto */
+  cruzada?(a: number, b: number): boolean;
 }
 
 export function Gantt(p: PropsGantt) {
@@ -82,6 +84,7 @@ export function Gantt(p: PropsGantt) {
   };
 
   /* enlazar dependencias */
+  const problema = (src: number, dest: number) => (p.cruzada?.(src, dest) ? textoDependenciaCruzada() : problemaEnlace(doc.actividades, src, dest));
   const punto = (e: React.PointerEvent) => { const t = cuerpo.current!.getBoundingClientRect(); return { x: e.clientX - t.left, y: e.clientY - t.top }; };
   const destino = (y: number) => { const f = filas.find(z => z.tipo === 'act' && y >= z.y && y < z.y + FILA); return f && f.tipo === 'act' ? f.a.id : null; };
   const iniciarEnl = (e: React.PointerEvent, a: Actividad) => {
@@ -95,7 +98,7 @@ export function Gantt(p: PropsGantt) {
     const q = punto(e), dest = destino(q.y), src = enl.src;
     setEnl(null);
     if (dest == null || dest === src) return;
-    const motivo = problemaEnlace(doc.actividades, src, dest);
+    const motivo = problema(src, dest);
     if (motivo) { p.aviso?.(motivo); return; }
     cambiar(dest, a => conDependencia(a, src));
     const a = doc.actividades.find(z => z.id === dest)!;
@@ -171,7 +174,7 @@ export function Gantt(p: PropsGantt) {
     }
   }
   const mk = (c: string) => <marker id={`fl-${c}`} viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" className={c} /></marker>;
-  const errDest = enl && enl.dest != null && enl.dest !== enl.src ? problemaEnlace(doc.actividades, enl.src, enl.dest) : '';
+  const errDest = enl && enl.dest != null && enl.dest !== enl.src ? problema(enl.src, enl.dest) : '';
 
   const filaAct = (f: Extract<Fila, { tipo: 'act' }>) => {
     const a = f.a, est = EST(a), c = colorEstado(est), venc = vencida(a, hoy), nov = p.novIds?.[a.id], fav = p.favs.has(a.id), fe = fechas(a);
@@ -213,7 +216,7 @@ export function Gantt(p: PropsGantt) {
 
   return (
     <>
-      <div className="gantt" ref={scroll}>
+      <div className="gantt" id="gantt" ref={scroll}>
         <div className="g-tabla" style={{ width: LW + W, '--px': `${px}px`, '--lw': `${LW}px` } as React.CSSProperties}>
           <div className="g-cab"><div className="g-lbl g-esq"><Ico n="lista" t={14} /> {t('Actividad')}{!!hitos.length && <span className="g-esq-h"><Ico n="bandera" t={12} /> {t('Hitos')}</span>}</div>
             <div className={`g-escala ${hitos.length ? 'con-hitos' : ''}`} style={{ width: W }}><div className="g-meses">{meses}</div><div className="g-subs">{subs}</div>
@@ -247,7 +250,7 @@ export function Gantt(p: PropsGantt) {
       </div>
       <div className="g-leyenda">
         {ESTADOS.map(e => <span key={e}><i className={`g-ley b-${colorEstado(e)}`} />{t(e)}</span>)}
-        {lista.some(a => deps(doc.actividades, a).length) && <span><svg width="22" height="8" className="g-ley-fl"><path d="M0 4H16" className="pend" /><path d="M14 0L22 4L14 8z" className="pend rell" /></svg>{t('Depende de')}</span>}
+        {lista.some(a => deps(doc.actividades, a).length) && <><span><svg width="22" height="8" className="g-ley-fl"><path d="M0 4H16" className="pend" /><path d="M14 0L22 4L14 8z" className="pend rell" /></svg>{t('Depende de')}</span><span><svg width="22" height="8" className="g-ley-fl"><path d="M0 4H16" className="choque" /><path d="M14 0L22 4L14 8z" className="choque rell" /></svg>{t('Empieza antes de que termine la otra')}</span></>}
         <span><i className="g-ley-hoy" />{t('Hoy')}</span>{doc.meta.inicio && <span><i className="g-ley-meta" />{t('Periodo de la meta')}</span>}<span><i className="g-ley-punto" />{t('Solo una fecha')}</span>{!!hitos.length && <span><i className="g-ley-hito" />{t('Hito')}</span>}
         {ed ? <span className="g-ayuda"><Ico n="lapiz" t={13} /> {t('Arrastra una barra para moverla · arrastra sus extremos para cambiar inicio o fin · clic para editar · arrastra el punto del final de una barra hasta otra actividad para crear una dependencia · clic en una flecha para quitarla')}</span>
           : <span className="g-ayuda"><Ico n="candado" t={13} /> {t('Toma el archivo para mover las barras')}</span>}

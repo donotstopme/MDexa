@@ -59,7 +59,7 @@ export function DialogoNotas({ doc, id, usuario, escritura, nuevas, onAgregar, o
   };
 
   return (
-    <Dialogo onCerrar={onCerrar}>
+    <Dialogo id="dlgNotas" onCerrar={onCerrar}>
       <h2><Ico n="nota" t={20} /> {nomCorto(a)}</h2>
       <p>{negocioDe(a)} · <span className={`es-${colorEstado(est)}`}>{t(est)}</span>{a.responsable ? ' · ' + a.responsable : ''} · {t('{n} {n|nota|notas}', { n: notas.length })}</p>
       <div className="notas-lista" ref={lista}>
@@ -96,7 +96,7 @@ export function DialogoNotas({ doc, id, usuario, escritura, nuevas, onAgregar, o
         </div>
         <div className="pie">
           <span className="ayuda"><Ico n={escritura.ok ? 'check' : 'candado'} t={13} /> {escritura.msg}</span>
-          <div className="barra"><button type="button" onClick={onCerrar}>{t('Cerrar')}</button>
+          <div className="barra"><button type="button" onClick={onCerrar}><Ico n="x" /> {t('Cerrar')}</button>
             <button type="button" className="prim" disabled={!escritura.ok || ocupado || !texto.trim()} onClick={() => void agregar()}>{t('Agregar nota')}</button></div>
         </div>
       </div>

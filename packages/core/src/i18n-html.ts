@@ -1,4 +1,4 @@
-/** Traducciones al inglés (mdexa.html: barra de vistas, filtros, lista, selección múltiple y vistas); la clave es el texto en español. Ver i18n.ts */
+/** Traducciones al inglés (barra de vistas, filtros, lista, selección múltiple y vistas); la clave es el texto en español. Ver i18n.ts */
 export const EN_HTML: Record<string, string> = {
   "Lista": "List",
   "Línea de tiempo": "Timeline",
@@ -778,6 +778,9 @@ export const EN_HTML: Record<string, string> = {
   "Abrir archivo": "Open file",
   "Archivos abiertos recientemente en este navegador. Elige uno, o explora para abrir otro .md.": "Files recently opened in this browser. Choose one, or browse to open another .md.",
   "Limpiar lista": "Clear list",
+  "abierto ahora": "open now",
+  "Siguiente coincidencia": "Next match",
+  "Quitar de la lista": "Remove from list",
   "Explorar…": "Browse…",
   "Escribe una nota…": "Write a note…",
   "Todavía no has abierto archivos en este navegador. Usa \"Explorar…\".": "You have not opened any files in this browser yet. Use \"Browse…\".",
