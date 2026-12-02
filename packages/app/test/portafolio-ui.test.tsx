@@ -8,7 +8,7 @@ import { BarraPortafolio, VacioPortafolio } from '../src/componentes/portafolio/
 import { describirEstado } from '../src/componentes/Banner';
 import { cambiarIdioma } from '../src/estado/idioma';
 
-const demo = readFileSync(new URL('../../core/test/fixtures/demo.md', import.meta.url), 'utf8');
+const demo = readFileSync(new URL('../../core/test/fixtures/demo.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const sin = (h: string) => h.replaceAll('<!-- -->', '');
 const proy = (ref: string, origen: string, nombre: string, extra = '', cabeza = ''): ProyectoVista => {
   const texto = demo.replaceAll('Lanzamiento Portal de Clientes', nombre).replace('- Meta fin: 2026-12-18\n', '- Meta fin: 2026-12-18\n' + cabeza) + extra;
