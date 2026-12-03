@@ -7,7 +7,7 @@ import { t } from '../estado/idioma';
 import { Dialogo } from './Dialogo';
 
 /** Respaldos de este archivo (guardados en este equipo): ver diferencias, descargar y restaurar */
-export function DialogoRespaldos({ sesion, nombre, onCerrar }: { sesion: Sesion; nombre: string; onCerrar(): void }) {
+export function DialogoRespaldos({ sesion, nombre, onCerrar, restaurar }: { sesion: Sesion; nombre: string; onCerrar(): void; /** Portafolio: restaura por el editor del proyecto (por omisión, la propia sesión) */ restaurar?(r: Respaldo): Promise<boolean> }) {
   const [lista, setLista] = useState<Respaldo[] | null>(null);
   const [abierto, setAbierto] = useState(-1);
   useEffect(() => { void sesion.leerRespaldos().then(setLista); }, [sesion, nombre]);
@@ -45,7 +45,7 @@ export function DialogoRespaldos({ sesion, nombre, onCerrar }: { sesion: Sesion;
                 <div className="barra">
                   <button onClick={() => setAbierto(abre ? -1 : i)}><Ico n={abre ? 'ant' : 'buscar'} t={14} /> {abre ? t('Ocultar') : t('Ver diferencias')}</button>
                   <button title={t('Descargar esta copia como .md')} onClick={() => descargar(r)}><Ico n="descargar" t={14} /> {t('Descargar')}</button>
-                  <button className="prim" disabled={!c || c.igual} onClick={async () => { if (await sesion.restaurar(r)) onCerrar(); }}><Ico n="reloj" t={14} /> {t('Restaurar')}</button>
+                  <button className="prim" disabled={!c || c.igual} onClick={async () => { if (await (restaurar ?? sesion.restaurar.bind(sesion))(r)) onCerrar(); }}><Ico n="reloj" t={14} /> {t('Restaurar')}</button>
                 </div>
               </div>
               {abre && c && (

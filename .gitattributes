@@ -2,3 +2,6 @@
 packages/core/test/fixtures/*.md text eol=lf
 ejemplos/**/*.md text eol=lf
 packages/app/src/original/original.css text eol=lf
+
+# Todo el texto del repo con LF al descargarlo (en Windows git usaría CRLF y las pruebas que leen archivos fallarían)
+* text=auto eol=lf

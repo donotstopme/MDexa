@@ -74,11 +74,11 @@ describe('Tablero de proyectos', () => {
 describe('Barra y estado del Portafolio', () => {
   it('barra: selector, nuevo, agregar archivos y carpeta, refrescar y hora', () => {
     const h = sin(renderToStaticMarkup(<BarraPortafolio portafolios={[{ id: 'p', nombre: 'Mis proyectos', origenes: [] }]} activoId="p" cargando={false} ultimaLectura={AHORA} disponible
-      onElegir={nada} onNuevo={nada} onRenombrar={nada} onEliminar={nada} onArchivos={nada} onCarpeta={nada} onRefrescar={nada} />));
-    for (const s of ['Mis proyectos', 'Nuevo portafolio', 'Renombrar portafolio', 'Eliminar portafolio', 'Agregar archivos', 'Agregar carpeta', 'Refrescar', 'Leído ']) expect(h).toContain(s);
+      onElegir={nada} onNuevo={nada} onRenombrar={nada} onEliminar={nada} onArchivos={nada} onCarpeta={nada} onRefrescar={nada} onImportar={nada} onExportar={nada} onNuevoProyecto={nada} puedeCrear />));
+    for (const s of ['Mis proyectos', 'Nuevo portafolio', 'Renombrar portafolio', 'Eliminar portafolio', 'Agregar archivos', 'Agregar carpeta', 'Nuevo proyecto', 'Importar portafolio', 'Exportar portafolio', 'Refrescar', 'Leído ']) expect(h).toContain(s);
   });
   it('estado vacío: explicación y los dos botones; sin File System Access los desactiva', () => {
-    const h = renderToStaticMarkup(<VacioPortafolio disponible={false} onArchivos={nada} onCarpeta={nada} />);
+    const h = renderToStaticMarkup(<VacioPortafolio disponible={false} onArchivos={nada} onCarpeta={nada} onNuevoProyecto={nada} onImportar={nada} />);
     expect(h).toContain('Tus proyectos en un solo lugar'); expect(h).toContain('Agregar archivos'); expect(h).toContain('Agregar carpeta'); expect(h).toContain('disabled'); expect(h).toContain('Chrome o Edge');
   });
   const base = { hayArchivo: true, modo: 'lectura' as const, masNuevo: false, versionArchivo: '19', puedeEscribir: true, candado: null, usuario: 'Ana', guardado: null, puedeDeshacer: false, puedeRehacer: false,

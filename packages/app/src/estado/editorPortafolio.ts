@@ -1,5 +1,7 @@
+import type { Respaldo } from '@mdexa/core';
 import { VERSION_MDEXA, aplicarCambioFusion, candadoVigente, copiarAOtroProyecto, fusionar, hayCambios, quitarMovidas, restringir, tr, TTL_CANDADO, type Documento, type Fusion, type Rechazada, type ResultadoCopia } from '@mdexa/core';
 import type { AlmacenPortafolios } from '../almacenamiento/portafolios';
+import type { Almacenamiento } from '../almacenamiento/tipos';
 import { almacenDeRef } from '../almacenamiento/portafolios-ref';
 import { localEnMemoria, type Local } from '../almacenamiento/local';
 import { Sesion, type Interaccion } from './sesion';
@@ -93,7 +95,7 @@ export class EditorPortafolio {
   private enEdicion(ref: string) { return this.sesiones.get(ref)?.getSnapshot().modo === 'edicion'; }
   /** ¿Lo tienes tomado? */
   tomado(ref: string) { return this.enEdicion(ref); }
-  nombreDe(ref: string) { return this.proyectos().find(p => p.ref === ref)?.nombre ?? ref; }
+  nombreDe(ref: string) { const p = this.proyectos().find(x => x.ref === ref); return p ? nombreVivo(p, this.docDe(ref)) : ref; }
   /** Documento real del proyecto (con ids originales): el de la sesión si lo tienes tomado, si no el último leído */
   docDe(ref: string): Documento | null {
     const s = this.sesiones.get(ref);
@@ -104,13 +106,14 @@ export class EditorPortafolio {
   private recalcular() {
     const ps = this.proyectos().filter(p => p.doc);
     const docs = ps.map(p => this.docDe(p.ref) ?? undefined);
-    const refs = ps.map(p => `${p.ref}\0${p.nombre}`).join('\n');
+    const nombres = ps.map((p, i) => nombreVivo(p, docs[i]));   // el nombre sigue al documento que se está editando (cambiar la meta lo renombra al instante)
+    const refs = ps.map((p, i) => `${p.ref}\0${nombres[i]}`).join('\n');
     const tomados = new Map<string, string>();
     for (const [ref, s] of this.sesiones) { const x = s.getSnapshot(); if (x.modo === 'edicion') tomados.set(ref, x.doc?.candado?.desde ?? ''); }
     const mismos = refs === this.refsEntradas && docs.length === this.entradas.length && docs.every((d, i) => d === this.entradas[i]);
     let fusion = this.estado.fusion;
     if (!mismos) {
-      fusion = fusionar(ps.map((p, i) => ({ clave: p.ref, nombre: p.nombre, doc: docs[i]! })), this.estado.fusion);
+      fusion = fusionar(ps.map((p, i) => ({ clave: p.ref, nombre: nombres[i]!, doc: docs[i]! })), this.estado.fusion);
       this.entradas = docs; this.refsEntradas = refs;
     }
     const puedeDeshacer = this.pila.length > 0, puedeRehacer = this.futuras.length > 0;
@@ -146,13 +149,21 @@ export class EditorPortafolio {
     };
   }
 
+  private almacenes = new Map<string, Almacenamiento>();
+  /** El almacenamiento de ESE proyecto (el mismo para su sesión y para el visor de imágenes: comparten las URL ya creadas) */
+  almacenDe(ref: string): Almacenamiento {
+    let a = this.almacenes.get(ref);
+    if (!a) { a = almacenDeRef(this.op.almacen, ref, this.proyectos().find(x => x.ref === ref)?.archivo ?? ref); this.almacenes.set(ref, a); }
+    return a;
+  }
+
   /** La sesión del proyecto (se crea y lee la primera vez); null si no se pudo abrir */
   private async sesionDe(ref: string): Promise<Sesion | null> {
     let s = this.sesiones.get(ref);
     if (s) return s;
     const p = this.proyectos().find(x => x.ref === ref);
     s = new Sesion({
-      almacen: almacenDeRef(this.op.almacen, ref, p?.archivo ?? ref), ui: this.ui(() => this.nombreDe(ref)), usuario: this.op.usuario(),
+      almacen: this.almacenDe(ref), ui: this.ui(() => this.nombreDe(ref)), usuario: this.op.usuario(),
       guardarUsuario: this.op.guardarUsuario, latidoMs: this.op.latidoMs, local: this.local,
     });
     if (!(await s.abrirRef(ref))) { s.destruir(); return null; }
@@ -313,6 +324,18 @@ export class EditorPortafolio {
     });
   }
 
+  /**
+   * Cambia el nombre y la meta de UN proyecto (toma el proyecto si hace falta). Al terminar relee ese proyecto para que tarjetas,
+   * selector y migas muestren el nombre nuevo al instante. Los colores no se pierden: se guardan por ref, no por nombre.
+   */
+  async editarMeta(ref: string, fn: (d: Documento) => Documento): Promise<boolean> {
+    const ok = await this.editarEn(ref, fn);
+    if (!ok) return false;
+    await this.sesiones.get(ref)?.esperar();
+    await this.op.store.actualizarProyecto(ref);
+    return true;
+  }
+
   /** Escritura que no necesita tener el proyecto tomado (notas, subtareas): igual que en la vista normal, por proyecto */
   editarSinTomar(ref: string, fn: (d: Documento) => Documento, que: Que): Promise<boolean> {
     return this.enCola(async () => {
@@ -326,8 +349,50 @@ export class EditorPortafolio {
     });
   }
 
+  /**
+   * Imágenes de una actividad de UN proyecto: se guardan en la carpeta `<archivo>-imagenes` de ese proyecto y se anotan en su
+   * `## Imágenes` y su bitácora. Como en la vista normal no hace falta tomar el proyecto: si lo tiene otra persona, la `Sesion`
+   * del proyecto rechaza con aviso (y quien eligió las imágenes puede reintentar). No entran en el deshacer (igual que en la vista normal).
+   */
+  agregarImagenes(ref: string, id: number, archivos: File[]): Promise<boolean> {
+    return this.cambioImagenes(ref, s => s.agregarImagenes(id, archivos));
+  }
+  borrarImagen(ref: string, archivo: string): Promise<boolean> {
+    return this.cambioImagenes(ref, s => s.borrarImagen(archivo));
+  }
+  private cambioImagenes(ref: string, op: (s: Sesion) => Promise<boolean>): Promise<boolean> {
+    return this.enCola(async () => {
+      if (!this.op.almacen.disponible()) return false;
+      const s = await this.sesionDe(ref); if (!s) return false;
+      const antes = s.getSnapshot().doc, enEd = this.enEdicion(ref);
+      const ok = await op(s);
+      // Como en la vista normal, las imágenes no entran en el deshacer (su archivo ya está en la carpeta); sí cuentan como actividad tuya
+      if (enEd && this.enEdicion(ref)) { if (s.getSnapshot().doc !== antes) this.armar(ref); this.recalcular(); }
+      else { await this.op.store.actualizarProyecto(ref); this.recalcular(); }
+      return ok;
+    });
+  }
+
   /** Vuelve a leer lo «visto» de este equipo de un proyecto (otra parte de la app lo cambió) */
   releerVisto(ref: string): Promise<void> { const s = this.sesiones.get(ref); return s ? s.releerVisto() : Promise.resolve(); }
+
+  /** La `Sesion` de ESE proyecto (se abre sin tomarlo): para ver sus respaldos con la misma base por archivo que la vista normal */
+  sesionPara(ref: string): Promise<Sesion | null> { return this.enCola(() => this.sesionDe(ref)); }
+
+  /**
+   * Restaura un respaldo de UN proyecto: la propia `Sesion` pide confirmar, toma el proyecto (si lo edita otra persona avisa y no
+   * cambia nada), guarda antes un respaldo de lo actual y deja todo en la bitácora. Queda tomado y se suelta solo, como cualquier cambio.
+   */
+  restaurarRespaldo(ref: string, r: Respaldo): Promise<boolean> {
+    return this.enCola(async () => {
+      const s = await this.sesionDe(ref); if (!s) return false;
+      const ok = await s.restaurar(r);
+      if (this.enEdicion(ref)) { this.modoPrevio.set(ref, 'edicion'); this.armar(ref); }
+      if (ok) await this.op.store.actualizarProyecto(ref);
+      this.recalcular();
+      return ok;
+    });
+  }
 
   /** Guarda una copia de seguridad del proyecto antes de un cambio grande (importar) */
   async respaldar(ref: string, motivo: string): Promise<void> {
@@ -368,7 +433,7 @@ export class EditorPortafolio {
       const r1 = res as ResultadoCopia | null;
       if (!r1 || !r1.movidas.length) {
         await soltarNuevos();
-        const motivo = r1?.rechazadas.length ? tr('{n} {n|actividad tiene|actividades tienen} imágenes, que viven junto a su proyecto', { n: r1.rechazadas.length }) : tr('no hay actividades que mover');
+        const motivo = r1?.rechazadas.length ? tr('{n} {n|actividad tiene|actividades tienen} imágenes, que viven en la carpeta de su proyecto y no se copian al otro', { n: r1.rechazadas.length }) : tr('no hay actividades que mover');
         this.op.ui.avisar(tr('No se movió nada: {m}.', { m: motivo }));
         return vacio(motivo, { rechazadas: r1?.rechazadas ?? [] });
       }
@@ -441,4 +506,7 @@ export class EditorPortafolio {
 }
 
 /** Atajo para pruebas y App: ¿el documento es de una versión más nueva que la que entiende esta app? */
+/** Nombre mostrado de un proyecto: el de su documento (el que se edita, si lo hay) o, si no tiene, el del archivo */
+const nombreVivo = (p: { nombre: string; archivo: string }, doc: Documento | null | undefined) => (doc ? doc.meta.proyecto?.trim() || p.archivo.replace(/\.md$/i, '') : p.nombre);
+
 export const esMasNuevo = (d: Documento | null | undefined) => !!d && (d.meta.version || 0) > VERSION_MDEXA;

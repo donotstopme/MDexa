@@ -8,6 +8,12 @@ const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', '
 export const carpetaImagenes = (archivo: string): string =>
   (archivo.replace(/\.md$/i, '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'actividades') + '-imagenes';
 
+/** ¿Es una ruta de imagen válida? Exactamente `<carpeta>-imagenes/<archivo>`, sin `.`/`..` ni separadores o caracteres raros */
+export const esRutaImagen = (ruta: string): boolean => {
+  const p = ruta.split('/');
+  return p.length === 2 && p.every(x => !!x && x !== '.' && x !== '..' && !/[\\:*?"<>|\0]/.test(x)) && /-imagenes$/.test(p[0]!);
+};
+
 export const imagenesDe = (d: Pick<Documento, 'imagenes'>, id: number): Imagen[] => d.imagenes.filter(x => x.act === id).sort((a, b) => a.fecha.localeCompare(b.fecha));
 
 /** Ruta relativa de una imagen nueva: carpeta/ID-AAAAMMDD-HHMMSS-xxxx.ext */

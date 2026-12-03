@@ -182,6 +182,102 @@ export async function fechasModificacion(registro: OrigenRegistro[], refs: unkno
   return r;
 }
 
+/* ---- Imágenes de un proyecto del Portafolio ----
+ * Igual que en el archivo abierto: sólo `<carpeta>-imagenes/<archivo>` junto al .md del proyecto. La página manda el ref
+ * (id opaco) y la ruta relativa, nunca rutas absolutas; aquí se resuelve y se valida todo. */
+export const MAX_IMAGEN = 20 * 1024 * 1024;
+
+/** Ruta absoluta de una imagen de un proyecto, o null si el ref o la ruta no son válidos (nada fuera de la carpeta de imágenes) */
+export function rutaImagenDeRef(registro: OrigenRegistro[], ref: unknown, ruta: unknown): string | null {
+  const md = rutaDeRef(registro, ref);
+  return md && typeof ruta === 'string' ? rutaImagenSegura(md, ruta) : null;
+}
+
+/** La carpeta de imágenes no puede ser un enlace simbólico (llevaría a escribir fuera de ella) */
+async function carpetaSinEnlace(abs: string): Promise<void> {
+  const dir = path.dirname(abs);
+  try { if ((await fs.lstat(dir)).isSymbolicLink()) throw new Error('La carpeta de imágenes no puede ser un enlace'); }
+  catch (e) { if (codigo(e) !== 'ENOENT') throw e; }
+}
+
+export async function guardarImagenRef(registro: OrigenRegistro[], ref: unknown, ruta: unknown, datos: unknown): Promise<void> {
+  const abs = rutaImagenDeRef(registro, ref, ruta);
+  if (!abs) throw new Error('Ruta de imagen no válida');
+  if (!(datos instanceof ArrayBuffer || ArrayBuffer.isView(datos))) throw new Error('Datos de imagen no válidos');
+  const buf = ArrayBuffer.isView(datos) ? Buffer.from(datos.buffer, datos.byteOffset, datos.byteLength) : Buffer.from(datos);
+  if (buf.length > MAX_IMAGEN) throw new Error('La imagen es demasiado grande');
+  await carpetaSinEnlace(abs);
+  await fs.mkdir(path.dirname(abs), { recursive: true });
+  await carpetaSinEnlace(abs);
+  await fs.writeFile(abs, buf);
+}
+export async function leerImagenRef(registro: OrigenRegistro[], ref: unknown, ruta: unknown): Promise<ArrayBuffer | null> {
+  const abs = rutaImagenDeRef(registro, ref, ruta);
+  if (!abs) return null;
+  try {
+    await carpetaSinEnlace(abs);
+    const b = await fs.readFile(abs);
+    return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+  } catch { return null; }
+}
+export async function borrarImagenRef(registro: OrigenRegistro[], ref: unknown, ruta: unknown): Promise<void> {
+  const abs = rutaImagenDeRef(registro, ref, ruta);
+  if (!abs) throw new Error('Ruta de imagen no válida');
+  await carpetaSinEnlace(abs);
+  await fs.rm(abs, { force: true });
+}
+
+/* ---- Compartir y crear (Portafolio) ---- */
+
+/** Rutas completas de orígenes registrados (id -> ruta); lo desconocido se omite. Sólo se usan al exportar por decisión de la persona. */
+export function pistasDe(registro: OrigenRegistro[], ids: unknown): Record<string, string> {
+  const r: Record<string, string> = {};
+  if (!Array.isArray(ids)) return r;
+  for (const id of ids.slice(0, 500)) { const o = typeof id === 'string' ? registro.find(x => x.id === id) : undefined; if (o) r[o.id] = o.ruta; }
+  return r;
+}
+
+/** La pista de un archivo exportado es SÓLO un lugar donde abrir el diálogo: ruta absoluta, sin NUL ni saltos y de tamaño razonable */
+export function pistaValida(p: unknown): string | null {
+  return typeof p === 'string' && p.length > 0 && p.length <= 1024 && !/[\0\r\n]/.test(p) && path.isAbsolute(p) ? path.normalize(p) : null;
+}
+
+/** ¿Lo elegido en el diálogo es lo que pedía el archivo de portafolio? (mismo nombre; sin distinguir mayúsculas) */
+export const nombreCoincide = (esperado: unknown, ruta: string): boolean => typeof esperado === 'string' && !!esperado && path.basename(ruta).toLowerCase() === esperado.toLowerCase();
+
+/** Datos de un origen pedido por la página: tipo y nombre simples (el nombre es sólo para comparar) */
+export function pedidoReconexion(o: unknown): { tipo: 'archivo' | 'carpeta'; nombre: string; pista: string | null } | null {
+  if (!o || typeof o !== 'object') return null;
+  const { tipo, nombre, pista } = o as Record<string, unknown>;
+  if ((tipo !== 'archivo' && tipo !== 'carpeta') || typeof nombre !== 'string' || !nombre || nombre.length > 255 || /[\\/\0]/.test(nombre)) return null;
+  return { tipo, nombre, pista: pistaValida(pista) };
+}
+
+/** Nombre de un .md nuevo: un solo componente, sin caracteres que algún sistema no admite, siempre con extensión .md */
+export function nombreMdNuevo(n: unknown): string | null {
+  if (typeof n !== 'string') return null;
+  let s = n.replace(/[\\/:*?"<>|\0\r\n]/g, '-').trim().replace(/^\.+/, '').slice(0, 120).trim();
+  if (!s) return null;
+  if (!/\.md$/i.test(s)) s += '.md';
+  if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i.test(s)) s = '_' + s;   // nombres reservados de Windows
+  return s.length > 3 ? s : null;
+}
+
+export class ArchivoExistente extends Error { constructor(public nombre: string) { super(`Ya existe un archivo llamado «${nombre}»`); } }
+
+/** Crea un archivo NUEVO en `ruta` (la carpeta ya validada o la elegida en el diálogo): falla con ArchivoExistente si ya hay algo con ese nombre */
+export async function crearNuevo(ruta: string, texto: unknown): Promise<void> {
+  if (typeof texto !== 'string') throw new Error('Contenido no válido');
+  try { await fs.writeFile(ruta, texto, { encoding: 'utf8', flag: 'wx' }); }   // wx: falla si existe (nunca pisa)
+  catch (e) { if (codigo(e) === 'EEXIST') throw new ArchivoExistente(path.basename(ruta)); throw e; }
+}
+
+/** Ruta del archivo nuevo dentro de la carpeta de un origen registrado; null si el origen no es una carpeta registrada o el nombre no es válido */
+export function rutaNuevaEnCarpeta(registro: OrigenRegistro[], carpeta: unknown, nombre: unknown): string | null {
+  const o = typeof carpeta === 'string' ? registro.find(x => x.id === carpeta && x.tipo === 'carpeta') : undefined, n = nombreMdNuevo(nombre);
+  return o && n ? path.join(o.ruta, n) : null;
+}
+
 /** Registro persistente de orígenes (JSON en la carpeta de datos del programa) */
 export async function cargarRegistro(archivo: string): Promise<OrigenRegistro[]> {
   try {

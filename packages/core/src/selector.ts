@@ -8,7 +8,7 @@ import { TTL_CANDADO } from './constantes';
 export type EstadoLlave = 'libre' | 'mio' | 'otro';
 export interface CandadoSel { estado: EstadoLlave; persona: string }
 export interface ProyectoSel { ref: string; nombre: string; archivo: string; error: boolean; candado: CandadoSel }
-export interface OrigenSel { id: string; nombre: string; tipo: 'archivo' | 'carpeta'; estado: 'ok' | 'permiso' | 'falta' }
+export interface OrigenSel { id: string; nombre: string; tipo: 'archivo' | 'carpeta'; estado: 'ok' | 'permiso' | 'falta' | 'reconectar' }
 export interface PortafolioSel { id: string; nombre: string; origenes: OrigenSel[]; proyectos: ProyectoSel[]; /** Aún no se leyeron sus orígenes */ sinLeer?: boolean }
 export interface RecienteSel { indice: number; nombre: string; proyecto: string; actual: boolean }
 /** El archivo abierto en la vista normal */
@@ -17,7 +17,7 @@ export interface AbiertoSel { archivo: string; proyecto: string }
 export interface OrigenGuardado { portafolio: string; nombre: string; ref: string; archivo: string }
 
 export interface NodoProyecto extends ProyectoSel { id: string; actual: boolean }
-export interface AvisoOrigen { origen: string; estado: 'permiso' | 'falta' }
+export interface AvisoOrigen { origen: string; estado: 'permiso' | 'falta' | 'reconectar' }
 export interface NodoPortafolio { id: string; nombre: string; clave: string; cuenta: number; /** Su Resumen está abierto */ actual: boolean; sinLeer: boolean; proyectos: NodoProyecto[]; avisos: AvisoOrigen[] }
 export interface NodoReciente { clave: string; indice: number; titulo: string; archivo: string; actual: boolean }
 export interface Migas { portafolio: string; nombre: string; proyecto: string }
@@ -90,7 +90,7 @@ export function construirSelector(e: EntradaSelector): ArbolSelector {
   const portafolios: NodoPortafolio[] = e.portafolios.map(p => {
     const proyectos = [...p.proyectos].sort(porNombre).map(y => ({ ...y, id: claveProyecto(p.id, y.ref), actual: !!marca && marca.pf === p.id && marca.ref === y.ref }));
     return { id: p.id, nombre: p.nombre, clave: clavePortafolio(p.id), cuenta: proyectos.length, actual: e.enPortafolio === p.id, sinLeer: !!p.sinLeer, proyectos,
-      avisos: p.origenes.filter(o => o.estado !== 'ok').map(o => ({ origen: o.nombre, estado: o.estado as 'permiso' | 'falta' })) };
+      avisos: p.origenes.filter(o => o.estado !== 'ok').map(o => ({ origen: o.nombre, estado: o.estado as 'permiso' | 'falta' | 'reconectar' })) };
   });
   const enAlgunPortafolio = (r: { nombre: string; proyecto: string }) =>
     e.portafolios.some(p => p.proyectos.some(y => y.archivo === r.nombre && norm(y.nombre) === norm(tituloArchivo(r.nombre, r.proyecto))));

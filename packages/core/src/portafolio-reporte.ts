@@ -4,10 +4,11 @@ import { resumenProyecto, type ResumenProyecto } from './portafolio';
 import { restringir } from './portafolio-cambios';
 import { analizarReporte, type ActR, type AnalisisReporte } from './reporte';
 import { datosSemana, type DatosSemana } from './semanal';
-import { N_COLORES_PROYECTO, PALETA_PROYECTOS, asignarColores } from './proyectos';
+import { N_COLORES_PROYECTO, PALETA_PROYECTOS, asignarColores, elegidosPorNombre } from './proyectos';
 import { bloqueada } from './dependencias';
 import { dias, hoy as hoyDe, nomCorto } from './utilidades';
 import { localeCore, tr } from './i18n';
+import { nombreArchivoSeguro, nombresUnicos, type EntradaZip } from './zip';
 
 /** Un proyecto del Portafolio con su propio análisis (el mismo de un reporte de un solo archivo) para armar los bloques por proyecto */
 export interface BloqueProyecto {
@@ -24,7 +25,8 @@ export interface BloqueProyecto {
 }
 
 /** Colores de los proyectos de un Portafolio, en el orden de `fusion.nombres` */
-export const coloresDeFusion = (fusion: Fusion): Map<string, number> => asignarColores(fusion.nombres.values());
+export const coloresDeFusion = (fusion: Fusion, elegidos?: Readonly<Record<string, number>>): Map<string, number> =>
+  asignarColores(fusion.nombres.values(), elegidosPorNombre(fusion.nombres, elegidos));
 
 /** El documento de un proyecto para analizarlo solo: sus actividades y hitos fusionados, su meta real y sus movimientos de bitácora */
 export function documentoDeProyecto(fusion: Fusion, clave: string, docs: ReadonlyMap<string, Documento>): Documento {
@@ -32,8 +34,8 @@ export function documentoDeProyecto(fusion: Fusion, clave: string, docs: Readonl
   return { ...d, meta: { ...(real?.meta ?? d.meta), proyecto: nombre }, bitacora: fusion.doc.bitacora.filter(e => e.proyecto === nombre), avisos: [], candado: null };
 }
 
-export function bloquesProyectos(fusion: Fusion, docs: ReadonlyMap<string, Documento>, h: string = hoyDe(), ahora: number = Date.now()): BloqueProyecto[] {
-  const colores = coloresDeFusion(fusion), out: BloqueProyecto[] = [];
+export function bloquesProyectos(fusion: Fusion, docs: ReadonlyMap<string, Documento>, h: string = hoyDe(), ahora: number = Date.now(), elegidos?: Readonly<Record<string, number>>): BloqueProyecto[] {
+  const colores = coloresDeFusion(fusion, elegidos), out: BloqueProyecto[] = [];
   for (const [clave, nombre] of fusion.nombres) {
     if (!docs.has(clave)) continue;
     const doc = documentoDeProyecto(fusion, clave, docs), x = analizarReporte(doc, h);
@@ -48,8 +50,8 @@ export function bloquesProyectos(fusion: Fusion, docs: ReadonlyMap<string, Docum
 
 export interface BloqueSemanal { clave: string; nombre: string; color: number; doc: Documento; s: DatosSemana }
 /** La semana de cada proyecto por separado */
-export function bloquesSemanales(fusion: Fusion, docs: ReadonlyMap<string, Documento>, desp: number, h: string = hoyDe()): BloqueSemanal[] {
-  const colores = coloresDeFusion(fusion);
+export function bloquesSemanales(fusion: Fusion, docs: ReadonlyMap<string, Documento>, desp: number, h: string = hoyDe(), elegidos?: Readonly<Record<string, number>>): BloqueSemanal[] {
+  const colores = coloresDeFusion(fusion, elegidos);
   return [...fusion.nombres].filter(([c]) => docs.has(c)).map(([clave, nombre]) => {
     const doc = documentoDeProyecto(fusion, clave, docs);
     return { clave, nombre, color: colores.get(nombre) ?? 0, doc, s: datosSemana(doc, desp, h) };
@@ -95,4 +97,22 @@ export function seccionSemanalProyectos(bloques: BloqueSemanal[], html: boolean,
     const p = PALETA_PROYECTOS[b.color % N_COLORES_PROYECTO].claro;
     return `<div style="border-left:4px solid ${p.pt};background:${p.bg};padding:6px 10px;margin:0 0 6px;border-radius:4px"><b style="color:${p.fg}">${esc(b.nombre)}</b><br><span style="color:#475467">${esc(linea(b))}</span>${b.s.atrasadas.length ? `<ul style="margin:4px 0 0;padding-left:18px">${b.s.atrasadas.slice(0, 3).map(a => `<li>${esc(nomCorto(a))}${a.fin ? ` <span style="color:#667085">(${esc(fecha(a.fin))})</span>` : ''}</li>`).join('')}</ul>` : ''}</div>`;
   }).join('')}`;
+}
+
+/** Un archivo de la descarga «Un archivo por proyecto»: su título, su Markdown y su HTML */
+export interface ArchivoReporte { titulo: string; md: string; html: string }
+
+/**
+ * Entradas del .zip de un reporte del Portafolio: el resumen global, un .md y un .html por proyecto y un `indice.md`.
+ * Los nombres no dependen del idioma ni del contenido (sólo del nombre del proyecto, sin acentos ni caracteres raros, únicos y con
+ * un número de orden): `resumen-global`, `01-alfa`, `02-beta`, `indice.md`.
+ */
+export function entradasZipReporte(global: ArchivoReporte, proyectos: ArchivoReporte[], tituloIndice: string, fecha: Date = new Date()): EntradaZip[] {
+  const bases = nombresUnicos(proyectos.map((p, i) => `${String(i + 1).padStart(2, '0')}-${nombreArchivoSeguro(p.titulo, 'proyecto')}`), ['resumen-global', 'indice']);
+  const e: EntradaZip[] = [{ nombre: 'resumen-global.md', datos: global.md, fecha }, { nombre: 'resumen-global.html', datos: global.html, fecha }];
+  proyectos.forEach((p, i) => { e.push({ nombre: `${bases[i]}.md`, datos: p.md, fecha }, { nombre: `${bases[i]}.html`, datos: p.html, fecha }); });
+  const enlace = (t: string, base: string) => `- ${celda(t)}: [.html](${base}.html) · [.md](${base}.md)`;
+  const indice = `# ${tituloIndice}\n\n${[enlace(global.titulo, 'resumen-global'), ...proyectos.map((p, i) => enlace(p.titulo, bases[i]!))].join('\n')}\n`;
+  e.push({ nombre: 'indice.md', datos: indice, fecha });
+  return e;
 }

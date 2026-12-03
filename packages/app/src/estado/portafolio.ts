@@ -1,4 +1,4 @@
-import { fusionar, parseMD, tr, esArchivoMDexa, type Documento, type Fusion } from '@mdexa/core';
+import { fusionar, parseMD, toMD, tr, esArchivoMDexa, colorValido, sinColoresDeOrigen, exportarPortafolio, nombreArchivoPortafolio, nombrePortafolioUnico, nombreMdProyecto, renombrarOrigenColores, type Documento, type Fusion, type PortafolioCompartido } from '@mdexa/core';
 import type { AlmacenPortafolios, EstadoOrigen, Origen, Portafolio, ProyectoLeido } from '../almacenamiento/portafolios';
 
 export const AUTO_REFRESCO_PORTAFOLIO = 15e3;
@@ -84,6 +84,9 @@ export class StorePortafolios {
     return r;
   }
 
+  /** ¿El almacén sabe las rutas de los orígenes? (sólo escritorio: permite ofrecerlas al exportar) */
+  get puedeRutas(): boolean { return !!this.alm.pistas; }
+
   get activo(): Portafolio | undefined { return this.estado.portafolios.find(p => p.id === this.estado.activoId); }
 
   /* ---------- derivados ---------- */
@@ -135,6 +138,7 @@ export class StorePortafolios {
   /* ---------- lectura ---------- */
 
   private async leerOrigen(o: Origen) {
+    if (o.porReconectar) { this.porOrigen.set(o.id, { origen: o, estado: 'reconectar', proyectos: [] }); return; }   // importado: aún no se eligió aquí
     const previo = this.porOrigen.get(o.id);
     const r = await this.alm.leer(o.id).catch(() => ({ estado: 'falta' as EstadoOrigen, proyectos: [] as ProyectoLeido[] }));
     const ant = new Map((previo?.proyectos ?? []).map(p => [p.ref, p]));
@@ -286,14 +290,139 @@ export class StorePortafolios {
     return true;
   }
 
+  /** Elige el color de un proyecto del portafolio activo (`null`: vuelve al automático). Se guarda sólo en este equipo, con la lista de portafolios. */
+  colorear(ref: string, color: number | null) {
+    return this.enCola(async () => {
+      const act = this.activo; if (!act || (color !== null && !colorValido(color))) return;
+      const colores = { ...(act.colores ?? {}) };
+      if (color === null) delete colores[ref]; else colores[ref] = color;
+      const nuevo: Portafolio = { ...act, colores: Object.keys(colores).length ? colores : undefined };
+      if (!nuevo.colores) delete nuevo.colores;
+      await this.cambiarLista(this.estado.portafolios.map(p => (p.id === act.id ? nuevo : p)));
+    });
+  }
+
   /** Quita un origen del portafolio activo (si venía de una carpeta, salen todos sus proyectos) */
   quitarOrigen(origenId: string) {
     return this.enCola(async () => {
       const act = this.activo; if (!act) return;
-      const ps = this.estado.portafolios.map(p => (p.id === act.id ? { ...p, origenes: p.origenes.filter(o => o.id !== origenId) } : p));
+      const ps = this.estado.portafolios.map(p => {
+        if (p.id !== act.id) return p;
+        const q: Portafolio = { ...p, origenes: p.origenes.filter(o => o.id !== origenId), colores: sinColoresDeOrigen(p.colores, origenId) };
+        if (!q.colores) delete q.colores;
+        return q;
+      });
       if (!ps.some(p => p.origenes.some(o => o.id === origenId))) { await this.alm.quitarOrigen(origenId).catch(() => {}); this.porOrigen.delete(origenId); }
       await this.cambiarLista(ps);
     });
+  }
+
+  /* ---------- compartir, importar y crear ---------- */
+
+  /**
+   * Arma el archivo para compartir el portafolio activo. `conRutas` (sólo escritorio, decisión de la persona) añade como
+   * pista la ruta completa de cada origen; en el navegador no hay rutas y nunca se incluyen.
+   */
+  async exportar(conRutas: boolean): Promise<{ texto: string; archivo: string } | null> {
+    const act = this.activo; if (!act) return null;
+    const pistas: Record<string, string> = {};
+    if (conRutas) {
+      for (const o of act.origenes) if (o.porReconectar && o.pista) pistas[o.id] = o.pista;
+      const ids = act.origenes.filter(o => !o.porReconectar).map(o => o.id);
+      if (this.alm.pistas && ids.length) Object.assign(pistas, await this.alm.pistas(ids).catch(() => ({})));
+    }
+    return { texto: exportarPortafolio({ nombre: act.nombre, origenes: act.origenes, colores: act.colores }, pistas, new Date(this.ahora())), archivo: nombreArchivoPortafolio(act.nombre) };
+  }
+
+  /**
+   * Importa un portafolio ya validado (`leerPortafolioCompartido`). Sus orígenes quedan «por reconectar»: hay que elegir en esta
+   * computadora el archivo o la carpeta de cada uno. Crea uno nuevo (con nombre único) o, si se pide, reemplaza uno existente
+   * (nunca sin que la persona lo haya elegido). Los colores viajan con el archivo.
+   */
+  importar(c: PortafolioCompartido, modo: { tipo: 'nuevo'; nombre: string } | { tipo: 'reemplazar'; id: string }): Promise<Portafolio | null> {
+    return this.enCola(async () => {
+      const aleatorio = () => Math.random().toString(36).slice(2, 8);
+      const origenes: Origen[] = [], colores: Record<string, number> = {};
+      for (const o of c.origenes) {
+        const id = `imp-${this.ahora().toString(36)}-${aleatorio()}`;
+        origenes.push({ id, tipo: o.tipo, nombre: o.nombre, porReconectar: true, ...(o.pista ? { pista: o.pista } : {}) });
+        for (const [archivo, color] of Object.entries(o.colores ?? {})) if (colorValido(color)) colores[o.tipo === 'archivo' ? id : `${id}/${archivo}`] = color;
+      }
+      const ps = this.estado.portafolios;
+      let nuevo: Portafolio, lista: Portafolio[];
+      if (modo.tipo === 'reemplazar') {
+        const viejo = ps.find(p => p.id === modo.id); if (!viejo) return null;
+        const resto = ps.filter(p => p.id !== viejo.id);
+        for (const o of viejo.origenes) if (!resto.some(x => x.origenes.some(y => y.id === o.id))) { await this.alm.quitarOrigen(o.id).catch(() => {}); this.porOrigen.delete(o.id); }
+        nuevo = { ...viejo, origenes, colores: undefined };
+        lista = ps.map(p => (p.id === viejo.id ? nuevo : p));
+      } else {
+        nuevo = { id: `p${this.ahora().toString(36)}${aleatorio().slice(0, 4)}`, nombre: nombrePortafolioUnico(modo.nombre.trim() || c.nombre, ps.map(p => p.nombre)), origenes };
+        lista = [...ps, nuevo];
+      }
+      if (Object.keys(colores).length) nuevo.colores = colores; else delete nuevo.colores;
+      await this.cambiarLista(lista, nuevo.id);
+      await this.leerActivo();
+      return nuevo;
+    });
+  }
+
+  /**
+   * Elige en ESTA computadora el archivo o la carpeta que corresponde a un origen importado (desde un clic). Si coincide el nombre,
+   * el origen deja de estar pendiente conservando sus colores. Devuelve `aviso` si no coincide o no se pudo.
+   */
+  async reconectar(origenId: string): Promise<{ ok: boolean; aviso?: string }> {
+    const pendiente = this.estado.portafolios.flatMap(p => p.origenes).find(o => o.id === origenId && o.porReconectar);
+    if (!pendiente) return { ok: false };
+    if (!this.alm.reconectar) return { ok: false, aviso: tr('Este navegador no puede elegir archivos del equipo; usa Chrome o Edge.') };
+    let r;
+    try { r = await this.alm.reconectar({ tipo: pendiente.tipo, nombre: pendiente.nombre, ...(pendiente.pista ? { pista: pendiente.pista } : {}) }); }
+    catch (e) { return { ok: false, aviso: (e as Error).message }; }
+    if (!r) return { ok: false };
+    if (!r.origen) return { ok: false, aviso: r.aviso };
+    const real = r.origen;
+    await this.enCola(async () => {
+      const ps = this.estado.portafolios.map(p => {
+        if (!p.origenes.some(o => o.id === origenId)) return p;
+        const vistos = new Set<string>(), origenes: Origen[] = [];
+        for (const o of p.origenes) {
+          const x: Origen = o.id === origenId ? { id: real.id, tipo: real.tipo, nombre: real.nombre } : o;
+          if (vistos.has(x.id)) continue;   // ya estaba ese mismo archivo o carpeta
+          vistos.add(x.id); origenes.push(x);
+        }
+        const q: Portafolio = { ...p, origenes, colores: renombrarOrigenColores(p.colores, origenId, real.id) };
+        if (!q.colores) delete q.colores;
+        return q;
+      });
+      this.porOrigen.delete(origenId);
+      await this.cambiarLista(ps);
+      const o = this.activo?.origenes.find(x => x.id === real.id);
+      if (o) { this.set({ cargando: true }); try { await this.leerOrigen(o); } finally { this.derivar({ cargando: false, ultimaLectura: this.ahora() }); } }
+    });
+    return { ok: true };
+  }
+
+  /**
+   * Crea un proyecto nuevo (un .md que no existía) y lo suma al portafolio: si se crea dentro de la carpeta de un origen, ese origen
+   * lo detecta; si no, queda como origen archivo. El archivo queda libre (sin candado). Nunca pisa uno existente.
+   */
+  async crearProyecto(doc: Documento, carpeta: string | null): Promise<{ ok: boolean; cancelado?: boolean; aviso?: string; ref?: string; archivo?: string }> {
+    if (!this.alm.crearProyecto) return { ok: false, aviso: tr('Este navegador no puede crear archivos; usa Chrome o Edge.') };
+    const nombre = nombreMdProyecto(doc.meta.proyecto || '');
+    const existe = (archivo: string) => tr('Ya existe un archivo «{a}» ahí; no se tocó. Cambia el nombre del proyecto o elige otro lugar.', { a: archivo });
+    if (carpeta && this.porOrigen.get(carpeta)?.proyectos.some(p => p.archivo.toLowerCase() === nombre.toLowerCase())) return { ok: false, aviso: existe(nombre) };
+    let r;
+    try { r = await this.alm.crearProyecto({ nombre, texto: toMD({ ...doc, candado: null }), carpeta }); }
+    catch (e) { return { ok: false, aviso: tr('No se pudo crear el proyecto: {e}', { e: (e as Error).message }) }; }
+    if (!r) return { ok: false, cancelado: true };
+    if (r.existe) return { ok: false, aviso: existe(r.nombre ?? nombre) };
+    const archivo = r.nombre ?? nombre;
+    if (r.origen) { const o = r.origen; await this.enCola(() => this.sumar([o])); return { ok: true, ref: o.id, archivo }; }
+    await this.enCola(async () => {
+      const o = this.activo?.origenes.find(x => x.id === carpeta);
+      if (o) { await this.leerOrigen(o); this.derivar({ ultimaLectura: this.ahora() }); }
+    });
+    return { ok: true, ref: `${carpeta}/${archivo}`, archivo };
   }
 
   /** Reconfirmar permiso de un origen (en el navegador, desde un clic) y volver a leerlo */

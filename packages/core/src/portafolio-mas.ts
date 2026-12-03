@@ -130,7 +130,7 @@ export function copiarAOtroProyecto(origen: Documento, destino: Documento, ids: 
   let sinDependencias = 0, sinHito = 0;
   for (const a of origen.actividades.filter(x => quieren.has(x.id)).sort((x, y) => x.id - y.id)) {
     const nombre = nombreCorto(a);
-    if (origen.imagenes.some(i => i.act === a.id)) { rechazadas.push({ id: a.id, nombre, motivo: tr('tiene imágenes, que viven junto a su proyecto') }); continue; }
+    if (origen.imagenes.some(i => i.act === a.id)) { rechazadas.push({ id: a.id, nombre, motivo: tr('tiene imágenes, que viven en la carpeta de su proyecto y no se copian al otro') }); continue; }
     const id = siguienteId(d);
     const n: Actividad = { ...a, id, depende: [], etiquetas: [...a.etiquetas] };
     if (a.subtareas) n.subtareas = a.subtareas.map(s => ({ ...s }));

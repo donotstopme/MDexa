@@ -41,6 +41,25 @@ export interface ApiEscritorio {
     releer(ref: string): Promise<ProyectoEscritorio | null>;
     /** Reemplaza el contenido de ese archivo (escritura atómica); lanza si el ref no es válido o el archivo no existe */
     escribir(ref: string, texto: string): Promise<void>;
+    /** Rutas completas de esos orígenes (id -> ruta): sólo para escribirlas en el archivo de portafolio que la persona decide exportar */
+    pistas(ids: string[]): Promise<Record<string, string>>;
+    /**
+     * Importar un portafolio: abre un selector del sistema (archivo o carpeta) posicionado en `pista` si es una ruta absoluta
+     * válida (la página no concede acceso con ella: sólo cuenta lo que la persona elige) y comprueba que el nombre coincida.
+     * null si se cancela; `elegido` (el nombre) si lo elegido no coincide y entonces no se registra nada.
+     */
+    reconectar(o: { tipo: 'archivo' | 'carpeta'; nombre: string; pista?: string }): Promise<{ origen?: OrigenEscritorio; elegido?: string } | null>;
+    /**
+     * Crea un .md NUEVO (nunca sobrescribe): dentro de la carpeta de ese origen (`carpeta` = id de un origen carpeta) o, si es null,
+     * donde la persona elija en el diálogo de guardar (y entonces se registra como origen archivo). `existe`: ya había un archivo así.
+     */
+    crear(nombreSugerido: string, texto: string, carpeta: string | null): Promise<{ origen?: OrigenEscritorio; nombre?: string; existe?: boolean } | null>;
+    /** Imágenes de ESE proyecto: sólo `<carpeta>-imagenes/<archivo>` junto a su .md (la ruta es relativa; nunca se manda una absoluta) */
+    imagen: {
+      guardar(ref: string, ruta: string, datos: ArrayBuffer): Promise<void>;
+      leer(ref: string, ruta: string): Promise<ArrayBuffer | null>;
+      borrar(ref: string, ruta: string): Promise<void>;
+    };
   };
   /** Datos locales (qué has visto, respaldos, carpetas): archivos en la carpeta de datos de la aplicación */
   dato: { leer(clave: string): Promise<unknown>; guardar(clave: string, valor: unknown): Promise<void> };

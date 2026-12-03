@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cargarRegistro, fechasModificacion, guardarRegistro, leerOrigen, leerRef, escribirRef, listarMd, publico, registrar, rutaDeRef, escrituraAtomica, guardarDato, leerDato, leerMarca, nombreSeguro, rutaImagenSegura, pareceArchivoMDexa } from '../src/archivos';
+import { cargarRegistro, fechasModificacion, guardarRegistro, leerOrigen, leerRef, escribirRef, listarMd, publico, registrar, rutaDeRef, escrituraAtomica, guardarDato, leerDato, leerMarca, nombreSeguro, rutaImagenSegura, pareceArchivoMDexa, rutaImagenDeRef, guardarImagenRef, leerImagenRef, borrarImagenRef, MAX_IMAGEN, pistasDe, pistaValida, nombreCoincide, pedidoReconexion, nombreMdNuevo, rutaNuevaEnCarpeta, crearNuevo, ArchivoExistente } from '../src/archivos';
 import { symlinkSync, lstatSync } from 'node:fs';
 
 let dir = '';
@@ -169,5 +169,126 @@ describe('portafolio', () => {
     await escribirRef(reg, 'f', 'otro');
     expect(lstatSync(enlace).isSymbolicLink()).toBe(true);
     expect(readFileSync(real, 'utf8')).toBe('otro');
+  });
+});
+
+describe('imágenes de un proyecto del Portafolio (por ref)', () => {
+  const montar = () => {
+    mkdirSync(path.join(dir, 'datos')); mkdirSync(path.join(dir, 'otra'));
+    writeFileSync(path.join(dir, 'datos', 'alfa.md'), '# a'); writeFileSync(path.join(dir, 'datos', 'beta.md'), '# b'); writeFileSync(path.join(dir, 'suelto.md'), '# s');
+    return [{ id: 'c1', tipo: 'carpeta' as const, ruta: path.join(dir, 'datos') }, { id: 'a1', tipo: 'archivo' as const, ruta: path.join(dir, 'suelto.md') }];
+  };
+  const png = new Uint8Array([137, 80, 78, 71]).buffer;
+
+  it('guarda, lee y borra en la carpeta de imágenes de SU proyecto, junto al .md', async () => {
+    const reg = montar();
+    await guardarImagenRef(reg, 'c1/alfa.md', 'alfa-imagenes/1-a.png', png);
+    await guardarImagenRef(reg, 'c1/beta.md', 'beta-imagenes/1-a.png', png);
+    await guardarImagenRef(reg, 'a1', 'suelto-imagenes/2-b.png', png);
+    expect(readdirSync(path.join(dir, 'datos', 'alfa-imagenes'))).toEqual(['1-a.png']);
+    expect(readdirSync(path.join(dir, 'datos', 'beta-imagenes'))).toEqual(['1-a.png']);
+    expect(readdirSync(path.join(dir, 'suelto-imagenes'))).toEqual(['2-b.png']);
+    expect(new Uint8Array((await leerImagenRef(reg, 'c1/alfa.md', 'alfa-imagenes/1-a.png'))!)).toEqual(new Uint8Array(png));
+    await borrarImagenRef(reg, 'c1/alfa.md', 'alfa-imagenes/1-a.png');
+    expect(await leerImagenRef(reg, 'c1/alfa.md', 'alfa-imagenes/1-a.png')).toBeNull();
+    expect(readdirSync(path.join(dir, 'datos', 'beta-imagenes'))).toEqual(['1-a.png']);
+  });
+
+  it.each([
+    ['ref desconocido', 'zz/alfa.md', 'alfa-imagenes/1.png'],
+    ['ref de carpeta sin nombre', 'c1', 'alfa-imagenes/1.png'],
+    ['ref con barras', 'c1/../x.md', 'alfa-imagenes/1.png'],
+    ['ref que no es .md', 'c1/alfa.txt', 'alfa-imagenes/1.png'],
+    ['ruta con ..', 'c1/alfa.md', '../x.png'],
+    ['ruta dentro con ..', 'c1/alfa.md', 'alfa-imagenes/../../x.png'],
+    ['subcarpeta', 'c1/alfa.md', 'alfa-imagenes/sub/x.png'],
+    ['carpeta que no es de imágenes', 'c1/alfa.md', 'otra/x.png'],
+    ['ruta absoluta', 'c1/alfa.md', '/etc/passwd'],
+    ['ruta de Windows', 'c1/alfa.md', 'C:/x.png'],
+    ['ref que no es texto', 7, 'alfa-imagenes/1.png'],
+    ['ruta que no es texto', 'c1/alfa.md', null],
+  ])('rechaza %s', async (_n, ref, ruta) => {
+    const reg = montar();
+    expect(rutaImagenDeRef(reg, ref, ruta)).toBeNull();
+    await expect(guardarImagenRef(reg, ref, ruta, png)).rejects.toThrow();
+    await expect(borrarImagenRef(reg, ref, ruta)).rejects.toThrow();
+    expect(await leerImagenRef(reg, ref, ruta)).toBeNull();
+    expect(readdirSync(dir).sort()).toEqual(['datos', 'otra', 'suelto.md']);
+  });
+
+  it('no escribe datos que no sean binarios ni imágenes enormes', async () => {
+    const reg = montar();
+    await expect(guardarImagenRef(reg, 'c1/alfa.md', 'alfa-imagenes/1.png', 'texto')).rejects.toThrow();
+    await expect(guardarImagenRef(reg, 'c1/alfa.md', 'alfa-imagenes/1.png', new ArrayBuffer(MAX_IMAGEN + 1))).rejects.toThrow();
+    expect(readdirSync(path.join(dir, 'datos'))).toEqual(['alfa.md', 'beta.md']);
+  });
+
+  it('una carpeta de imágenes que es un enlace simbólico no se usa (no se sale de la carpeta)', async () => {
+    const reg = montar();
+    symlinkSync(path.join(dir, 'otra'), path.join(dir, 'datos', 'alfa-imagenes'));
+    await expect(guardarImagenRef(reg, 'c1/alfa.md', 'alfa-imagenes/1.png', png)).rejects.toThrow(/enlace/);
+    expect(readdirSync(path.join(dir, 'otra'))).toEqual([]);
+    expect(await leerImagenRef(reg, 'c1/alfa.md', 'alfa-imagenes/1.png')).toBeNull();
+  });
+});
+
+describe('compartir un portafolio y crear proyectos (Portafolio)', () => {
+  const reg = (): ReturnType<typeof registrar>[] => {
+    mkdirSync(path.join(dir, 'equipo'));
+    const r: ReturnType<typeof registrar>[] = [];
+    registrar(r, 'carpeta', path.join(dir, 'equipo'), () => 'c1');
+    registrar(r, 'archivo', path.join(dir, 'suelto.md'), () => 'a1');
+    return r;
+  };
+
+  it('las pistas salen sólo de orígenes registrados y se ignora lo demás', () => {
+    const r = reg();
+    expect(pistasDe(r, ['c1', 'a1', 'zz', 5, '../x'])).toEqual({ c1: path.join(dir, 'equipo'), a1: path.join(dir, 'suelto.md') });
+    expect(pistasDe(r, 'c1')).toEqual({});
+  });
+
+  it('la pista de un archivo importado sólo vale si es una ruta absoluta razonable', () => {
+    expect(pistaValida(path.join(dir, 'x'))).toBe(path.normalize(path.join(dir, 'x')));
+    for (const mala of ['relativa/x', '', 5, null, undefined, `${dir}/a\0b`, `${dir}/a\nb`, '/' + 'a'.repeat(1030)]) expect(pistaValida(mala)).toBeNull();
+  });
+
+  it('el pedido de reconexión valida tipo y nombre (sin rutas ni separadores) y descarta la pista mala', () => {
+    expect(pedidoReconexion({ tipo: 'carpeta', nombre: 'Equipo', pista: path.join(dir, 'e') })).toEqual({ tipo: 'carpeta', nombre: 'Equipo', pista: path.normalize(path.join(dir, 'e')) });
+    expect(pedidoReconexion({ tipo: 'archivo', nombre: 'a.md', pista: '../../etc' })).toEqual({ tipo: 'archivo', nombre: 'a.md', pista: null });
+    for (const mal of [null, 5, {}, { tipo: 'url', nombre: 'a' }, { tipo: 'archivo', nombre: '../a.md' }, { tipo: 'archivo', nombre: 'a/b.md' }, { tipo: 'archivo', nombre: '' }, { tipo: 'archivo', nombre: 'a'.repeat(300) }]) expect(pedidoReconexion(mal)).toBeNull();
+  });
+
+  it('lo elegido debe llamarse como pedía el portafolio (sin distinguir mayúsculas)', () => {
+    expect(nombreCoincide('Gamma.md', path.join(dir, 'x', 'gamma.MD'))).toBe(true);
+    expect(nombreCoincide('gamma.md', path.join(dir, 'x', 'beta.md'))).toBe(false);
+    expect(nombreCoincide('', path.join(dir, 'x'))).toBe(false);
+  });
+
+  it('nombre de un .md nuevo: un solo componente, con .md y sin nombres reservados', () => {
+    expect(nombreMdNuevo('mi-proyecto')).toBe('mi-proyecto.md');
+    expect(nombreMdNuevo('../../etc/pwn.md')).not.toMatch(/[\\/]/);
+    expect(nombreMdNuevo('a:b*c.md')).toBe('a-b-c.md');
+    expect(nombreMdNuevo('con')).toBe('_con.md');
+    for (const mal of ['', '   ', '...', 5, null]) expect(nombreMdNuevo(mal)).toBeNull();
+  });
+
+  it('crea un archivo nuevo en la carpeta de un origen registrado y nunca pisa uno existente', async () => {
+    const r = reg(), ruta = rutaNuevaEnCarpeta(r, 'c1', 'nuevo');
+    expect(ruta).toBe(path.join(dir, 'equipo', 'nuevo.md'));
+    await crearNuevo(ruta!, 'contenido A');
+    expect(readFileSync(ruta!, 'utf8')).toBe('contenido A');
+    await expect(crearNuevo(ruta!, 'otro')).rejects.toBeInstanceOf(ArchivoExistente);
+    expect(readFileSync(ruta!, 'utf8')).toBe('contenido A');
+    await expect(crearNuevo(ruta!, 5)).rejects.toThrow();
+  });
+
+  it('sólo crea dentro de carpetas registradas: un archivo suelto, un id falso o un nombre con rutas no sirven', () => {
+    const r = reg();
+    expect(rutaNuevaEnCarpeta(r, 'a1', 'x')).toBeNull();
+    expect(rutaNuevaEnCarpeta(r, 'zz', 'x')).toBeNull();
+    expect(rutaNuevaEnCarpeta(r, 5, 'x')).toBeNull();
+    expect(rutaNuevaEnCarpeta(r, 'c1', '')).toBeNull();
+    const peligro = rutaNuevaEnCarpeta(r, 'c1', '../../fuera');
+    expect(path.relative(path.join(dir, 'equipo'), peligro!).startsWith('..')).toBe(false);
   });
 });

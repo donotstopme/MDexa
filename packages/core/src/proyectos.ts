@@ -1,7 +1,7 @@
 import { normaliza } from './utilidades';
 import { SEPARADOR_PORTAFOLIO, proyectoDeNegocio } from './portafolio-nombres';
 
-/* ============ Color de cada proyecto del Portafolio (automático, no se guarda) ============ */
+/* ============ Color de cada proyecto del Portafolio (automático; la persona puede elegir otro, sólo en su equipo) ============ */
 
 export interface TonosProyecto {
   /** Color de acento: punto, borde, barra */
@@ -38,19 +38,40 @@ export function hashNombre(nombre: string): number {
 /** Color de un proyecto sólo por su nombre (índice de la paleta) */
 export const colorProyecto = (nombre: string): number => hashNombre(nombre) % N_COLORES_PROYECTO;
 
+/** ¿Es un índice válido de la paleta? */
+export const colorValido = (c: unknown): c is number => typeof c === 'number' && Number.isInteger(c) && c >= 0 && c < N_COLORES_PROYECTO;
+
 /**
- * Colores de un conjunto de proyectos: cada uno parte del que le toca por su nombre y, si ya lo tiene otro, pasa al siguiente libre
- * (se recorren por nombre, así el resultado no depende del orden de entrada). Con 10 proyectos o menos nunca se repite ninguno.
+ * Colores de un conjunto de proyectos. Los que la persona eligió (`elegidos`: nombre → índice de la paleta, sólo en este equipo)
+ * se respetan tal cual, aunque se repitan. Los demás parten del que les toca por su nombre y, si ya lo tiene otro, pasan al
+ * siguiente libre: los automáticos evitan los elegidos y se recorren por nombre, así el resultado no depende del orden de entrada.
+ * Con 10 proyectos o menos, ningún automático choca con otro color.
  */
-export function asignarColores(nombres: Iterable<string>): Map<string, number> {
+export function asignarColores(nombres: Iterable<string>, elegidos?: ReadonlyMap<string, number>): Map<string, number> {
   const unicos = [...new Set(nombres)].sort((a, b) => normaliza(a).localeCompare(normaliza(b)) || a.localeCompare(b));
   const usados = new Set<number>(), r = new Map<string, number>();
+  for (const n of unicos) { const c = elegidos?.get(n); if (colorValido(c)) { usados.add(c); r.set(n, c); } }
   for (const n of unicos) {
+    if (r.has(n)) continue;
     let c = colorProyecto(n);
     if (usados.size < N_COLORES_PROYECTO) while (usados.has(c)) c = (c + 1) % N_COLORES_PROYECTO;
     usados.add(c); r.set(n, c);
   }
   return r;
+}
+
+/** Colores elegidos por clave de proyecto (ref) → por nombre con que se muestra, descartando índices que no son de la paleta */
+export function elegidosPorNombre(nombres: Iterable<[string, string]>, porClave?: Readonly<Record<string, number>>): Map<string, number> {
+  const r = new Map<string, number>();
+  for (const [clave, nombre] of nombres) { const c = porClave?.[clave]; if (colorValido(c)) r.set(nombre, c); }
+  return r;
+}
+
+/** Quita las elecciones de color de los proyectos de un origen (su ref es el id del origen o `id/archivo`) */
+export function sinColoresDeOrigen(porClave: Readonly<Record<string, number>> | undefined, origenId: string): Record<string, number> | undefined {
+  if (!porClave) return porClave as undefined;
+  const r = Object.fromEntries(Object.entries(porClave).filter(([ref]) => ref !== origenId && !ref.startsWith(origenId + '/')));
+  return Object.keys(r).length ? r : undefined;
 }
 
 /** Nombre del proyecto de un negocio del documento fusionado («Proyecto › Negocio»); '' si no lo trae */

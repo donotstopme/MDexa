@@ -360,6 +360,8 @@ export class Sesion {
       }
     } catch (e) { this.ui.avisar(tr('No se pudo guardar la imagen en la carpeta: {e}', { e: (e as Error).message })); if (!nuevas.length) return false; }
     const ok = await this.editarSinTomar(d => agregarImagenes(d, id, nuevas, this.estado.usuario), 'la imagen');
+    // Si no se pudo anotar (p. ej. otra persona tomó el archivo) los archivos recién guardados no quedan huérfanos en la carpeta
+    if (!ok) for (const n of nuevas) await this.alm.borrarImagen(n.archivo).catch(() => {});
     if (ok) this.ui.avisar(nuevas.length === 1 ? tr('Imagen agregada') : tr('{n} imágenes agregadas', { n: nuevas.length }));
     return ok;
   }

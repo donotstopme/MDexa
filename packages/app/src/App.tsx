@@ -6,7 +6,9 @@ import { borrarAviso, firmaAviso, guardarAviso, marcarAviso, type Aviso, type Da
   SEPARADOR_PORTAFOLIO, VERSION_MDEXA, bloquesProyectos, bloquesSemanales, ordenDeBloques, claveSubNegocio, coloresDeFusion, candadoVigente, claveFavoritas, combinarNovedades, dependenciaCruzada, exportarCsvPortafolio, generarICSPortafolio,
   construirSelector, type OrigenGuardado, type RecienteSel,
   nomCorto, pendientesAlMover, personasConocidas, ponerEtiqueta, quitarNota, subtareasDe, negocioDe, type Nota, type Subtarea, EST, fechaISO, filtrar, statsNegocios, unicos, type Bloque, type Hito, type Documento,
+  type PortafolioCompartido, type Alerta, type Respaldo, alertasResumen, partesNegocio, SIN_RESP,
 } from '@mdexa/core';
+import { leerCapacidad } from './estado/capacidad';
 import { crearAlmacenamientoWeb } from './almacenamiento/web';
 import { crearAlmacenamientoMemoria } from './almacenamiento/memoria';
 import { crearAlmacenamientoEscritorio, localEscritorio } from './almacenamiento/escritorio';
@@ -57,7 +59,9 @@ import { DialogoManual } from './componentes/DialogoManual';
 import { DialogoBitacora } from './componentes/DialogoBitacora';
 import { DialogoSemanal } from './componentes/DialogoSemanal';
 import { ProveedorProyectos } from './estado/proyectos';
-import { DialogoReporte } from './componentes/DialogoReporte';
+import { DialogoReporte, descargar } from './componentes/DialogoReporte';
+import { PanelAvance } from './componentes/portafolio/PanelAvance';
+import { DialogoDestinoProyecto, DialogoExportarPortafolio, DialogoImportarPortafolio } from './componentes/portafolio/DialogosCompartir';
 import { DialogoNotas } from './componentes/DialogoNotas';
 import { DialogoNovedades } from './componentes/DialogoNovedades';
 import { DialogoRespaldos } from './componentes/DialogoRespaldos';
@@ -105,7 +109,8 @@ export function App() {
   const [origenPf, setOrigenPf] = useState<OrigenGuardado | null>(leerOrigen);
   const [ordenPf, setOrdenPf] = useState<OrdenProyectos>(() => { try { const v = localStorage.getItem('mdexa.portafolioOrden'); return v === 'nombre' || v === 'avance' ? v : 'atraso'; } catch { return 'atraso'; } });
   /** Colores de los proyectos del Portafolio abierto: el mismo en etiquetas, tarjetas, panel, selector y reportes */
-  const coloresPf = useMemo(() => (enP ? coloresDeFusion(ep.fusion) : null), [enP, ep.fusion]);
+  const coloresElegidos = pf.portafolios.find(x => x.id === pf.activoId)?.colores;
+  const coloresPf = useMemo(() => (enP ? coloresDeFusion(ep.fusion, coloresElegidos) : null), [enP, ep.fusion, coloresElegidos]);
   const docSesion = e.doc;
   const doc = enP ? ep.fusion.doc : docSesion;
   const modo = enP ? 'lectura' : e.modo;
@@ -138,15 +143,22 @@ export function App() {
   const [etqMasivo, setEtqMasivo] = useState<HTMLElement | null>(null);
   const cerrarMenu = useCallback(() => setMasivo(null), []);
   const [notasRef, setNotasRef] = useState<Ref | null>(null);
-  const [imgId, setImgId] = useState<number | null>(null);
+  const [imgId, setImgId] = useState<Ref | null>(null);
   const [subs, setSubs] = useState<(Ref & { ancla: HTMLElement }) | null>(null);
   const [etq, setEtq] = useState<(Ref & { ancla: HTMLElement }) | null>(null);
   const [form, setForm] = useState<{ clave: string; id: number | null; preset?: Preset } | null>(null);
   const [elegirProy, setElegirProy] = useState<Preset | null>(null);
   /** Portafolio: acciones que operan sobre un proyecto (importar, renombrar negocio, etiquetas, mover) piden primero cuál; `proyAdm` es el elegido */
-  const [pideProy, setPideProy] = useState<{ tipo: 'importar' | 'renombrar' | 'etqadmin' | 'hito'; neg?: string } | { tipo: 'mover'; ids: number[] } | null>(null);
+  const [pideProy, setPideProy] = useState<{ tipo: 'importar' | 'renombrar' | 'etqadmin' | 'hito' | 'respaldos' | 'copia' | 'sprint'; neg?: string } | { tipo: 'mover'; ids: number[] } | null>(null);
   const [proyAdm, setProyAdm] = useState('');
   const [formMeta, setFormMeta] = useState<'editar' | 'nuevo' | null>(null);
+  /** Portafolio: formulario de meta de un proyecto (ref) y el de proyecto nuevo (con la carpeta donde se crea; null = elegir al guardar) */
+  const [metaPf, setMetaPf] = useState<string | null>(null);
+  const [nuevoPf, setNuevoPf] = useState<{ carpeta: string | null } | 'destino' | null>(null);
+  /** Portafolio: respaldos y nuevo sprint de UN proyecto (ref) */
+  const [respPf, setRespPf] = useState<{ ref: string; sesion: Sesion } | null>(null);
+  const [sprintPf, setSprintPf] = useState<string | null>(null);
+  const [dlgCompartir, setDlgCompartir] = useState<'importar' | 'exportar' | null>(null);
   const [pres, setPres] = useState(false);
   const [presZoom, setPresZoom] = useState(() => { try { return Math.min(2, Math.max(1, parseFloat(localStorage.getItem('mdexa.presZoom') || '') || 1.3)); } catch { return 1.3; } });
   const presNeg = useRef<string[] | null>(null), presFs = useRef(false);
@@ -331,6 +343,8 @@ export function App() {
   };
   const eliminar = (id: number) => { const r = resolver(id); if (r) eliminarEn(r.clave, r.id); };
   const escritura = escrituraNormal;
+  /** Nombre del archivo .md de un proyecto (en la vista normal, el abierto): de él sale la carpeta de imágenes */
+  const archivoDe = (clave: string): string => (enP ? pf.proyectos.find(p => p.ref === clave)?.archivo ?? clave : e.nombre);
 
   // Selección múltiple (sólo con el archivo tomado); se limpia al soltar y se poda si las actividades desaparecen
   useEffect(() => { if (!editando) { setSeleccion(s => (s.size ? new Set() : s)); setEtqMasivo(null); setMasivo(null); } }, [editando]);
@@ -485,9 +499,12 @@ export function App() {
 
   /* ---------- modo presentación ---------- */
   const negociosPres = ['', ...unicos((doc?.actividades ?? []).map(negocioDe)).sort((a, b) => (a === SIN_NEGOCIO ? 1 : b === SIN_NEGOCIO ? -1 : a.localeCompare(b, 'es')))];
+  /** Portafolio: en la presentación se pasa de PROYECTO (no de negocio) en las vistas combinadas; el Resumen no se filtra */
+  const proyectosPres = enP ? ['', ...[...ep.fusion.nombres.values()].sort((a, b) => a.localeCompare(b, 'es'))] : [];
+  const negociosDeProyecto = (nombre: string) => unicos((doc?.actividades ?? []).filter(a => partesNegocio(a.negocio).proyecto === nombre).map(negocioDe));
+  const proyectoPresActual = () => { const ps = new Set(ui.filtros.neg.map(n => partesNegocio(n).proyecto)); return ps.size === 1 ? [...ps][0]! : ''; };
   const entrarPres = () => {
     if (!doc) { sesion.avisar(tr('Abre primero un archivo .md')); return; }
-    if (enP) { sesion.avisar(tr('El modo presentación se usa con un proyecto abierto.')); return; }
     if (pres) return;
     presNeg.current = [...ui.filtros.neg]; presFs.current = !!document.fullscreenElement;
     if (ui.vista === 'mias') ui.setVista('kanban');
@@ -503,6 +520,11 @@ export function App() {
     if (presNeg.current) { ui.setFiltros({ neg: presNeg.current }); presNeg.current = null; }
   };
   const pasarNegocio = (d: number) => {
+    if (enP) {
+      if (resumen) { sesion.avisar(tr('Pasar de proyecto sólo está en las vistas combinadas: elige una vista en la barra.')); return; }
+      const i = Math.max(0, proyectosPres.indexOf(proyectoPresActual())), sig = proyectosPres[(i + d + proyectosPres.length) % proyectosPres.length]!;
+      ui.setFiltros({ neg: sig ? negociosDeProyecto(sig) : [] }); window.scrollTo(0, 0); return;
+    }
     const act = ui.filtros.neg.length === 1 ? ui.filtros.neg[0] : '', i = Math.max(0, negociosPres.indexOf(act)), sig = negociosPres[(i + d + negociosPres.length) % negociosPres.length];
     ui.setFiltros({ neg: sig ? [sig] : [] }); window.scrollTo(0, 0);
   };
@@ -567,7 +589,7 @@ export function App() {
   });
 
   /** Portafolio: abre una acción de administración sobre UN proyecto (primero se elige cuál) */
-  const pedirProyecto = (tipo: 'importar' | 'renombrar' | 'etqadmin', neg?: string) => {
+  const pedirProyecto = (tipo: 'importar' | 'renombrar' | 'etqadmin' | 'respaldos' | 'copia' | 'sprint', neg?: string) => {
     if (!pf.disponible) { sesion.avisar(tr('Este navegador no permite escribir archivos. Usa Chrome o Edge.')); return; }
     setPideProy({ tipo, neg });
   };
@@ -576,9 +598,15 @@ export function App() {
     if (!q) return;
     if (q.tipo === 'mover') { void moverA(q.ids, ref); return; }
     if (q.tipo === 'hito') { setFormHito({ clave: ref, id: null }); return; }
+    if (q.tipo === 'respaldos') { abrirRespaldosPf(ref); return; }
+    if (q.tipo === 'copia') { descargarCopiaPf(ref); return; }
+    if (q.tipo === 'sprint') { setSprintPf(ref); return; }
     setProyAdm(ref); setRenNeg(q.neg); setDlg(q.tipo);
   };
-  const textosProyecto = (tipo: 'importar' | 'renombrar' | 'etqadmin' | 'mover' | 'hito'): TextosProyecto => ({
+  const textosProyecto = (tipo: 'importar' | 'renombrar' | 'etqadmin' | 'mover' | 'hito' | 'respaldos' | 'copia' | 'sprint'): TextosProyecto => ({
+    respaldos: { icono: 'capas', titulo: tr('Respaldos'), texto: tr('¿De qué proyecto quieres ver los respaldos? Cada proyecto guarda los suyos en este equipo.'), boton: tr('Continuar') },
+    copia: { icono: 'descargar', titulo: tr('Descargar copia .md'), texto: tr('¿De qué proyecto quieres descargar una copia?'), boton: tr('Descargar') },
+    sprint: { icono: 'sprint', titulo: tr('Nuevo sprint'), texto: tr('¿De qué proyecto se copian las actividades al sprint? El sprint se crea como un archivo nuevo.'), boton: tr('Continuar') },
     importar: { icono: 'subir', titulo: tr('Importar desde Excel o CSV'), texto: tr('¿A qué proyecto se importan las actividades? Se toma solo ese proyecto al cargarlas.'), boton: tr('Continuar') },
     renombrar: { icono: 'tienda', titulo: tr('Renombrar negocio'), texto: tr('¿En qué proyecto está el negocio? Sólo cambia ese proyecto.'), boton: tr('Continuar') },
     etqadmin: { icono: 'etiqueta', titulo: tr('Administrar etiquetas'), texto: tr('¿De qué proyecto son las etiquetas? Cada proyecto tiene las suyas.'), boton: tr('Continuar') },
@@ -723,13 +751,89 @@ export function App() {
   };
   const agregarArchivosPf = () => { void portafolio.agregarArchivos().then(n => { if (n) { setResumen(true); sesion.avisar(tr('{n} {n|archivo agregado|archivos agregados} al portafolio', { n })); } }); };
   const agregarCarpetaPf = () => { void portafolio.agregarCarpeta().then(ok => { if (ok) { setResumen(true); sesion.avisar(tr('Carpeta agregada al portafolio')); } }); };
+  /** Portafolio: editar nombre y meta de UN proyecto (toma el proyecto al guardar). `false` deja el formulario abierto con lo escrito. */
+  const cambiarMetaPf = async (ref: string, r: { proyecto: string; inicio: string; fin: string }): Promise<boolean> => {
+    const antes = ep.fusion.nombres.get(ref) ?? '';
+    const ok = await editor.editarMeta(ref, d => conMeta(d, r, e.usuario));
+    if (!ok) return false;
+    const despues = r.proyecto.trim() || archivoDe(ref).replace(/\.md$/i, '');
+    if (antes && despues !== antes) {   // los filtros por negocio llevan el nombre del proyecto: se siguen
+      const mapa = (x: string) => (x === antes ? despues : x.startsWith(antes + SEPARADOR_PORTAFOLIO) ? despues + x.slice(antes.length) : x);
+      if (ui.filtros.neg.some(x => mapa(x) !== x)) ui.setFiltros({ neg: ui.filtros.neg.map(mapa) });
+    }
+    sesion.avisar(tr('Meta de «{p}» actualizada', { p: despues }));
+    return true;
+  };
+  /** Portafolio: «Nuevo proyecto». Con una sola carpeta se crea ahí; con varias se pregunta; sin carpetas se elige al guardar. */
+  const nuevoProyectoPf = () => {
+    if (!pf.disponible) { sesion.avisar(tr('Este navegador no permite escribir archivos. Usa Chrome o Edge.')); return; }
+    const carpetas = pf.origenes.filter(o => o.origen.tipo === 'carpeta' && o.estado === 'ok');
+    setNuevoPf(carpetas.length > 1 ? 'destino' : { carpeta: carpetas[0]?.origen.id ?? null });
+  };
+  const crearProyectoPf = async (r: { proyecto: string; inicio: string; fin: string }, carpeta: string | null): Promise<boolean> => {
+    const res = await portafolio.crearProyecto(documentoNuevo(r), carpeta);
+    if (res.ok) { setResumen(true); sesion.avisar(tr('Proyecto «{p}» creado en {a}. Queda libre para quien lo tome.', { p: r.proyecto || res.archivo || '', a: res.archivo ?? '' })); return true; }
+    if (res.aviso) sesion.avisar(res.aviso);
+    return false;
+  };
+  const exportarPf = async (conRutas: boolean) => {
+    const r = await portafolio.exportar(conRutas);
+    if (r) { descargar(r.archivo, r.texto, 'application/json'); sesion.avisar(tr('Portafolio exportado: {a}', { a: r.archivo })); }
+  };
+  const importarPf = async (c: PortafolioCompartido, modo: Parameters<StorePortafolios['importar']>[1]) => {
+    if (!portafolio.getSnapshot().listo) await portafolio.iniciar();
+    const p = await portafolio.importar(c, modo);
+    if (!p) return;
+    await irAPortafolio(p.id);
+    sesion.avisar(tr('Portafolio «{n}» importado. Elige en este equipo el archivo o la carpeta de cada origen.', { n: p.nombre }));
+  };
+  const reconectarPf = async (id: string) => {
+    const r = await portafolio.reconectar(id);
+    if (r.aviso) sesion.avisar(r.aviso); else if (r.ok) sesion.avisar(tr('Origen reconectado'));
+  };
+  /* Alertas del Resumen: reglas puras del core (hoy inyectado); cada una lleva a la vista con el filtro puesto */
+  const [alertasAbiertas, setAlertasAbiertas] = useState(() => { try { return localStorage.getItem('mdexa.portafolioAlertas') !== '0'; } catch { return true; } });
+  const alertasPf = useMemo(() => (enP ? alertasResumen({
+    proyectos: pf.proyectos.filter(p => p.doc).map(p => ({ ref: p.ref, nombre: ep.fusion.nombres.get(p.ref) ?? p.nombre, doc: editor.docDe(p.ref) })),
+    actividades: ep.fusion.doc.actividades, hoy, ahora: Date.now(), capacidad: leerCapacidad(),
+  }) : []),
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [enP, pf.proyectos, ep.fusion, hoy]);
+  const [avanceAbierto, setAvanceAbierto] = useState(() => { try { return localStorage.getItem('mdexa.portafolioAvance') === '1'; } catch { return false; } });
+  const cambiarAvanceAbierto = (v: boolean) => { setAvanceAbierto(v); try { localStorage.setItem('mdexa.portafolioAvance', v ? '1' : '0'); } catch { /* sin almacenamiento local */ } };
+  const cambiarAlertasAbiertas = (v: boolean) => { setAlertasAbiertas(v); try { localStorage.setItem('mdexa.portafolioAlertas', v ? '1' : '0'); } catch { /* sin almacenamiento local */ } };
+  const irAlerta = (a: Alerta) => {
+    if (a.tipo === 'hito') { setDlg('hitos'); return; }
+    const negocios = [...new Set(ep.fusion.doc.actividades.filter(x => partesNegocio(x.negocio).proyecto === a.proyecto).map(negocioDe))];
+    setResumen(false); ui.limpiarFiltros();
+    if (a.tipo === 'sobrecarga') { ui.setVista('carga'); ui.setFiltros({ resp: [a.persona ?? ''] }); return; }
+    ui.setVista('lista'); ui.setFiltros({ neg: negocios, verBacklog: true, ...(a.tipo === 'sinResponsable' ? { resp: [SIN_RESP] } : {}) });
+  };
+  /** Portafolio: respaldos de UN proyecto (la lista es la misma, por archivo, de la vista normal) */
+  const abrirRespaldosPf = (ref: string) => { void editor.sesionPara(ref).then(async s => { if (s && s.getSnapshot().modo === 'lectura') await s.refrescar({ silencioso: true }); if (s) setRespPf({ ref, sesion: s }); else sesion.avisar(tr('No se pudo abrir el proyecto: no se encuentra o falta el permiso.')); }); };
+  const descargarCopiaPf = (ref: string) => {
+    const d = editor.docDe(ref); if (!d) return;
+    bajarMd({ ...d, candado: null }, archivoDe(ref));
+    sesion.avisar(tr('Copia de «{p}» descargada', { p: ep.fusion.nombres.get(ref) ?? archivoDe(ref) }));
+  };
+  /** Portafolio: nuevo sprint a partir de UN proyecto: se crea como archivo nuevo con la capa de almacenamiento y entra al portafolio */
+  const crearSprintPf = async (ref: string, o: OpcionesSprint) => {
+    setSprintPf(null);
+    const d = editor.docDe(ref); if (!d) return;
+    const nuevo = crearSprint(d, o, e.usuario, archivoDe(ref));
+    const carpeta = ref.includes('/') ? ref.split('/')[0]! : null, nomCarpeta = carpeta ? pf.origenes.find(x => x.origen.id === carpeta)?.origen.nombre ?? '' : '';
+    if (!window.confirm(carpeta
+      ? tr('Se crea un archivo nuevo para el sprint «{n}» ({a} {a|actividad|actividades}) en la carpeta «{c}» y se agrega al portafolio. El proyecto de origen no cambia. ¿Continuar?', { n: o.nombre, a: nuevo.actividades.length, c: nomCarpeta })
+      : tr('Se crea un archivo nuevo para el sprint «{n}» ({a} {a|actividad|actividades}) donde elijas y se agrega al portafolio. El proyecto de origen no cambia. ¿Continuar?', { n: o.nombre, a: nuevo.actividades.length }))) return;
+    await editor.sesionPara(ref); await editor.respaldar(ref, 'Antes de crear el sprint');
+    const r = await portafolio.crearProyecto(nuevo, carpeta);
+    if (r.ok) { setResumen(true); sesion.avisar(tr('Sprint «{n}» creado con {a} {a|actividad|actividades} en {f}', { n: o.nombre, a: nuevo.actividades.length, f: r.archivo ?? '' })); }
+    else if (r.aviso) sesion.avisar(r.aviso);
+  };
   const cambiarOrdenPf = (o: OrdenProyectos) => { setOrdenPf(o); try { localStorage.setItem('mdexa.portafolioOrden', o); } catch { /* sin almacenamiento local */ } };
   const acc: Acciones = {
     notas: id => { const r = resolver(id); if (r) abrirNotas(r); },
-    imgs: id => {
-      if (enP) { sesion.avisar(tr('Las imágenes no están disponibles en el Portafolio: abre el proyecto para verlas o agregarlas.')); return; }
-      setSubs(null); setEtq(null); setImgId(id);
-    },
+    imgs: id => { const r = resolver(id); if (r) { setSubs(null); setEtq(null); setImgId(r); } },
     subs: (id, ancla) => { const r = resolver(id); if (!r) return; setEtq(null); setSubs(s => (s && s.id === r.id && s.clave === r.clave ? null : { ...r, ancla })); },
     etq: (id, ancla) => {
       if (!editando) { sesion.avisar(tr('Toma el archivo para editar las etiquetas')); return; }
@@ -783,19 +887,22 @@ export function App() {
         onAbrir={() => { if (enP) cerrarPortafolio(); abrirArchivo(); }} onRefrescar={() => (enP ? portafolio.refrescar() : sesion.refrescar())} onNovedades={() => setDlg(dlg === 'novedades' ? null : 'novedades')} avisos={novedades.avisos.length} avisosMen={novedades.avisosMenciones.length > 0} onAvisos={abrirAvisos} onBitacora={() => { setBitAct(null); setDlg('bitacora'); }} onHitos={() => setDlg('hitos')} onManual={() => setDlg('manual')}
         onReporte={async () => { if (enP) await portafolio.refrescar(); else if (modo === 'lectura') await sesion.refrescar({ silencioso: true }); setDlg('reporte'); }}
         onTema={ui.setTema} onUsuario={() => sesion.cambiarUsuario()}
-        extras={enP ? [{ titulo: tr('Importar desde Excel o CSV'), desc: tr('Carga actividades en el proyecto que elijas'), onClick: () => pedirProyecto('importar') }, { titulo: tr('Exportar a CSV'), desc: tr('Las actividades de todos los proyectos en un archivo para Excel'), onClick: () => setDlg('exportar') }, { titulo: tr('Reporte semanal'), desc: tr('Resumen de la semana de todos los proyectos'), onClick: () => setDlg('semanal') }, { titulo: tr('Exportar al calendario (.ics)'), desc: tr('Fechas fin de todos los proyectos para Outlook, Google o Apple'), onClick: () => setDlg('ics') }, { titulo: tr('Renombrar negocio'), desc: tr('Cambia el nombre en un proyecto'), onClick: () => abrirRenombrar() }, { titulo: tr('Administrar etiquetas'), desc: tr('Renombrar, recolorear o borrar etiquetas de un proyecto'), onClick: () => pedirProyecto('etqadmin') }, { titulo: tr('Atajos de teclado'), desc: tr('Tecla ? en cualquier momento'), onClick: () => setDlg('atajos') }] : [{ titulo: tr('Nuevo .md'), desc: tr('Archivo vacío para un proyecto nuevo'), onClick: () => setFormMeta('nuevo') }, ...(doc ? [{ titulo: tr('Nuevo sprint'), desc: tr('Copia actividades elegidas a un archivo nuevo'), onClick: () => setDlg('sprint') }, { titulo: tr('Importar desde Excel o CSV'), desc: tr('Carga actividades de un archivo o pegadas de Excel'), onClick: () => setDlg('importar') }, { titulo: tr('Exportar a CSV'), desc: tr('Las actividades en un archivo para Excel'), onClick: () => setDlg('exportar') }, { titulo: tr('Reporte semanal'), desc: tr('Resumen de la semana listo para un correo'), onClick: () => setDlg('semanal') }, { titulo: tr('Renombrar negocio'), desc: tr('Cambia el nombre en todas sus actividades'), onClick: () => abrirRenombrar() }, { titulo: tr('Administrar etiquetas'), desc: tr('Renombrar, recolorear o borrar etiquetas'), onClick: () => setDlg('etqadmin') } ] : []), { titulo: tr('Atajos de teclado'), desc: tr('Tecla ? en cualquier momento'), onClick: () => setDlg('atajos') }, ...(doc ? [{ titulo: tr('Exportar al calendario (.ics)'), desc: tr('Fechas fin para Outlook, Google o Apple'), onClick: () => setDlg('ics') }, { titulo: tr('Respaldos'), desc: tr('Ver o restaurar versiones anteriores'), onClick: () => setDlg('respaldos') }, { titulo: tr('Descargar copia .md'), desc: tr('Guarda la versión actual en tu computadora'), onClick: () => descargarCopia(doc, e.nombre) }] : [])]} />;
+        extras={enP ? [{ titulo: tr('Respaldos'), desc: tr('Ver o restaurar versiones anteriores de un proyecto'), onClick: () => pedirProyecto('respaldos') }, { titulo: tr('Descargar copia .md'), desc: tr('Guarda la versión actual de un proyecto en tu computadora'), onClick: () => pedirProyecto('copia') }, { titulo: tr('Nuevo sprint'), desc: tr('Copia actividades elegidas de un proyecto a un archivo nuevo'), onClick: () => pedirProyecto('sprint') }, { titulo: tr('Nuevo proyecto'), desc: tr('Crea un archivo .md nuevo y lo suma al portafolio'), onClick: nuevoProyectoPf }, { titulo: tr('Importar portafolio'), desc: tr('Abre un portafolio que te compartieron'), onClick: () => setDlgCompartir('importar') }, { titulo: tr('Exportar portafolio'), desc: tr('Un archivo pequeño para compartir este portafolio'), onClick: () => setDlgCompartir('exportar') }, { titulo: tr('Importar desde Excel o CSV'), desc: tr('Carga actividades en el proyecto que elijas'), onClick: () => pedirProyecto('importar') }, { titulo: tr('Exportar a CSV'), desc: tr('Las actividades de todos los proyectos en un archivo para Excel'), onClick: () => setDlg('exportar') }, { titulo: tr('Reporte semanal'), desc: tr('Resumen de la semana de todos los proyectos'), onClick: () => setDlg('semanal') }, { titulo: tr('Exportar al calendario (.ics)'), desc: tr('Fechas fin de todos los proyectos para Outlook, Google o Apple'), onClick: () => setDlg('ics') }, { titulo: tr('Renombrar negocio'), desc: tr('Cambia el nombre en un proyecto'), onClick: () => abrirRenombrar() }, { titulo: tr('Administrar etiquetas'), desc: tr('Renombrar, recolorear o borrar etiquetas de un proyecto'), onClick: () => pedirProyecto('etqadmin') }, { titulo: tr('Atajos de teclado'), desc: tr('Tecla ? en cualquier momento'), onClick: () => setDlg('atajos') }] : [{ titulo: tr('Nuevo .md'), desc: tr('Archivo vacío para un proyecto nuevo'), onClick: () => setFormMeta('nuevo') }, ...(doc ? [{ titulo: tr('Nuevo sprint'), desc: tr('Copia actividades elegidas a un archivo nuevo'), onClick: () => setDlg('sprint') }, { titulo: tr('Importar desde Excel o CSV'), desc: tr('Carga actividades de un archivo o pegadas de Excel'), onClick: () => setDlg('importar') }, { titulo: tr('Exportar a CSV'), desc: tr('Las actividades en un archivo para Excel'), onClick: () => setDlg('exportar') }, { titulo: tr('Reporte semanal'), desc: tr('Resumen de la semana listo para un correo'), onClick: () => setDlg('semanal') }, { titulo: tr('Renombrar negocio'), desc: tr('Cambia el nombre en todas sus actividades'), onClick: () => abrirRenombrar() }, { titulo: tr('Administrar etiquetas'), desc: tr('Renombrar, recolorear o borrar etiquetas'), onClick: () => setDlg('etqadmin') } ] : []), { titulo: tr('Atajos de teclado'), desc: tr('Tecla ? en cualquier momento'), onClick: () => setDlg('atajos') }, ...(doc ? [{ titulo: tr('Exportar al calendario (.ics)'), desc: tr('Fechas fin para Outlook, Google o Apple'), onClick: () => setDlg('ics') }, { titulo: tr('Respaldos'), desc: tr('Ver o restaurar versiones anteriores'), onClick: () => setDlg('respaldos') }, { titulo: tr('Descargar copia .md'), desc: tr('Guarda la versión actual en tu computadora'), onClick: () => descargarCopia(doc, e.nombre) }] : [])]} />;
 
   return (
     <ProveedorProyectos value={coloresPf}>
     <div className="wrap">
-      {pres && doc && analisis && <BarraPresentacion proyecto={doc.meta.proyecto || e.nombre.replace(/\.md$/i, '')} pct={analisis.pctAv} ritmo={analisis.ritmo?.txt} vencidas={analisis.vencidas} vista={ui.vista} onVista={ui.setVista}
+      {pres && doc && analisis && <BarraPresentacion proyecto={enP ? nombrePf : doc.meta.proyecto || e.nombre.replace(/\.md$/i, '')} pct={analisis.pctAv} ritmo={analisis.ritmo?.txt} vencidas={analisis.vencidas} vista={ui.vista}
+        onVista={v => { if (enP) setResumen(false); ui.setVista(v); }}
+        resumen={enP ? { activo: resumen, onResumen: () => setResumen(true) } : undefined}
+        etiquetaNeg={enP ? { anterior: tr('Proyecto anterior (←)'), siguiente: tr('Proyecto siguiente (→)'), pista: tr('Pasar de proyecto sólo está en las vistas combinadas: elige una vista en la barra.') } : undefined}
         fecha={(() => { const f = new Date().toLocaleDateString(regional(), { weekday: 'long', day: 'numeric', month: 'long' }); return f.charAt(0).toUpperCase() + f.slice(1) + ' · ' + new Date().toLocaleTimeString(regional(), { hour: '2-digit', minute: '2-digit' }); })()}
-        negocio={ui.filtros.neg.length > 1 ? tr('{n} negocios', { n: ui.filtros.neg.length }) : ui.filtros.neg.length === 1 ? tr('{a} · {i} de {n}', { a: ui.filtros.neg[0], i: negociosPres.indexOf(ui.filtros.neg[0]), n: negociosPres.length - 1 }) : tr('Todos los negocios')}
+        negocio={enP ? (proyectoPresActual() ? tr('{a} · {i} de {n}', { a: proyectoPresActual(), i: proyectosPres.indexOf(proyectoPresActual()), n: proyectosPres.length - 1 }) : tr('Todos los proyectos')) : ui.filtros.neg.length > 1 ? tr('{n} negocios', { n: ui.filtros.neg.length }) : ui.filtros.neg.length === 1 ? tr('{a} · {i} de {n}', { a: ui.filtros.neg[0], i: negociosPres.indexOf(ui.filtros.neg[0]), n: negociosPres.length - 1 }) : tr('Todos los negocios')}
         onNegocio={pasarNegocio} onZoom={zoomPres} onSalir={salirPres} />}
       {cabecera}
-      {selAncla && arbolSel && <SelectorProyecto arbol={arbolSel} ancla={selAncla} cargando={pf.cargando || leyendoSel} disponible={pf.disponible} onCerrar={() => setSelAncla(null)}
+      {selAncla && arbolSel && <SelectorProyecto arbol={arbolSel} elegidos={id => pf.portafolios.find(x => x.id === id)?.colores} ancla={selAncla} cargando={pf.cargando || leyendoSel} disponible={pf.disponible} onCerrar={() => setSelAncla(null)}
         onPortafolio={id => void irAPortafolio(id)} onProyecto={(pid, ref) => void abrirProyecto(ref, undefined, pid)}
-        onReciente={i => { if (enP) cerrarPortafolio(); void sesion.abrirReciente(i); }} onNuevo={() => setDlgPf('nuevo')} onAbrir={() => { if (enP) cerrarPortafolio(); abrirArchivo(); }} />}
+        onReciente={i => { if (enP) cerrarPortafolio(); void sesion.abrirReciente(i); }} onNuevo={() => setDlgPf('nuevo')} onImportar={() => setDlgCompartir('importar')} onAbrir={() => { if (enP) cerrarPortafolio(); abrirArchivo(); }} />}
       <Flotante estado={banner.props} cab={cabecera.props} onNueva={editando ? () => abrirForm(null) : undefined} />
       {e.error && <div className="banner otro" role="alert"><span className="b-ico" /><div>{e.error}</div></div>}
 
@@ -805,18 +912,24 @@ export function App() {
         <main>
           {enP && <BarraPortafolio portafolios={pf.portafolios} activoId={pf.activoId} cargando={pf.cargando} ultimaLectura={pf.ultimaLectura} disponible={pf.disponible}
             onElegir={id => void portafolio.elegir(id)} onNuevo={() => setDlgPf('nuevo')} onRenombrar={() => setDlgPf('renombrar')} onEliminar={eliminarPf}
-            onArchivos={agregarArchivosPf} onCarpeta={agregarCarpetaPf} onRefrescar={() => void portafolio.refrescar()} />}
-          {enP && !pf.proyectos.length && !pf.origenes.length && <div className="card"><VacioPortafolio disponible={pf.disponible} onArchivos={agregarArchivosPf} onCarpeta={agregarCarpetaPf} /></div>}
+            onArchivos={agregarArchivosPf} onCarpeta={agregarCarpetaPf} onRefrescar={() => void portafolio.refrescar()}
+            onImportar={() => setDlgCompartir('importar')} onExportar={() => setDlgCompartir('exportar')} onNuevoProyecto={nuevoProyectoPf} puedeCrear={pf.disponible} />}
+          {enP && !pf.proyectos.length && !pf.origenes.length && <div className="card"><VacioPortafolio disponible={pf.disponible} onArchivos={agregarArchivosPf} onCarpeta={agregarCarpetaPf} onNuevoProyecto={nuevoProyectoPf} onImportar={() => setDlgCompartir('importar')} /></div>}
           {doc && analisis && !enP && <TarjetaMeta compacta={ui.metaCompacta} onCompacta={ui.setMetaCompacta} doc={doc} a={analisis} editando={editando} onEditar={() => setFormMeta('editar')} verAvance={ui.verAvance} onVerAvance={ui.setVerAvance}
           unidad={ui.unidadAvance} onUnidad={ui.setUnidadAvance} avance={datosAvance(doc, ui.unidadAvance, hoy)} hoy={hoy} onHito={abrirHito} onHitos={() => setDlg('hitos')} onNuevoHito={nuevoHito} />}
           {!(enP && !pf.proyectos.length && !pf.origenes.length) && <div className="card">
             {doc ? (
               <>
-                <BarraFiltros doc={doc} ui={ui} personas={personas} persona={ui.persona || e.usuario} editando={editando} nBacklog={nBacklog} onNueva={() => abrirForm(null)} onPresentar={enP ? undefined : entrarPres}
+                <BarraFiltros doc={doc} ui={ui} personas={personas} persona={ui.persona || e.usuario} editando={editando} nBacklog={nBacklog} onNueva={() => abrirForm(null)} onPresentar={entrarPres}
                   resumen={enP ? { activo: resumen, onResumen: () => setResumen(true), onVista: () => setResumen(false) } : undefined} />
                 {enP && resumen && <TableroProyectos proyectos={proyectosPf} origenes={pf.origenes} hoy={hoy} orden={ordenPf} onOrden={cambiarOrdenPf}
                   edicion={pf.disponible ? { tomados: ep.tomados, sinPermiso: ep.sinPermiso, usuario: e.usuario, inactividadMin: Math.round(INACTIVIDAD_SUELTA / 60e3), onTomar: ref => void editor.tomar(ref), onSoltar: ref => void (ep.tomados.has(ref) ? editor.soltar(ref) : editor.liberarPropio(ref)) } : undefined}
-                  onAbrir={ref => void abrirProyecto(ref)} onQuitar={quitarOrigenPf} onReconfirmar={id => void portafolio.reconfirmar(id)} />}
+                  onAbrir={ref => void abrirProyecto(ref)} onQuitar={quitarOrigenPf} onReconfirmar={id => void portafolio.reconfirmar(id)} onReconectar={id => void reconectarPf(id)} onEditarMeta={pf.disponible ? ref => setMetaPf(ref) : undefined}
+                  alertas={alertasPf} alertasAbiertas={alertasAbiertas} onAlertasAbiertas={cambiarAlertasAbiertas} onAlerta={irAlerta}
+                  onRespaldos={pf.disponible ? abrirRespaldosPf : undefined} onCopia={descargarCopiaPf} onSprint={pf.disponible ? ref => setSprintPf(ref) : undefined}
+                  avance={<PanelAvance combinado={datosAvance(doc, ui.unidadAvance, hoy)} unidad={ui.unidadAvance} onUnidad={ui.setUnidadAvance} abierto={avanceAbierto} onAbierto={cambiarAvanceAbierto}
+                    proyectos={proyectosPf.map(x => ({ ref: x.ref, nombre: ep.fusion.nombres.get(x.ref) ?? x.nombre, d: x.doc ? datosAvance(x.doc, ui.unidadAvance, hoy) : null }))} />}
+                  colorElegido={ref => coloresElegidos?.[ref]} onColor={(ref, c) => void portafolio.colorear(ref, c)} />}
                 {vistaAct === 'lista' && <Lista sel={sel} renombrar={editando && !enP && porNegocio ? abrirRenombrar : undefined} doc={doc} bloques={bloques} texto={ui.filtros.texto} edicion={ed} novIds={novIds} orden={ui.orden} onOrden={ui.setOrden}
                   colsOcultas={ui.colsOcultas} agrupaPorNegocio={porNegocio} hayAgrupacion={!!ui.agrupar} colapsados={ui.colapsados} onGrupo={ui.alternarGrupo}
                   favs={ui.favs} onFav={ui.alternarFav} acc={acc} onEditar={id => abrirForm(id)} onDuplicar={duplicar} onEliminar={eliminar}
@@ -851,11 +964,12 @@ export function App() {
         onNotaVista={n => { if (!enP) { sesion.marcarNotasVistas([n]); return; } const r = resolver(n.act); if (r) void novPf.marcarNotasVistas(r.clave, [{ ...n, act: r.id }]); }}
         onTodo={() => { if (enP) void novPf.marcarTodo(); else sesion.marcarVisto(); setDlg(null); sesion.avisar(tr('Todo marcado como visto')); }}
         onAvisos={abrirAvisos} onBitacora={() => { setBitAct(null); setDlg('bitacora'); }} onSoloNovedades={() => { ui.setFiltros({ est: ['Con novedades'] }); setDlg(null); sesion.avisar(tr('Mostrando solo actividades con novedades')); }} onCerrar={() => setDlg(null)} />}
-      {doc && imgId !== null && <DialogoImagenes key={imgId} doc={doc} id={imgId} archivo={e.nombre} almacen={sesion.almacen} escritura={escritura}
-        onAgregar={f => sesion.agregarImagenes(imgId, f)} onBorrar={img => { if (window.confirm(tr('¿Eliminar la imagen "{n}"?\n\nTambién se borra el archivo de la carpeta {c}.', { n: img.nombre, c: carpetaImagenes(e.nombre) }))) void sesion.borrarImagen(img.archivo); }} onCerrar={() => setImgId(null)} />}
+      {imgId && docDe(imgId.clave) && <DialogoImagenes key={`${imgId.clave}|${imgId.id}`} doc={docDe(imgId.clave)!} id={imgId.id} archivo={archivoDe(imgId.clave)} almacen={enP ? editor.almacenDe(imgId.clave) : sesion.almacen} escritura={escrituraDe(imgId.clave)}
+        onAgregar={f => (enP ? editor.agregarImagenes(imgId.clave, imgId.id, f) : sesion.agregarImagenes(imgId.id, f))}
+        onBorrar={img => { if (window.confirm(tr('¿Eliminar la imagen "{n}"?\n\nTambién se borra el archivo de la carpeta {c}.', { n: img.nombre, c: carpetaImagenes(archivoDe(imgId.clave)) }))) void (enP ? editor.borrarImagen(imgId.clave, img.archivo) : sesion.borrarImagen(img.archivo)); }} onCerrar={() => setImgId(null)} />}
       {doc && dlg === 'bitacora' && <DialogoBitacora key={bitAct ? `${bitAct.clave}|${bitAct.id}` : 'todas'} doc={(bitAct && docDe(bitAct.clave)) || doc} act={bitAct?.id ?? null} onIr={id => irA(bitAct ? idVista({ clave: bitAct.clave, id }) : id)} onCerrar={() => setDlg(null)} />}
-      {docRep && dlg === 'reporte' && <DialogoReporte doc={docRep} usuario={e.usuario} archivo={archivoRep} proyectos={enP ? bloquesProyectos(ep.fusion, docsReales(), hoy) : undefined} onSemanal={() => setDlg('semanal')} onCerrar={() => setDlg(null)} />}
-      {docRep && dlg === 'semanal' && <DialogoSemanal doc={docRep} archivo={archivoRep} proyectos={enP ? cual => bloquesSemanales(ep.fusion, docsReales(), cual) : undefined} aviso={m => sesion.avisar(m)} onCerrar={() => setDlg(null)} />}
+      {docRep && dlg === 'reporte' && <DialogoReporte doc={docRep} usuario={e.usuario} archivo={archivoRep} proyectos={enP ? bloquesProyectos(ep.fusion, docsReales(), hoy, undefined, coloresElegidos) : undefined} onSemanal={() => setDlg('semanal')} onCerrar={() => setDlg(null)} />}
+      {docRep && dlg === 'semanal' && <DialogoSemanal doc={docRep} archivo={archivoRep} proyectos={enP ? cual => bloquesSemanales(ep.fusion, docsReales(), cual, undefined, coloresElegidos) : undefined} aviso={m => sesion.avisar(m)} onCerrar={() => setDlg(null)} />}
       {docRep && dlg === 'ics' && <DialogoIcs doc={docRep} archivo={enP ? nombrePf : e.nombre} usuario={e.usuario} visibles={lista}
         generar={enP ? (acts, alarma, hitos) => generarICSPortafolio(ep.fusion, docsReales(), acts, hitos, alarma, nombrePf) : undefined} onCerrar={() => setDlg(null)}
         onExportar={(nombre, contenido, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenido], { type: 'text/calendar' })); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); setDlg(null); sesion.avisar(tr('{n} {n|evento|eventos} en {f}. Ábrelo para agregarlo a Outlook', { n, f: nombre })); }} />}
@@ -877,7 +991,7 @@ export function App() {
         onTerminar={() => void terminarDesdeSubs(subs)} onCerrar={() => setSubs(null)} />}
       {etq && editando && docDe(etq.clave) && <PopEtiquetas onAdministrar={enP ? undefined : () => setDlg('etqadmin')} doc={docDe(etq.clave)!} ids={[etq.id]} ancla={etq.ancla} onPoner={(t, poner) => editarEn(etq.clave, d => ponerEtiqueta(d, [etq.id], t, poner))}
         onColor={(t, c) => editarEn(etq.clave, d => conColorEtiqueta(d, t, c))} onCerrar={() => setEtq(null)} />}
-      {form && docDe(form.clave) && <FormActividad key={`${form.clave}|${form.id ?? (form.preset?.copia ? `copia-${form.preset.copia.de}` : 'nueva')}`} onDuplicar={id => duplicarEn(form.clave, id)} onMover={enP ? id => moverActs([idVista({ clave: form.clave, id })]) : undefined} sinImagenes={enP ? tr('Las imágenes no están disponibles en el Portafolio: abre el proyecto para verlas o agregarlas.') : undefined} doc={docDe(form.clave)!} id={form.id} preset={form.preset} nNotas={form.id ? docDe(form.clave)!.notas.filter(n => n.act === form.id).length : 0}
+      {form && docDe(form.clave) && <FormActividad key={`${form.clave}|${form.id ?? (form.preset?.copia ? `copia-${form.preset.copia.de}` : 'nueva')}`} onDuplicar={id => duplicarEn(form.clave, id)} onMover={enP ? id => moverActs([idVista({ clave: form.clave, id })]) : undefined} doc={docDe(form.clave)!} id={form.id} preset={form.preset} nNotas={form.id ? docDe(form.clave)!.notas.filter(n => n.act === form.id).length : 0}
         onCerrar={() => setForm(null)} onGuardar={fn => editarEn(form.clave, fn)} onEliminar={id => eliminarEn(form.clave, id)} onNotas={id => { const c = form.clave; setForm(null); abrirNotas({ clave: c, id }); }} onImagenes={id => { setForm(null); acc.imgs(enP ? idVista({ clave: form.clave, id }) : id); }} nImgs={form.id ? docDe(form.clave)!.imagenes.filter(x => x.act === form.id).length : 0} onHistorial={id => { const c = form.clave; setForm(null); setBitAct({ clave: c, id }); setDlg('bitacora'); }} />}
       {elegirProy && <DialogoProyecto inicial={(() => { const u = ui.filtros.neg.length === 1 ? ui.filtros.neg[0]! : ''; return [...ep.fusion.nombres].find(([, nom]) => u === nom || u.startsWith(nom + SEPARADOR_PORTAFOLIO))?.[0] ?? ''; })()}
         opciones={pf.proyectos.filter(p => p.doc).map(p => ({ ref: p.ref, nombre: ep.fusion.nombres.get(p.ref) ?? p.nombre, ocupado: !editor.tomado(p.ref) && p.doc!.candado && p.doc!.candado.usuario !== e.usuario && candadoVigente(p.doc!.candado) ? p.doc!.candado.usuario : '' }))}
@@ -885,6 +999,15 @@ export function App() {
       {pideProy && <DialogoProyecto inicial="" textos={textosProyecto(pideProy.tipo)}
         opciones={pf.proyectos.filter(p => p.doc).map(p => ({ ref: p.ref, nombre: ep.fusion.nombres.get(p.ref) ?? p.nombre, ocupado: !editor.tomado(p.ref) && p.doc!.candado && p.doc!.candado.usuario !== e.usuario && candadoVigente(p.doc!.candado) ? p.doc!.candado.usuario : '' }))}
         onElegir={proyectoElegido} onCerrar={() => setPideProy(null)} />}
+      {enP && respPf && <DialogoRespaldos sesion={respPf.sesion} nombre={archivoDe(respPf.ref)} restaurar={r => editor.restaurarRespaldo(respPf.ref, r)} onCerrar={() => setRespPf(null)} />}
+      {enP && sprintPf && editor.docDe(sprintPf) && <DialogoSprint doc={editor.docDe(sprintPf)!} archivo={archivoDe(sprintPf)} hoy={hoy} onCrear={o => void crearSprintPf(sprintPf, o)} onCerrar={() => setSprintPf(null)} />}
+      {enP && metaPf && docDe(metaPf) && <FormMeta key={metaPf} meta={docDe(metaPf)!.meta} titulo={tr('Meta de «{p}»', { p: ep.fusion.nombres.get(metaPf) ?? '' })} texto={tr('Nombre del proyecto y periodo en el que se debe completar. Se toma solo este proyecto al guardar; si lo edita otra persona, no se pierde lo que escribiste.')}
+        onCerrar={() => setMetaPf(null)} onGuardar={r => cambiarMetaPf(metaPf, r)} />}
+      {enP && nuevoPf === 'destino' && <DialogoDestinoProyecto carpetas={pf.origenes.filter(o => o.origen.tipo === 'carpeta' && o.estado === 'ok').map(o => ({ id: o.origen.id, nombre: o.origen.nombre }))} onElegir={c => setNuevoPf({ carpeta: c })} onCerrar={() => setNuevoPf(null)} />}
+      {enP && nuevoPf && nuevoPf !== 'destino' && <FormMeta meta={{ proyecto: '', inicio: hoy, fin: '' }} titulo={tr('Nuevo proyecto')} texto={tr('Crea un archivo .md nuevo con este nombre y lo suma al portafolio. Si ya existe uno con ese nombre en el mismo lugar, no se toca.')}
+        onCerrar={() => setNuevoPf(null)} onGuardar={r => crearProyectoPf(r, nuevoPf.carpeta)} />}
+      {dlgCompartir === 'importar' && <DialogoImportarPortafolio portafolios={pf.portafolios} onImportar={importarPf} onCerrar={() => setDlgCompartir(null)} />}
+      {dlgCompartir === 'exportar' && pf.activoId && <DialogoExportarPortafolio nombre={nombrePf} origenes={pf.origenes.length} rutasDisponibles={portafolio.puedeRutas} onExportar={exportarPf} onCerrar={() => setDlgCompartir(null)} />}
       {formMeta === 'editar' && doc && <FormMeta meta={doc.meta} onCerrar={() => setFormMeta(null)} onGuardar={r => sesion.editar(d => conMeta(d, r, e.usuario))} />}
       {formMeta === 'nuevo' && <FormMeta meta={{ proyecto: '', inicio: hoy, fin: '' }} onCerrar={() => setFormMeta(null)} onGuardar={r => void sesion.nuevoArchivo(documentoNuevo(r), 'actividades.md')} />}
       {docDe(cAdm) && dlg === 'renombrar' && <DialogoRenombrar doc={docDe(cAdm)!} inicial={renNeg} onRenombrar={renombrarNeg} onCerrar={() => setDlg(null)} />}

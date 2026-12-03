@@ -39,4 +39,18 @@ describe('almacenDeRef', () => {
     expect(await s.urlImagen('x/y')).toBeNull(); await s.guardarImagen('x/y', new Blob()); await s.borrarImagen('x/y'); s.liberarImagenes();
     expect(s.alCambiar).toBeUndefined();
   });
+  it('con imágenes en el almacén de portafolios: cada operación va con el ref de SU proyecto', async () => {
+    const llamadas: string[] = [];
+    const a = { ...falso().a, imagenes: {
+      disponible: (r: string) => { llamadas.push('disp ' + r); return true; }, acceso: async (r: string) => { llamadas.push('acc ' + r); return r === 'c/a.md'; },
+      pedirCarpeta: async (r: string) => { llamadas.push('pedir ' + r); return { ok: true }; },
+      guardar: async (r: string, ru: string) => { llamadas.push(`guardar ${r} ${ru}`); }, url: async (r: string, ru: string) => { llamadas.push(`url ${r} ${ru}`); return 'blob:x'; },
+      borrar: async (r: string, ru: string) => { llamadas.push(`borrar ${r} ${ru}`); }, liberar: (r?: string) => { llamadas.push('liberar ' + r); },
+    } } as unknown as AlmacenPortafolios;
+    const s = almacenDeRef(a, 'c/a.md', 'a.md'), o = almacenDeRef(a, 'c/b.md', 'b.md');
+    expect(s.imagenesDisponibles()).toBe(true); expect(await s.imagenesAcceso()).toBe(true); expect(await o.imagenesAcceso()).toBe(false);
+    expect((await o.pedirCarpeta()).ok).toBe(true);
+    await s.guardarImagen('a-imagenes/1.png', new Blob()); expect(await s.urlImagen('a-imagenes/1.png')).toBe('blob:x'); await s.borrarImagen('a-imagenes/1.png'); s.liberarImagenes();
+    expect(llamadas).toEqual(['disp c/a.md', 'acc c/a.md', 'acc c/b.md', 'pedir c/b.md', 'guardar c/a.md a-imagenes/1.png', 'url c/a.md a-imagenes/1.png', 'borrar c/a.md a-imagenes/1.png', 'liberar c/a.md']);
+  });
 });

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   N_COLORES_PROYECTO, PALETA_PROYECTOS, aplicarSoltar, agruparPorProyecto, ordenDeBloques, armarBloques, asignarColores, bloquesProyectos, bloquesSemanales, colorProyecto, contraste, cssPaletaProyectos, fusionar, generarICSPortafolio,
-  hashNombre, negocioSinProyecto, parseMD, proyectoDe, reporteMd, analizarReporte, textoSemanal, datosSemana, type Documento,
+  colorValido, coloresDeFusion, elegidosPorNombre, sinColoresDeOrigen, hashNombre, negocioSinProyecto, parseMD, proyectoDe, reporteMd, analizarReporte, textoSemanal, datosSemana, type Documento,
 } from '../src';
 
 const md = (proy: string, filas: string) => `# ${proy}
@@ -138,5 +138,53 @@ describe('reportes del Portafolio', () => {
     expect(ics).toContain('CATEGORIES:Web,Alfa');
     expect(ics).toContain('CATEGORIES:Sin negocio,Beta');
     expect(ics).toContain('PRODID:-//MDexa//ES');
+  });
+});
+
+describe('color de proyecto elegido por la persona', () => {
+  const nombres = ['Alfa', 'Beta', 'Gamma', 'Delta', 'Épsilon'];
+  it('lo elegido se respeta tal cual y los automáticos lo evitan (sin choques con 10 o menos)', () => {
+    const auto = asignarColores(nombres), c = auto.get('Beta')!;
+    const otro = (c + 3) % 10, elegido = new Map([['Alfa', otro]]);
+    const r = asignarColores(nombres, elegido);
+    expect(r.get('Alfa')).toBe(otro);
+    const resto = nombres.filter(n => n !== 'Alfa').map(n => r.get(n)!);
+    expect(resto).not.toContain(otro);                          // ningún automático usa el elegido
+    expect(new Set([...r.values()]).size).toBe(nombres.length); // todos distintos
+  });
+  it('dos proyectos con el mismo color elegido lo conservan (es decisión de la persona)', () => {
+    const r = asignarColores(nombres, new Map([['Alfa', 2], ['Beta', 2]]));
+    expect(r.get('Alfa')).toBe(2); expect(r.get('Beta')).toBe(2);
+    expect([...r].filter(([n]) => n !== 'Alfa' && n !== 'Beta').every(([, c]) => c !== 2)).toBe(true);
+  });
+  it('un índice fuera de la paleta se ignora y vuelve al automático', () => {
+    expect(asignarColores(nombres, new Map([['Alfa', 99], ['Beta', -1], ['Gamma', 1.5]]))).toEqual(asignarColores(nombres));
+    expect(colorValido(0)).toBe(true); expect(colorValido(9)).toBe(true); expect(colorValido(10)).toBe(false); expect(colorValido('3')).toBe(false);
+  });
+  it('sin elegidos todo queda como antes; nombres que ya no están en el portafolio no estorban', () => {
+    expect(asignarColores(nombres, new Map())).toEqual(asignarColores(nombres));
+    expect(asignarColores(nombres, new Map([['Zeta', 4]]))).toEqual(asignarColores(nombres));
+  });
+  it('el resultado no depende del orden de entrada con elegidos', () => {
+    const e = new Map([['Gamma', 0]]);
+    expect([...asignarColores([...nombres].reverse(), e)].sort()).toEqual([...asignarColores(nombres, e)].sort());
+  });
+  it('elegidosPorNombre traduce clave → nombre y descarta lo no válido', () => {
+    const r = elegidosPorNombre([['a', 'Alfa'], ['b', 'Beta'], ['c', 'Gamma']], { a: 3, b: 77, z: 1 });
+    expect([...r]).toEqual([['Alfa', 3]]);
+    expect(elegidosPorNombre([['a', 'Alfa']], undefined).size).toBe(0);
+  });
+  it('quitar un origen limpia la elección de sus proyectos (archivo suelto o dentro de carpeta), sin tocar los demás', () => {
+    const e = { o1: 1, 'o2/x.md': 2, 'o2/y.md': 3, o22: 4, 'o3/z.md': 5 };
+    expect(sinColoresDeOrigen(e, 'o2')).toEqual({ o1: 1, o22: 4, 'o3/z.md': 5 });
+    expect(sinColoresDeOrigen(e, 'o1')).toEqual({ 'o2/x.md': 2, 'o2/y.md': 3, o22: 4, 'o3/z.md': 5 });
+    expect(sinColoresDeOrigen({ o1: 1 }, 'o1')).toBeUndefined();
+    expect(sinColoresDeOrigen(undefined, 'o1')).toBeUndefined();
+  });
+  it('los reportes por proyecto usan el color elegido', () => {
+    const f = F;
+    const bl = bloquesProyectos(f, docs, '2026-11-06', 0, { b: 6 }), bs = bloquesSemanales(f, docs, 0, '2026-11-06', { b: 6 });
+    expect(bl.find(b => b.clave === 'b')!.color).toBe(6); expect(bs.find(b => b.clave === 'b')!.color).toBe(6);
+    expect(coloresDeFusion(f, { b: 6 }).get('Beta')).toBe(6);
   });
 });

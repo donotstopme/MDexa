@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ApiEscritorio } from '@mdexa/core';
 import { crearAlmacenamientoEscritorio, localEscritorio } from '../src/almacenamiento/escritorio';
+import { crearPortafoliosEscritorio } from '../src/almacenamiento/portafolios-escritorio';
+import { almacenDeRef } from '../src/almacenamiento/portafolios-ref';
 
 /** API de escritorio simulada en memoria (lo que haría el proceso principal de Electron) */
 function apiFalsa() {
@@ -17,7 +19,8 @@ function apiFalsa() {
     portafolio: {
       agregarArchivos: async () => null, agregarCarpeta: async () => null, quitar: async () => {},
       leer: async () => ({ estado: 'falta' as const, proyectos: [] }), modificados: async () => ({}),
-      releer: async () => null, escribir: async () => {},
+      releer: async () => null, escribir: async () => {}, pistas: async () => ({}), reconectar: async () => null, crear: async () => null,
+      imagen: { guardar: async (r, ru, d) => { est.imgs.set(r + '|' + ru, d); }, leer: async (r, ru) => est.imgs.get(r + '|' + ru) ?? null, borrar: async (r, ru) => { est.imgs.delete(r + '|' + ru); } },
       abrir: async ref => { if (ref !== 'ok') return null; est.abierto = true; return { nombre: 'q.md', texto: '# Q\n' }; },
     },
     marca: async () => ({ config: null, logo: null }),
@@ -55,6 +58,18 @@ describe('almacenamiento de escritorio', () => {
     expect(new Uint8Array(est.imgs.get('p-imagenes/1-a.png')!)).toEqual(new Uint8Array([1, 2, 3]));
     expect(await a.urlImagen('p-imagenes/no-esta.png')).toBeNull();
     await a.borrarImagen('p-imagenes/1-a.png'); expect(est.imgs.size).toBe(0);
+  });
+  it('portafolio: las imágenes de cada proyecto van por su ref y no se mezclan', async () => {
+    const { api, est } = apiFalsa(), loc = { get: async () => null, set: async () => {} };
+    const p = crearPortafoliosEscritorio(api, loc as never);
+    const a = almacenDeRef(p, 'c1/alfa.md', 'alfa.md'), b = almacenDeRef(p, 'c1/beta.md', 'beta.md');
+    expect(a.imagenesDisponibles()).toBe(true); expect(await a.imagenesAcceso()).toBe(true); expect(await a.pedirCarpeta()).toEqual({ ok: true });
+    await a.guardarImagen('alfa-imagenes/1-a.png', new Blob([new Uint8Array([1, 2])], { type: 'image/png' }));
+    await b.guardarImagen('beta-imagenes/1-a.png', new Blob([new Uint8Array([9])], { type: 'image/png' }));
+    expect([...est.imgs.keys()].sort()).toEqual(['c1/alfa.md|alfa-imagenes/1-a.png', 'c1/beta.md|beta-imagenes/1-a.png']);
+    expect(await a.urlImagen('alfa-imagenes/1-a.png')).toMatch(/^blob:|^$/);
+    expect(await a.urlImagen('alfa-imagenes/no.png')).toBeNull();
+    await a.borrarImagen('alfa-imagenes/1-a.png'); expect([...est.imgs.keys()]).toEqual(['c1/beta.md|beta-imagenes/1-a.png']);
   });
   it('avisa cuando el archivo cambia en disco y deja de avisar al cancelar', () => {
     const { api, est } = apiFalsa(), a = crearAlmacenamientoEscritorio(api); let n = 0;

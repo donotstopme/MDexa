@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstruc
 import { watch, promises as fs, type FSWatcher } from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { cargarRegistro, escrituraAtomica, fechasModificacion, guardarDato, guardarRegistro, leerDato, leerMarca, leerOrigen, leerRef, escribirRef, nombreSeguro, publico, registrar, rutaImagenSegura, rutaDeRef, type OrigenRegistro } from './archivos';
+import { cargarRegistro, escrituraAtomica, fechasModificacion, guardarDato, guardarRegistro, leerDato, leerMarca, leerOrigen, leerRef, escribirRef, pistasDe, pedidoReconexion, nombreCoincide, nombreMdNuevo, rutaNuevaEnCarpeta, crearNuevo, ArchivoExistente, guardarImagenRef, leerImagenRef, borrarImagenRef, nombreSeguro, publico, registrar, rutaImagenSegura, rutaDeRef, type OrigenRegistro } from './archivos';
 
 const esMac = process.platform === 'darwin', esDev = !app.isPackaged && !!process.env.MDEXA_DEV_URL;
 const carpetaDatos = () => path.join(app.getPath('userData'), 'datos');
@@ -108,6 +108,38 @@ function registrarIpc() {
   });
   ipcMain.handle('portafolio:releer', async (_e, ref: unknown) => leerRef(await origenes(), ref));
   ipcMain.handle('portafolio:escribir', async (_e, ref: unknown, texto: unknown) => escribirRef(await origenes(), ref, texto));
+  ipcMain.handle('portafolio:pistas', async (_e, ids: unknown) => pistasDe(await origenes(), ids));
+  // Importar un portafolio: la "pista" sólo posiciona el diálogo del sistema; el acceso lo da lo que la persona elige, y debe llamarse igual
+  ipcMain.handle('portafolio:reconectar', async (_e, o: unknown) => {
+    const q = pedidoReconexion(o);
+    if (!q) throw new Error('Datos no válidos');
+    const r = await dialog.showOpenDialog(ventana!, q.tipo === 'carpeta'
+      ? { title: `Elegir la carpeta «${q.nombre}»`, defaultPath: q.pista ?? undefined, properties: ['openDirectory'] }
+      : { title: `Elegir el archivo «${q.nombre}»`, defaultPath: q.pista ?? undefined, properties: ['openFile'], filters: filtros });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const ruta = r.filePaths[0];
+    if (!nombreCoincide(q.nombre, ruta)) return { elegido: path.basename(ruta) };
+    return { origen: await nuevoOrigen(q.tipo, ruta) };
+  });
+  // Proyecto nuevo: un .md que NO existía (flag wx); en la carpeta de un origen registrado o donde la persona elija
+  ipcMain.handle('portafolio:crear', async (_e, sugerido: unknown, texto: unknown, carpeta: unknown) => {
+    if (typeof texto !== 'string' || !nombreMdNuevo(sugerido)) throw new Error('Datos no válidos');
+    let ruta: string | null;
+    if (carpeta === null || carpeta === undefined) {
+      const r = await dialog.showSaveDialog(ventana!, { title: 'Crear el archivo del proyecto', defaultPath: path.join(app.getPath('documents'), nombreMdNuevo(sugerido)!), filters: filtros });
+      if (r.canceled || !r.filePath) return null;
+      ruta = /\.md$/i.test(r.filePath) ? r.filePath : r.filePath + '.md';
+    } else {
+      ruta = rutaNuevaEnCarpeta(await origenes(), carpeta, sugerido);
+      if (!ruta) throw new Error('La carpeta no es válida');
+    }
+    try { await crearNuevo(ruta, texto); }
+    catch (e) { if (e instanceof ArchivoExistente) return { existe: true, nombre: e.nombre }; throw e; }
+    return carpeta === null || carpeta === undefined ? { origen: await nuevoOrigen('archivo', ruta), nombre: path.basename(ruta) } : { nombre: path.basename(ruta) };
+  });
+  ipcMain.handle('portafolio:imagen-guardar', async (_e, ref: unknown, ruta: unknown, datos: unknown) => guardarImagenRef(await origenes(), ref, ruta, datos));
+  ipcMain.handle('portafolio:imagen-leer', async (_e, ref: unknown, ruta: unknown) => leerImagenRef(await origenes(), ref, ruta));
+  ipcMain.handle('portafolio:imagen-borrar', async (_e, ref: unknown, ruta: unknown) => borrarImagenRef(await origenes(), ref, ruta));
   ipcMain.handle('marca:leer', () => leerMarca(archivoActual));
   ipcMain.handle('dato:leer', (_e, clave: unknown) => (typeof clave === 'string' ? leerDato(carpetaDatos(), clave) : undefined));
   ipcMain.handle('dato:guardar', (_e, clave: unknown, valor: unknown) => { if (typeof clave === 'string') return guardarDato(carpetaDatos(), clave, valor); });

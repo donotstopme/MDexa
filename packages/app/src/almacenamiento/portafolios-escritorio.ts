@@ -1,4 +1,4 @@
-import type { ApiEscritorio } from '@mdexa/core';
+import { tr, type ApiEscritorio } from '@mdexa/core';
 import type { Local } from './local';
 import { CLAVE_PORTAFOLIOS, type AlmacenPortafolios, type Portafolio } from './portafolios';
 import { esArchivoMDexa } from './portafolios-validar';
@@ -8,7 +8,27 @@ const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : String(e)).r
 
 /** Escritorio: el proceso principal guarda id -> ruta; aquí sólo hay ids y nombres. `local` guarda la lista de portafolios. */
 export function crearPortafoliosEscritorio(api: ApiEscritorio, local: Local): AlmacenPortafolios {
+  const urls = new Map<string, string | null>();
+  const liberar = (ref?: string) => { for (const [k, u] of urls) if (!ref || k.startsWith(ref + '\0')) { if (u) URL.revokeObjectURL(u); urls.delete(k); } };
   return {
+    imagenes: {
+      disponible: () => !!api.portafolio?.imagen,
+      acceso: async () => true,
+      pedirCarpeta: async () => ({ ok: true }),
+      async guardar(ref, ruta, datos) {
+        try { await api.portafolio.imagen.guardar(ref, ruta, await datos.arrayBuffer()); } catch (e) { throw new Error(mensajeDe(e)); }
+        urls.set(ref + '\0' + ruta, URL.createObjectURL(datos));
+      },
+      async url(ref, ruta) {
+        const k = ref + '\0' + ruta;
+        if (urls.has(k)) return urls.get(k) ?? null;
+        const b = await api.portafolio.imagen.leer(ref, ruta);
+        const u = b ? URL.createObjectURL(new Blob([b])) : null;
+        urls.set(k, u); return u;
+      },
+      async borrar(ref, ruta) { await api.portafolio.imagen.borrar(ref, ruta); const k = ref + '\0' + ruta, u = urls.get(k); if (u) URL.revokeObjectURL(u); urls.delete(k); },
+      liberar,
+    },
     disponible: () => !!api.portafolio,
     async listar() { try { return (await local.get<Portafolio[]>(CLAVE_PORTAFOLIOS)) ?? []; } catch { return []; } },
     guardar: ps => local.set(CLAVE_PORTAFOLIOS, ps),
@@ -25,6 +45,18 @@ export function crearPortafoliosEscritorio(api: ApiEscritorio, local: Local): Al
     async releer(ref) { try { return await api.portafolio.releer(ref); } catch { return null; } },
     async escribir(ref, texto) {
       try { await api.portafolio.escribir(ref, texto); }
+      catch (e) { throw new Error(mensajeDe(e)); }
+    },
+    async pistas(ids) { try { return await api.portafolio.pistas(ids); } catch { return {}; } },
+    async reconectar(o) {
+      try {
+        const r = await api.portafolio.reconectar({ tipo: o.tipo, nombre: o.nombre, ...(o.pista ? { pista: o.pista } : {}) });
+        if (r?.elegido) return { aviso: tr('Elegiste «{h}», pero el portafolio esperaba «{n}».', { h: r.elegido, n: o.nombre }) };
+        return r ? { origen: r.origen } : null;
+      } catch (e) { throw new Error(mensajeDe(e)); }
+    },
+    async crearProyecto(p) {
+      try { return await api.portafolio.crear(p.nombre, p.texto, p.carpeta); }
       catch (e) { throw new Error(mensajeDe(e)); }
     },
     async permisoEscritura(ref) { try { return !!(await api.portafolio.releer(ref)); } catch { return false; } },

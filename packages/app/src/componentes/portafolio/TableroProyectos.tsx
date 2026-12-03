@@ -6,6 +6,9 @@ import { Ico } from '../../original/iconos';
 import { fmtHora, fmtTxt } from '../../original/piezas';
 import { COLOR_HITO } from '../DialogoHitos';
 import { claseColor, useProyectos } from '../../estado/proyectos';
+import { ColorProyecto } from './ColorProyecto';
+import { PanelAlertas } from './PanelAlertas';
+import type { Alerta } from '@mdexa/core';
 
 export type OrdenProyectos = 'atraso' | 'nombre' | 'avance';
 export const ORDENES_PROYECTOS: Record<OrdenProyectos, string> = { atraso: 'Más atrasados primero', nombre: 'Nombre', avance: 'Menor avance primero' };
@@ -25,10 +28,13 @@ export function ordenarFilas<T extends { r: ResumenProyecto | null; p: { nombre:
 }
 
 /** Aviso de un origen que no se puede leer (con su botón para reconfirmar el permiso) */
-function AvisoOrigen({ o, onReconfirmar }: { o: OrigenVista; onReconfirmar(id: string): void }) {
+function AvisoOrigen({ o, onReconfirmar, onReconectar }: { o: OrigenVista; onReconfirmar(id: string): void; onReconectar?(id: string): void }) {
   if (o.estado === 'ok') return null;
   const carpeta = o.origen.tipo === 'carpeta';
-  return o.estado === 'permiso' ? (
+  return o.estado === 'reconectar' ? (
+    <div className="pf-aviso" role="alert"><Ico n="portafolio" t={15} /><span>{carpeta ? t('Por reconectar: elige en este equipo la carpeta «{n}».', { n: o.origen.nombre }) : t('Por reconectar: elige en este equipo el archivo «{n}».', { n: o.origen.nombre })}{o.origen.pista ? <small className="nd pf-pista"> {t('En el equipo de origen estaba en {r}', { r: o.origen.pista })}</small> : null}</span>
+      {onReconectar && <button type="button" className="prim" onClick={() => onReconectar(o.origen.id)}><Ico n={carpeta ? 'carpeta' : 'archivo'} /> {carpeta ? t('Elegir carpeta…') : t('Elegir archivo…')}</button>}</div>
+  ) : o.estado === 'permiso' ? (
     <div className="pf-aviso" role="alert"><Ico n="candado" t={15} /><span>{carpeta ? t('Falta el permiso para leer la carpeta «{n}».', { n: o.origen.nombre }) : t('Falta el permiso para leer «{n}».', { n: o.origen.nombre })}</span>
       <button type="button" className="prim" onClick={() => onReconfirmar(o.origen.id)}>{t('Reconfirmar permiso')}</button></div>
   ) : (
@@ -42,10 +48,10 @@ export interface EdicionTarjetas {
   onTomar(ref: string): void; onSoltar(ref: string): void;
 }
 
-function Tarjeta({ f, ed, onAbrir, onQuitar, onReconfirmar }: { f: Fila; ed?: EdicionTarjetas; onAbrir(ref: string): void; onQuitar(o: OrigenVista): void; onReconfirmar(id: string): void }) {
+function Tarjeta({ f, ed, onAbrir, onQuitar, onReconfirmar, onReconectar, onEditarMeta, onRespaldos, onCopia, onSprint, colorElegido, onColor }: { f: Fila; ed?: EdicionTarjetas; onAbrir(ref: string): void; onQuitar(o: OrigenVista): void; onReconfirmar(id: string): void; onReconectar?(id: string): void; onEditarMeta?(ref: string): void; onRespaldos?(ref: string): void; onCopia?(ref: string): void; onSprint?(ref: string): void; colorElegido?(ref: string): number | undefined; onColor?(ref: string, c: number | null): void }) {
   const { p, r, origen } = f;
   const colores = useProyectos();
-  const aviso = origen && origen.estado !== 'ok' ? <AvisoOrigen o={origen} onReconfirmar={onReconfirmar} /> : null;
+  const aviso = origen && origen.estado !== 'ok' ? <AvisoOrigen o={origen} onReconfirmar={onReconfirmar} onReconectar={onReconectar} /> : null;
   const mio = !!ed?.tomados.has(p.ref), propioSinSesion = !!ed && !mio && !!r?.editando && r.editando.usuario === ed.usuario;
   const otro = !!ed && !mio && !propioSinSesion && !!r?.editando;
   const botones = (
@@ -53,7 +59,14 @@ function Tarjeta({ f, ed, onAbrir, onQuitar, onReconfirmar }: { f: Fila; ed?: Ed
       {ed && r && (mio || propioSinSesion
         ? <button type="button" onClick={() => ed.onSoltar(p.ref)}><Ico n="abierto" /> {t('Soltar')}</button>
         : <button type="button" disabled={origen?.estado !== 'ok'} onClick={() => ed.onTomar(p.ref)}><Ico n="lapiz" /> {t('Tomar')}</button>)}
+      {r && onEditarMeta && <button type="button" disabled={origen?.estado !== 'ok'} onClick={() => onEditarMeta(p.ref)} title={t('Cambiar el nombre del proyecto y su meta de inicio y fin')}><Ico n="bandera" /> {t('Editar meta')}</button>}
       {r && <button type="button" className="prim" disabled={origen?.estado !== 'ok'} onClick={() => onAbrir(p.ref)}><Ico n="carpeta" /> {t('Abrir proyecto')}</button>}
+      {r && origen?.estado === 'ok' && (onRespaldos || onCopia || onSprint) && (
+        <span className="pf-mas" role="group" aria-label={t('Más acciones del proyecto')}>
+          {onRespaldos && <button type="button" className="ico-btn" title={t('Respaldos de este proyecto')} aria-label={t('Respaldos de este proyecto')} onClick={() => onRespaldos(p.ref)}><Ico n="capas" t={15} /></button>}
+          {onCopia && <button type="button" className="ico-btn" title={t('Descargar copia .md')} aria-label={t('Descargar copia .md')} onClick={() => onCopia(p.ref)}><Ico n="descargar" t={15} /></button>}
+          {onSprint && <button type="button" className="ico-btn" title={t('Nuevo sprint con actividades de este proyecto')} aria-label={t('Nuevo sprint con actividades de este proyecto')} onClick={() => onSprint(p.ref)}><Ico n="sprint" t={15} /></button>}
+        </span>)}
       {origen && <button type="button" onClick={() => onQuitar(origen)}><Ico n="basura" /> {t('Quitar del portafolio')}</button>}
     </div>
   );
@@ -69,6 +82,7 @@ function Tarjeta({ f, ed, onAbrir, onQuitar, onReconfirmar }: { f: Fila; ed?: Ed
     <article className={`card pf-card${colores ? ` pf-c ${claseColor(colores, p.nombre)}` : ''}${mio ? ' pf-tomado' : ''}`} data-ref={p.ref}>
       <div className="pf-cab">
         <div className="pf-tit"><h3 title={p.nombre}>{colores && <i className="pf-pt" />}{p.nombre}</h3><div className="nd pf-arch" title={p.archivo}><Ico n="archivo" t={13} /> {p.archivo}</div></div>
+        {colores && onColor && <ColorProyecto proyecto={p.nombre} actual={colores.get(p.nombre) ?? 0} elegido={colorElegido?.(p.ref)} onElegir={c => onColor(p.ref, c)} />}
         {r.ritmo && <span className={`ritmo ${r.ritmo.cls}`} title={r.ritmo.det}>{r.ritmo.txt}</span>}
       </div>
       {r.metaInicio || r.metaFin
@@ -112,12 +126,24 @@ export interface PropsTablero {
   hoy: string; ahora?: number;
   orden: OrdenProyectos; onOrden(o: OrdenProyectos): void;
   onAbrir(ref: string): void; onQuitar(o: OrigenVista): void; onReconfirmar(id: string): void;
+  /** Origen importado sin elegir todavía en este equipo */
+  onReconectar?(id: string): void;
+  /** Más acciones de cada proyecto: respaldos, copia .md y nuevo sprint */
+  onRespaldos?(ref: string): void; onCopia?(ref: string): void; onSprint?(ref: string): void;
+  /** Alertas del Resumen (franja plegable, sin nada si no hay) y qué hacer al pulsar una */
+  alertas?: Alerta[]; alertasAbiertas?: boolean; onAlertasAbiertas?(v: boolean): void; onAlerta?(a: Alerta): void;
+  /** Gráfica de avance combinada y por proyecto (plegable) */
+  avance?: React.ReactNode;
+  /** Abre el formulario de meta del proyecto (nombre, inicio y fin) */
+  onEditarMeta?(ref: string): void;
   /** Con edición: estado de candado por tarjeta y botones Tomar y Soltar */
   edicion?: EdicionTarjetas;
+  /** Color elegido por la persona para un proyecto (undefined: automático) y cómo cambiarlo (sólo en este equipo) */
+  colorElegido?(ref: string): number | undefined; onColor?(ref: string, c: number | null): void;
 }
 
 /** Resumen del portafolio: totales y una tarjeta por proyecto */
-export function TableroProyectos({ proyectos, origenes, hoy, ahora, orden, onOrden, onAbrir, onQuitar, onReconfirmar, edicion }: PropsTablero) {
+export function TableroProyectos({ proyectos, origenes, hoy, ahora, orden, onOrden, onAbrir, onQuitar, onReconfirmar, onReconectar, onEditarMeta, onRespaldos, onCopia, onSprint, alertas, alertasAbiertas, onAlertasAbiertas, onAlerta, avance, edicion, colorElegido, onColor }: PropsTablero) {
   const idioma = useIdioma();
   const filas = useMemo(() => {
     const ts = ahora ?? Date.now();
@@ -144,12 +170,14 @@ export function TableroProyectos({ proyectos, origenes, hoy, ahora, orden, onOrd
           <select aria-label={t('Ordenar proyectos')} value={orden} onChange={e => onOrden(e.target.value as OrdenProyectos)}>
             {(Object.keys(ORDENES_PROYECTOS) as OrdenProyectos[]).map(k => <option key={k} value={k}>{t(ORDENES_PROYECTOS[k])}</option>)}</select></label>
       </div>
+      {alertas && onAlerta && <PanelAlertas alertas={alertas} abierto={alertasAbiertas ?? true} onAbierto={v => onAlertasAbiertas?.(v)} onIr={onAlerta} />}
+      {avance}
       <div className="pf-grid">
-        {filas.map(f => <Tarjeta key={f.p.ref} f={f} ed={edicion} onAbrir={onAbrir} onQuitar={onQuitar} onReconfirmar={onReconfirmar} />)}
+        {filas.map(f => <Tarjeta key={f.p.ref} f={f} ed={edicion} onAbrir={onAbrir} onQuitar={onQuitar} onReconfirmar={onReconfirmar} onReconectar={onReconectar} onEditarMeta={onEditarMeta} onRespaldos={onRespaldos} onCopia={onCopia} onSprint={onSprint} colorElegido={colorElegido} onColor={onColor} />)}
         {huerfanos.map(o => (
           <article key={o.origen.id} className="card pf-card pf-error" data-origen={o.origen.id}>
             <div className="pf-cab"><div className="pf-tit"><h3 title={o.origen.nombre}>{o.origen.nombre}</h3><div className="nd pf-arch"><Ico n={o.origen.tipo === 'carpeta' ? 'carpeta' : 'archivo'} t={13} /> {o.origen.tipo === 'carpeta' ? t('Carpeta') : t('Archivo')}</div></div></div>
-            <AvisoOrigen o={o} onReconfirmar={onReconfirmar} />
+            <AvisoOrigen o={o} onReconfirmar={onReconfirmar} onReconectar={onReconectar} />
             <div className="pf-botones"><button type="button" onClick={() => onQuitar(o)}><Ico n="basura" /> {t('Quitar del portafolio')}</button></div>
           </article>))}
       </div>

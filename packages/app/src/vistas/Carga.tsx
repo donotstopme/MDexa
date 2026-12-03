@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EST, TAMANOS, calcularCarga, lunesDe, negocioDe, nivelCarga, nomCorto, partesNegocio, type Actividad, type CeldaCarga, type Documento } from '@mdexa/core';
+import { EST, TAMANOS, calcularCarga, conflictosDeCarga, lunesDe, negocioDe, nivelCarga, nomCorto, partesNegocio, type Actividad, type CeldaCarga, type Documento } from '@mdexa/core';
 import { Ico } from '../original/iconos';
 import { ChipEstado, fmtCorta } from '../original/piezas';
 import { t, useIdioma } from '../estado/idioma';
@@ -18,8 +18,11 @@ export function Carga({ doc, lista, hoy, onIr, msgVacio }: { doc: Documento; lis
   const [sel, setSel] = useState<string | null>(null);
   if (!doc.actividades.length) return <div className="carga"><div className="vacio">{msgVacio}</div></div>;
   const { semanas, filas } = calcularCarga(lista, hoy, nSem), l0 = lunesDe(hoy);
+  // Portafolio: personas sobreasignadas entre varios proyectos (regla en core/portafolio-alertas.ts; mismas horas y capacidad que esta vista)
+  const conflictos = colores ? conflictosDeCarga(lista, hoy, cap, nSem) : [];
+  const multi = new Set(conflictos.map(c => `${c.persona}|${semanas.indexOf(c.semana)}`));
   const celda = (c: CeldaCarga, clave: string, clase: string) => (
-    <td key={clave} className={`cg ${clase} ${sel === clave ? 'sel' : ''}`} onClick={() => setSel(sel === clave ? null : clave)}
+    <td key={clave} className={`cg ${clase} ${sel === clave ? 'sel' : ''}${multi.has(clave) ? ' pf-multi' : ''}`} onClick={() => setSel(sel === clave ? null : clave)}
       title={c.acts.length ? t('{n} {n|actividad|actividades} · {h} h', { n: c.acts.length, h: r1(c.h) }) : t('Sin actividades')}>
       {c.acts.length ? <><b>{r1(c.h)} h</b><span>{t('{n} act.', { n: c.acts.length })}</span></> : <span className="nd">—</span>}
     </td>
@@ -46,7 +49,7 @@ export function Carga({ doc, lista, hoy, onIr, msgVacio }: { doc: Documento; lis
           <tbody>{filas.map(f => {
             const sat = f.celdas.filter(c => c.h > cap).length;
             return (
-              <tr key={f.p}>
+              <tr key={f.p} className={conflictos.some(c => c.persona === f.p) ? 'pf-cg-multi' : undefined}>
                 <th className="cg-nom"><Ico n="usuario" t={14} /> {f.p || t('Sin responsable')}
                   {sat > 0 && <span className="cg-sat" title={t('Semanas con más de {n} h', { n: cap })}> {t('Saturado {n} {n|semana|semanas}', { n: sat })}</span>}
                   {colores && (() => {
@@ -58,6 +61,11 @@ export function Carga({ doc, lista, hoy, onIr, msgVacio }: { doc: Documento; lis
                     return <div className="pf-cg-proy">{[...por].sort((a, b) => a[0].localeCompare(b[0], 'es')).map(([pn, n]) => (
                       <span key={pn} className={`pf-etq ${claseColor(colores, pn)}`} title={t('{n} {n|actividad|actividades} en {p}', { n, p: pn })}><i className="pf-pt" />{pn} <b>{n}</b></span>))}</div>;
                   })()}
+                  {colores && conflictos.filter(c => c.persona === f.p).map(c => (
+                    <div key={c.semana} className="pf-cg-conf" role="note">
+                      <b>{t('Sobreasignada entre proyectos')}</b> · {t('semana del {f}: {h} h de {c} h', { f: fmtCorta(c.semana), h: c.total, c: c.capacidad })}
+                      <span className="pf-cg-proy">{c.desglose.map(d => <span key={d.proyecto} className={`pf-etq ${claseColor(colores, d.proyecto)}`}><i className="pf-pt" />{d.proyecto} <b>{t('{n} act. · {h} h', { n: d.n, h: d.h })}</b></span>)}</span>
+                    </div>))}
                   {f.sinTam > 0 && <span className="nd cg-sintam" title={t('Sin tamaño no suman horas')}> · {t('{n} sin tamaño', { n: f.sinTam })}</span>}</th>
                 {celda(f.atr, `${f.p}|atr`, f.atr.acts.length ? 'atr' : 'c0')}
                 {f.celdas.map((c, i) => celda(c, `${f.p}|${i}`, nivelCarga(c.h, cap)))}

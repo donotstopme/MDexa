@@ -23,6 +23,14 @@ const api: ApiEscritorio = {
     abrir: ref => ipcRenderer.invoke('portafolio:abrir', ref),
     releer: ref => ipcRenderer.invoke('portafolio:releer', ref),
     escribir: (ref, texto) => ipcRenderer.invoke('portafolio:escribir', ref, texto),
+    pistas: ids => ipcRenderer.invoke('portafolio:pistas', ids),
+    reconectar: o => ipcRenderer.invoke('portafolio:reconectar', o),
+    crear: (nombre, texto, carpeta) => ipcRenderer.invoke('portafolio:crear', nombre, texto, carpeta),
+    imagen: {
+      guardar: (ref, ruta, datos) => ipcRenderer.invoke('portafolio:imagen-guardar', ref, ruta, datos),
+      leer: (ref, ruta) => ipcRenderer.invoke('portafolio:imagen-leer', ref, ruta),
+      borrar: (ref, ruta) => ipcRenderer.invoke('portafolio:imagen-borrar', ref, ruta),
+    },
   },
   dato: {
     leer: clave => ipcRenderer.invoke('dato:leer', clave),

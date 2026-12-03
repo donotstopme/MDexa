@@ -38,6 +38,7 @@ function BloquesProyectos({ bloques, h }: { bloques: BloqueProyecto[]; h: string
               {tile(b.vencidas.length, t('Vencidas'), b.vencidas.length ? 'rojo' : '')}{tile(b.bloqueadas.length, t('Bloqueadas'), b.bloqueadas.length ? 'amar' : '')}
             </div>
             <div className="bar"><div className="f-verde" style={{ width: `${r.avance.pct}%` }} /></div>
+            {(() => { const av = b.doc ? datosAvance(b.doc, 'act', h) : null; return av && av.total > 0 ? <div className="av-graf"><GraficaAvance d={av} compacta /></div> : null; })()}
             {r.proximosHitos.length > 0 && <><h4>{t('Hitos')}</h4><ul>{r.proximosHitos.map(x => <li key={x.id}><b>{x.nombre}</b> <span className="sub">· {fmtTxt(x.fecha) || t('sin fecha')} · <span className={({ Cumplido: 't-ok', 'En tiempo': 't-mut', 'En riesgo': 't-warn', Vencido: 't-dan' } as const)[x.estado]}>{t(x.estado)}</span> · {x.pct}%</span></li>)}</ul></>}
             {b.proximas.length > 0 ? <><h4>{t('Próximos pasos')}</h4><ul>{b.proximas.map(a => { const s = situacion(a, h); return <li key={a.id}>{a.actividad.split('\n')[0]} <span className="sub">{a.responsable ? `— ${a.responsable} ` : ''}· {fmtTxt(a.fin) || t('sin fecha fin')} · <span className={s.cls}>{s.txt}</span></span></li>; })}</ul></>
               : <p className="vacio">{t('No hay actividades pendientes.')}</p>}

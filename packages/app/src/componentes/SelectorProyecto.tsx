@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { SEPARADOR_PORTAFOLIO, asignarColores, claveGrupoRecientes, filasVisibles, teclaArbol, type ArbolSelector, type NodoPortafolio, type NodoProyecto } from '@mdexa/core';
+import { SEPARADOR_PORTAFOLIO, asignarColores, elegidosPorNombre, claveGrupoRecientes, filasVisibles, teclaArbol, type ArbolSelector, type NodoPortafolio, type NodoProyecto } from '@mdexa/core';
 import { t, useIdioma } from '../estado/idioma';
 import { Ico } from '../original/iconos';
 import { claseColor } from '../estado/proyectos';
@@ -7,6 +7,8 @@ import { PopFlotante } from './PopFlotante';
 
 export interface PropsSelector {
   arbol: ArbolSelector;
+  /** Colores elegidos por la persona en cada portafolio (id → ref → índice de la paleta); lo demás es automático */
+  elegidos?(portafolioId: string): Record<string, number> | undefined;
   /** El botón (de la cabecera o el flotante) al que se ancla el panel */
   ancla: HTMLElement;
   /** Se están leyendo los proyectos de algún portafolio */
@@ -18,14 +20,15 @@ export interface PropsSelector {
   onProyecto(portafolio: string, ref: string): void;
   onReciente(indice: number): void;
   onNuevo(): void;
+  onImportar?(): void;
   onAbrir(): void;
 }
 
 const textoCandado = (p: NodoProyecto) => p.candado.estado === 'mio' ? t('lo tienes tú') : p.candado.estado === 'otro' ? t('lo edita {u}', { u: p.candado.persona }) : t('libre');
 const textoAviso = (p: NodoPortafolio) => {
-  const sin = p.avisos.filter(a => a.estado === 'permiso'), falta = p.avisos.filter(a => a.estado === 'falta');
+  const sin = p.avisos.filter(a => a.estado === 'permiso'), falta = p.avisos.filter(a => a.estado === 'falta'), rec = p.avisos.filter(a => a.estado === 'reconectar');
   const lista = (l: typeof p.avisos) => l.map(a => a.origen).join(', ');
-  return [sin.length ? t('Permiso pendiente: {l}. Abre el portafolio para reconfirmarlo.', { l: lista(sin) }) : '', falta.length ? t('No se encuentra o no se alcanza: {l}', { l: lista(falta) }) : ''].filter(Boolean).join(' ');
+  return [sin.length ? t('Permiso pendiente: {l}. Abre el portafolio para reconfirmarlo.', { l: lista(sin) }) : '', falta.length ? t('No se encuentra o no se alcanza: {l}', { l: lista(falta) }) : '', rec.length ? t('Por reconectar en este equipo: {l}. Abre el portafolio para elegirlos.', { l: lista(rec) }) : ''].filter(Boolean).join(' ');
 };
 
 /**
@@ -102,11 +105,12 @@ export function SelectorProyecto(p: PropsSelector) {
     filasUI.push(fila(x.clave, i++, 1, x.proyectos.length > 0, x.actual, <>
       {flecha(x.clave, x.proyectos.length > 0)}<Ico n="portafolio" t={15} /><span className="sel-nom">{x.nombre}</span>
       <span className="sel-cuenta" title={t('{n} {n|proyecto|proyectos}', { n: x.cuenta })}>{x.sinLeer && p.cargando ? '…' : x.cuenta}</span>
-      {x.avisos.length > 0 && <span className="sel-aviso" title={textoAviso(x)}><Ico n="alerta" t={13} /> {x.avisos.some(a => a.estado === 'permiso') ? t('Permiso pendiente') : t('No se encuentra')}</span>}
+      {x.avisos.length > 0 && <span className="sel-aviso" title={textoAviso(x)}><Ico n="alerta" t={13} /> {x.avisos.some(a => a.estado === 'permiso') ? t('Permiso pendiente') : x.avisos.some(a => a.estado === 'reconectar') ? t('Por reconectar') : t('No se encuentra')}</span>}
       {x.actual && <span className="sel-marca">{t('abierto')}</span>}
     </>, { titulo: textoAviso(x) || undefined }));
     // cada portafolio colorea sus proyectos igual que cuando lo abres (mismos nombres, misma asignación)
-    const colores = asignarColores(x.proyectos.map(y => y.nombre.split(SEPARADOR_PORTAFOLIO).join(' - ')));
+    const nom = (y: { nombre: string }) => y.nombre.split(SEPARADOR_PORTAFOLIO).join(' - ');
+    const colores = asignarColores(x.proyectos.map(nom), elegidosPorNombre(x.proyectos.map(y => [y.ref, nom(y)] as [string, string]), p.elegidos?.(x.id)));
     if (!plegados.has(x.clave)) for (const y of x.proyectos) {
       filasUI.push(fila(y.id, i++, 2, false, y.actual, <>
         <i className={`pf-pt ${claseColor(colores, y.nombre.split(SEPARADOR_PORTAFOLIO).join(' - '))}`} aria-hidden="true" /><Ico n="archivo" t={14} /><span className="sel-nom">{y.nombre}</span>
@@ -130,6 +134,7 @@ export function SelectorProyecto(p: PropsSelector) {
       {!p.disponible && <p className="sel-nota nd">{t('Los portafolios necesitan Chrome o Edge: este navegador no permite elegir archivos ni carpetas del equipo')}</p>}
       <div className="sel-pie">
         <button type="button" disabled={!p.disponible} onClick={() => { p.onCerrar(); p.onNuevo(); }}><Ico n="mas" t={15} /> {t('Nuevo portafolio…')}</button>
+        {p.onImportar && <button type="button" onClick={() => { p.onCerrar(); p.onImportar!(); }}><Ico n="subir" t={15} /> {t('Importar portafolio…')}</button>}
         <button type="button" onClick={() => { p.onCerrar(); p.onAbrir(); }}><Ico n="carpeta" t={15} /> {t('Abrir .md…')}</button>
       </div>
     </PopFlotante>

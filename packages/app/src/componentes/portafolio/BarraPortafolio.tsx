@@ -25,6 +25,8 @@ export interface PropsBarra {
   portafolios: Portafolio[]; activoId: string; cargando: boolean; ultimaLectura: number | null; disponible: boolean;
   onElegir(id: string): void; onNuevo(): void; onRenombrar(): void; onEliminar(): void;
   onArchivos(): void; onCarpeta(): void; onRefrescar(): void;
+  /** Compartir (importar y exportar), crear un proyecto nuevo */
+  onImportar(): void; onExportar(): void; onNuevoProyecto(): void; puedeCrear: boolean;
 }
 
 export function BarraPortafolio(p: PropsBarra) {
@@ -39,11 +41,14 @@ export function BarraPortafolio(p: PropsBarra) {
           : <span className="nd">{t('Sin portafolios todavía')}</span>}
         <button type="button" className="ico-btn" title={t('Nuevo portafolio')} aria-label={t('Nuevo portafolio')} onClick={p.onNuevo}><Ico n="mas" t={15} /></button>
         {hay && <button type="button" className="ico-btn" title={t('Renombrar portafolio')} aria-label={t('Renombrar portafolio')} onClick={p.onRenombrar}><Ico n="lapiz" t={15} /></button>}
+        <button type="button" className="ico-btn" title={t('Importar portafolio')} aria-label={t('Importar portafolio')} onClick={p.onImportar}><Ico n="subir" t={15} /></button>
+        {hay && <button type="button" className="ico-btn" title={t('Exportar portafolio')} aria-label={t('Exportar portafolio')} onClick={p.onExportar}><Ico n="descargar" t={15} /></button>}
         {hay && <button type="button" className="ico-btn peligro" title={t('Eliminar portafolio')} aria-label={t('Eliminar portafolio')} onClick={p.onEliminar}><Ico n="basura" t={15} /></button>}
       </div>
       <div className="pf-acc">
         <button type="button" disabled={!p.disponible} onClick={p.onArchivos}><Ico n="archivo" /> {t('Agregar archivos')}</button>
         <button type="button" disabled={!p.disponible} onClick={p.onCarpeta}><Ico n="carpeta" /> {t('Agregar carpeta')}</button>
+        <button type="button" disabled={!p.disponible || !p.puedeCrear} onClick={p.onNuevoProyecto} title={t('Crea un archivo .md nuevo y lo suma al portafolio')}><Ico n="mas" /> {t('Nuevo proyecto')}</button>
         <button type="button" disabled={!hay || p.cargando} onClick={p.onRefrescar}><Ico n="refrescar" /> {t('Refrescar')}</button>
         {p.ultimaLectura !== null && <span className="nd pf-hora" title={t('Última lectura de los archivos')}>{p.cargando ? t('Leyendo…') : t('Leído {h}', { h: new Date(p.ultimaLectura).toLocaleTimeString(regional(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) })}</span>}
       </div>
@@ -52,7 +57,7 @@ export function BarraPortafolio(p: PropsBarra) {
 }
 
 /** Portafolio sin proyectos todavía: explica qué es y ofrece los dos botones */
-export function VacioPortafolio({ disponible, onArchivos, onCarpeta }: { disponible: boolean; onArchivos(): void; onCarpeta(): void }) {
+export function VacioPortafolio({ disponible, onArchivos, onCarpeta, onNuevoProyecto, onImportar }: { disponible: boolean; onArchivos(): void; onCarpeta(): void; onNuevoProyecto(): void; onImportar(): void }) {
   useIdioma();
   return (
     <div className="vacio pf-vacio">
@@ -62,7 +67,9 @@ export function VacioPortafolio({ disponible, onArchivos, onCarpeta }: { disponi
       <p className="nd">{t('Agrega archivos sueltos o una carpeta (se leen todos sus .md, y los nuevos entran solos). Pueden estar en carpetas distintas o en una ruta compartida.')}</p>
       {!disponible && <p className="nd"><Ico n="alerta" t={14} /> {t('Este navegador no puede elegir archivos del equipo; usa Chrome o Edge.')}</p>}
       <div className="barra"><button type="button" className="prim" disabled={!disponible} onClick={onArchivos}><Ico n="archivo" /> {t('Agregar archivos')}</button>
-        <button type="button" disabled={!disponible} onClick={onCarpeta}><Ico n="carpeta" /> {t('Agregar carpeta')}</button></div>
+        <button type="button" disabled={!disponible} onClick={onCarpeta}><Ico n="carpeta" /> {t('Agregar carpeta')}</button>
+        <button type="button" disabled={!disponible} onClick={onNuevoProyecto}><Ico n="mas" /> {t('Nuevo proyecto')}</button>
+        <button type="button" onClick={onImportar}><Ico n="subir" /> {t('Importar portafolio')}</button></div>
     </div>
   );
 }

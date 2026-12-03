@@ -768,7 +768,7 @@
   .pres-zoom{display:flex;gap:4px}
   .pres-salir{font-weight:600}
   body.presentando header,body.presentando #banner,body.presentando #lateral,body.presentando #metaCard,body.presentando .filtros,body.presentando #masiva,
-  body.presentando .g-ayuda,body.presentando .ms-pop,body.presentando .flot,body.presentando #toastHueco{display:none !important}
+  body.presentando .g-ayuda,body.presentando .ms-pop,body.presentando .flot,body.presentando #toastHueco,body.presentando .pf-barra,body.presentando .pf-botones{display:none !important}
   body.presentando .wrap{padding:16px 20px 30px}
   body.presentando .layout{grid-template-columns:minmax(0,1fr) !important}
   body.presentando main{zoom:var(--pres-zoom,1.3)}
@@ -1386,3 +1386,66 @@ tr.grupo.g-sub td .meta{font-size:12px}
 /* Portafolio: los hitos llevan el color de su proyecto como acento (el color del rombo sigue siendo el del estado del hito) */
 .g-rombo.pf-h{border-bottom:2px solid var(--pf);border-radius:2px}
 .c-hito.pf-h{box-shadow:inset 4px 0 0 var(--pf)}
+
+/* Portafolio: elegir el color de un proyecto (paleta fija de 10 + automático) */
+button.pf-colorbtn{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border-radius:50%;border:2px solid var(--pf);background:var(--card);cursor:pointer}
+button.pf-colorbtn .pf-pt{width:12px;height:12px}
+button.pf-colorbtn:hover{background:color-mix(in srgb,var(--pf) 18%,var(--card))}
+.pf-colorpop{position:fixed;z-index:60;background:var(--card);border:1px solid var(--line2);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.28);padding:10px}
+.pf-paleta{display:grid;grid-template-columns:repeat(6,32px);gap:8px;align-items:center}
+.pf-sw{width:32px;height:32px;padding:0;border-radius:50%;border:2px solid transparent;background:var(--pf);color:#fff;font-weight:700;font-size:14px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.pf-sw i{font-style:normal;line-height:1}
+.pf-sw.auto{background:var(--card);color:var(--text);border:2px dashed var(--line2)}
+.pf-sw.on{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--text)}
+.pf-sw:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.pf-paleta-pie{grid-column:1/-1;font-size:12px;margin-top:2px;max-width:240px}
+
+/* Portafolio: compartir (exportar e importar) y orígenes por reconectar */
+.pf-check{display:flex;align-items:flex-start;gap:9px;margin:10px 0;font-size:13.5px;cursor:pointer}
+.pf-check input{margin-top:3px;flex:none}
+.pf-check small{display:block;margin-top:2px;font-size:12px}
+.pf-imp-tit{margin:14px 0 4px;font-size:15px}
+.pf-imp-lista{list-style:none;margin:0 0 8px;padding:8px 10px;max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:9px;background:var(--card);font-size:13px;display:flex;flex-direction:column;gap:5px}
+.pf-imp-lista li{display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
+.pf-imp-modo{margin:10px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:9px;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.pf-imp-modo legend{padding:0 4px;font-weight:600}
+.pf-imp-modo label{display:flex;align-items:center;gap:7px;cursor:pointer}
+.pf-pista{display:block;margin-top:2px;overflow-wrap:anywhere}
+
+/* Portafolio: alertas del Resumen y personas sobreasignadas entre proyectos (Carga) */
+.pf-alertas{margin:0 0 14px;border:1px solid var(--line);border-radius:11px;background:var(--card)}
+.pf-alertas>details>summary{display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;list-style:none;font-size:13.5px}
+.pf-alertas>details>summary::-webkit-details-marker{display:none}
+.pf-alertas>details>summary:focus-visible{outline:3px solid var(--accent);outline-offset:-2px;border-radius:10px}
+.pf-alertas>details>summary::after{content:"▾";margin-left:auto;color:var(--muted)}
+.pf-alertas>details:not([open])>summary::after{content:"▸"}
+.pf-alertas-n{min-width:20px;padding:0 6px;border-radius:999px;text-align:center;font-weight:700;font-size:12px;background:color-mix(in srgb,var(--warn) 22%,var(--card));color:var(--text)}
+.pf-alertas-n.alta{background:var(--c-rojo,#d92d20);color:#fff}
+.pf-alertas-lista{list-style:none;margin:0;padding:0 8px 8px;display:flex;flex-direction:column;gap:5px}
+button.pf-alerta{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 10px;border-radius:9px;border:1px solid var(--line);border-left:4px solid var(--warn);background:var(--card);color:var(--text);font-size:13px;cursor:pointer}
+button.pf-alerta.alta{border-left-color:var(--c-rojo,#d92d20)}
+button.pf-alerta:hover{background:color-mix(in srgb,var(--text) 6%,var(--card))}
+button.pf-alerta:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.pf-alerta-txt{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.pf-alerta-desglose{display:inline-flex;flex-wrap:wrap;gap:4px;margin-left:6px;vertical-align:middle}
+.pf-alerta-desglose .pf-etq{max-width:none;font-size:11px}
+.pf-cg-conf{margin-top:5px;padding:5px 8px;border-radius:8px;font-weight:400;font-size:12px;border:1px dashed var(--c-rojo,#d92d20);background:color-mix(in srgb,var(--c-rojo,#d92d20) 8%,var(--card))}
+.pf-cg-conf>b{font-weight:700}
+td.cg.pf-multi{box-shadow:inset 0 0 0 2px var(--c-rojo,#d92d20)}
+
+/* Portafolio: más acciones por proyecto, gráfica de avance y modo Presentar */
+.pf-mas{display:inline-flex;gap:4px;align-items:center}
+.pf-avance{margin:0 0 14px;border:1px solid var(--line);border-radius:11px;background:var(--card)}
+.pf-avance>details>summary{display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;list-style:none;font-size:13.5px}
+.pf-avance>details>summary::-webkit-details-marker{display:none}
+.pf-avance>details>summary:focus-visible{outline:3px solid var(--accent);outline-offset:-2px;border-radius:10px}
+.pf-avance>details>summary::after{content:"▾";margin-left:auto;color:var(--muted)}
+.pf-avance>details:not([open])>summary::after{content:"▸"}
+.pf-avance-tit{margin:2px 12px 0;font-size:14px}
+.pf-avance .av-bloque{margin:6px 12px 12px}
+.pf-avance-proy{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;padding:0 12px 12px}
+.pf-avance-it{border:1px solid var(--line);border-left:4px solid var(--pf);border-radius:10px;padding:8px 10px;min-width:0}
+.pf-avance-it h4{display:flex;align-items:center;gap:6px;margin:0 0 4px;font-size:13.5px;color:var(--pf-fg)}
+.pf-avance-it .av-res{margin:0 0 4px;font-size:12px}
+@media (max-width:700px){.pf-avance-proy{grid-template-columns:minmax(0,1fr)}}
+body.presentando button.pf-colorbtn{display:none !important}

@@ -1,23 +1,30 @@
 import type { Local } from './local';
-import { CLAVE_PORTAFOLIOS, type AlmacenPortafolios, type EstadoOrigen, type Origen, type Portafolio, type ProyectoLeido } from './portafolios';
+import { esRutaImagen, tr } from '@mdexa/core';
+import { CLAVE_PORTAFOLIOS, type AlmacenPortafolios, type ImagenesPortafolio, type EstadoOrigen, type Origen, type Portafolio, type ProyectoLeido } from './portafolios';
 import { esArchivoMDexa } from './portafolios-validar';
 
 // Tipado mínimo de la File System Access API
 type Modo = { mode: 'read' | 'readwrite' };
 export type HFile = {
-  kind: 'file'; name: string; getFile(): Promise<File>;
+  kind: 'file'; name: string; getFile(): Promise<File>; isSameEntry?(o: unknown): Promise<boolean>;
   createWritable?(): Promise<{ write(d: string): Promise<void>; close(): Promise<void>; abort?(): Promise<void> }>;
   queryPermission?(o: Modo): Promise<string>; requestPermission?(o: Modo): Promise<string>;
 };
 export type HDir = {
   kind: 'directory'; name: string;
   values(): AsyncIterable<HFile | HDir>;
-  getFileHandle(n: string): Promise<HFile>;
+  getFileHandle(n: string, o?: { create: boolean }): Promise<HFile>;
+  getDirectoryHandle?(n: string, o?: { create: boolean }): Promise<HDir>;
+  removeEntry?(n: string): Promise<void>;
+  resolve?(h: unknown): Promise<string[] | null>;
+  isSameEntry?(o: unknown): Promise<boolean>;
   queryPermission?(o: Modo): Promise<string>; requestPermission?(o: Modo): Promise<string>;
 };
 type Entrada = { tipo: 'archivo' | 'carpeta'; nombre: string; handle: HFile | HDir };
 type Registro = Record<string, Entrada>;
-type VentanaFS = { showOpenFilePicker?: (o: unknown) => Promise<HFile[]>; showDirectoryPicker?: (o: unknown) => Promise<HDir> };
+type VentanaFS = { showOpenFilePicker?: (o: unknown) => Promise<HFile[]>; showDirectoryPicker?: (o: unknown) => Promise<HDir>; showSaveFilePicker?: (o: unknown) => Promise<HFile> };
+/** Carpeta de imágenes recordada por archivo: misma clave y forma que la vista de un solo proyecto (`carpetas` en IndexedDB) */
+type Guardada = { file: HFile; dir: HDir };
 
 export const CLAVE_HANDLES = 'portafolio-handles';
 const registro = async (local: Local) => (await local.get<Registro>(CLAVE_HANDLES)) ?? {};
@@ -70,6 +77,71 @@ async function manejadorEscritura(local: Local, ref: string, pedir: boolean): Pr
   return h;
 }
 
+/**
+ * Imágenes por proyecto. Para una carpeta del Portafolio, la carpeta del .md es la propia carpeta elegida (sólo hace falta
+ * subir su permiso a escritura); para un archivo suelto, se pide la carpeta con un selector y se recuerda por archivo.
+ */
+function imagenesWeb(local: Local, w: () => VentanaFS): ImagenesPortafolio {
+  const urls = new Map<string, string | null>();
+  const clave = (ref: string, ruta: string) => ref + '\0' + ruta;
+  const dirDe = async (ref: string): Promise<HDir | null> => {
+    const i = ref.indexOf('/'), id = i < 0 ? ref : ref.slice(0, i), e = (await registro(local))[id];
+    if (!e) return null;
+    if (e.tipo === 'carpeta') return i >= 0 ? (e.handle as HDir) : null;
+    if (i >= 0) return null;
+    for (const c of (await local.get<Guardada[]>('carpetas')) ?? []) { try { if (await c.file.isSameEntry?.(e.handle)) return c.dir; } catch { /* siguiente */ } }
+    return null;
+  };
+  const hoja = async (ref: string, ruta: string, crear: boolean) => {
+    if (!esRutaImagen(ruta)) throw new Error('Ruta de imagen no válida');
+    let d = await dirDe(ref);
+    if (!d?.getDirectoryHandle) throw new Error('No hay acceso a la carpeta del proyecto');
+    const [carpeta, nombre] = ruta.split('/') as [string, string];
+    d = await d.getDirectoryHandle!(carpeta, { create: crear });
+    return { dir: d, nombre };
+  };
+  const rw = async (d: HDir, pedir: boolean) => permiso(d, pedir, 'readwrite');
+  return {
+    disponible: () => !!w().showDirectoryPicker,
+    async acceso(ref) { const d = await dirDe(ref); return !!d && rw(d, false); },
+    async pedirCarpeta(ref) {
+      const id = ref.indexOf('/') < 0 ? ref : ref.slice(0, ref.indexOf('/')), e = (await registro(local))[id];
+      if (!e || !w().showDirectoryPicker) return { ok: false, aviso: 'Las imágenes necesitan Chrome o Edge.' };
+      try {
+        const d = await dirDe(ref);
+        if (d && (await rw(d, true))) return { ok: true };
+        if (e.tipo === 'carpeta') return { ok: false, aviso: 'No se dio permiso para escribir en la carpeta del proyecto.' };
+        const elegida = await w().showDirectoryPicker!({ id: 'mdexa-imagenes', mode: 'readwrite', startIn: e.handle });
+        const ruta = await elegida.resolve?.(e.handle);
+        if (!ruta || ruta.length !== 1) return { ok: false, aviso: `Elige la carpeta donde está "${ruta?.[0] ?? e.nombre}" (no una subcarpeta ni otra carpeta).` };
+        const otras: Guardada[] = [];
+        for (const c of (await local.get<Guardada[]>('carpetas')) ?? []) { try { if (!(await c.file.isSameEntry?.(e.handle))) otras.push(c); } catch { /* se descarta */ } }
+        await local.set('carpetas', [{ file: e.handle as HFile, dir: elegida }, ...otras].slice(0, 30));
+        return { ok: await rw(elegida, true) };
+      } catch (er) { return aborto(er) ? { ok: false } : { ok: false, aviso: `No se pudo abrir la carpeta: ${(er as Error).message}` }; }
+    },
+    async guardar(ref, ruta, datos) {
+      const { dir, nombre } = await hoja(ref, ruta, true);
+      const wr = await (await dir.getFileHandle(nombre, { create: true })).createWritable!();
+      await wr.write(datos as unknown as string); await wr.close();
+      const k = clave(ref, ruta), u = urls.get(k); if (u) URL.revokeObjectURL(u);
+      urls.set(k, URL.createObjectURL(datos));
+    },
+    async url(ref, ruta) {
+      const k = clave(ref, ruta);
+      if (urls.has(k)) return urls.get(k) ?? null;
+      let u: string | null = null;
+      try { const { dir, nombre } = await hoja(ref, ruta, false); u = URL.createObjectURL(await (await dir.getFileHandle(nombre)).getFile()); } catch { /* no está */ }
+      urls.set(k, u); return u;
+    },
+    async borrar(ref, ruta) {
+      try { const { dir, nombre } = await hoja(ref, ruta, false); await dir.removeEntry?.(nombre); } catch { /* ya no estaba */ }
+      const k = clave(ref, ruta), u = urls.get(k); if (u) URL.revokeObjectURL(u); urls.delete(k);
+    },
+    liberar(ref) { for (const [k, u] of urls) if (!ref || k.startsWith(ref + '\0')) { if (u) URL.revokeObjectURL(u); urls.delete(k); } },
+  };
+}
+
 export function crearPortafoliosWeb(local: Local): AlmacenPortafolios {
   const w = () => globalThis as unknown as VentanaFS;
   const alta = async (tipo: 'archivo' | 'carpeta', handle: HFile | HDir): Promise<Origen> => {
@@ -86,6 +158,7 @@ export function crearPortafoliosWeb(local: Local): AlmacenPortafolios {
     return { ref, origen, nombre: f.name, texto: await f.text(), modificado: f.lastModified };
   };
   return {
+    imagenes: imagenesWeb(local, w),
     disponible: () => !!w().showOpenFilePicker && !!w().showDirectoryPicker,
     async listar() { try { return (await local.get<Portafolio[]>(CLAVE_PORTAFOLIOS)) ?? []; } catch { return []; } },
     guardar: ps => local.set(CLAVE_PORTAFOLIOS, ps),
@@ -142,6 +215,44 @@ export function crearPortafoliosWeb(local: Local): AlmacenPortafolios {
         await w?.abort?.().catch(() => {});
         const n = (e as { name?: string })?.name;
         throw n === 'NotAllowedError' ? errorPermiso() : n === 'NotFoundError' ? new Error('El archivo del proyecto ya no existe') : new Error(`No se pudo escribir el archivo del proyecto${(e as Error)?.message ? `: ${(e as Error).message}` : ''}`);
+      }
+    },
+    async reconectar(o) {
+      const v = w();
+      if (!v.showOpenFilePicker || !v.showDirectoryPicker) return { aviso: tr('Este navegador no puede elegir archivos del equipo; usa Chrome o Edge.') };
+      try {
+        const h: HFile | HDir = o.tipo === 'carpeta'
+          ? await v.showDirectoryPicker({ id: 'mdexa-portafolio', mode: 'read' })
+          : (await v.showOpenFilePicker({ multiple: false, types: [{ description: 'Markdown', accept: { 'text/markdown': ['.md'] } }] }))[0]!;
+        if (!h) return null;
+        if (h.name.toLowerCase() !== o.nombre.toLowerCase()) return { aviso: tr('Elegiste «{h}», pero el portafolio esperaba «{n}».', { h: h.name, n: o.nombre }) };
+        return { origen: await alta(o.tipo, h) };
+      } catch (e) { if (!aborto(e)) console.warn(e); return null; }
+    },
+    async crearProyecto({ nombre, texto, carpeta }) {
+      if (!/^[^\\/\0]+\.md$/i.test(nombre)) throw new Error(tr('Nombre de archivo no válido'));
+      try {
+        let h: HFile;
+        if (carpeta) {
+          const e = (await registro(local))[carpeta];
+          if (!e || e.tipo !== 'carpeta') throw new Error(tr('La carpeta del portafolio ya no está disponible'));
+          const d = e.handle as HDir;
+          if (!(await permiso(d, true, 'readwrite'))) throw new Error(tr('Sin permiso para escribir en la carpeta «{n}»', { n: e.nombre }));
+          try { await d.getFileHandle(nombre); return { existe: true, nombre }; }   // ya existe: no se toca
+          catch (er) { if ((er as { name?: string })?.name !== 'NotFoundError') throw er; }
+          h = await d.getFileHandle(nombre, { create: true });
+        } else {
+          if (!w().showSaveFilePicker) throw new Error(tr('Este navegador no puede crear archivos; usa Chrome o Edge.'));
+          h = await w().showSaveFilePicker!({ suggestedName: nombre, id: 'mdexa-proyecto', types: [{ description: 'Markdown', accept: { 'text/markdown': ['.md'] } }] });
+          if ((await h.getFile()).size > 0) return { existe: true, nombre: h.name };   // el navegador ya preguntó, pero aquí no se pisa nada
+        }
+        if (!h.createWritable) throw new Error(tr('Este navegador no permite escribir el archivo'));
+        const wr = await h.createWritable();
+        try { await wr.write(texto); await wr.close(); } catch (er) { await wr.abort?.().catch(() => {}); throw er; }
+        return carpeta ? { nombre: h.name } : { nombre: h.name, origen: await alta('archivo', h) };
+      } catch (e) {
+        if (aborto(e)) return null;
+        throw (e as { name?: string })?.name === 'NotAllowedError' ? new Error(tr('Sin permiso para escribir ahí')) : e;
       }
     },
     async permisoEscritura(ref) { try { await manejadorEscritura(local, ref, true); return true; } catch { return false; } },
