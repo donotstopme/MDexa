@@ -1,3 +1,4 @@
 # Los .md de prueba y de ejemplo siempre con LF (las pruebas comparan texto exacto; en Windows git los convertiría a CRLF)
 packages/core/test/fixtures/*.md text eol=lf
 ejemplos/**/*.md text eol=lf
+packages/app/src/original/original.css text eol=lf

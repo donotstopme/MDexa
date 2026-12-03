@@ -122,7 +122,7 @@ import { useUI } from '../src/estado/ui';
 
 describe('estilos y valores por defecto', () => {
   it('original.css lleva exactamente la paleta del core (claro, oscuro y tema del sistema)', () => {
-    const css = readFileSync(new URL('../src/original/original.css', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../src/original/original.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     expect(css).toContain(cssPaletaProyectos('auto'));
   });
   const Agr = ({ pf }: { pf: boolean }) => { const ui = useUI(pf ? 'portafolio|p1' : 'a.md', 'X', pf ? { fusion: F, llaves: new Map() } : undefined); return <i>{`[${ui.agrupar}]`}</i>; };
@@ -142,7 +142,7 @@ describe('estilos y valores por defecto', () => {
 
 describe('estilos del color de proyecto no chocan con los del Portafolio', () => {
   it('ninguna clase .pf-* nueva se llama igual que una clase anterior (p. ej. .pf-barra, la barra de herramientas, pintaba de blanco las barras del Gantt)', () => {
-    const css = readFileSync(new URL('../src/original/original.css', import.meta.url), 'utf8');
+    const css = readFileSync(new URL('../src/original/original.css', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
     const i = css.indexOf('/* Portafolio: etiqueta y color de cada proyecto');
     expect(i).toBeGreaterThan(0);
     const clases = (t: string) => new Set([...t.matchAll(/\.(pf-[a-z0-9-]+)/g)].map(m => m[1]));
