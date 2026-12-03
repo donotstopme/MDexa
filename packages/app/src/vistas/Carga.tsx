@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { EST, TAMANOS, calcularCarga, lunesDe, negocioDe, nivelCarga, nomCorto, type Actividad, type CeldaCarga, type Documento } from '@mdexa/core';
+import { EST, TAMANOS, calcularCarga, lunesDe, negocioDe, nivelCarga, nomCorto, partesNegocio, type Actividad, type CeldaCarga, type Documento } from '@mdexa/core';
 import { Ico } from '../original/iconos';
 import { ChipEstado, fmtCorta } from '../original/piezas';
 import { t, useIdioma } from '../estado/idioma';
+import { NegocioTag, claseColor, useProyectos } from '../estado/proyectos';
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const SEMANAS = [4, 6, 8, 12];
@@ -11,6 +12,7 @@ const guardar = (k: string, v: number) => { try { localStorage.setItem(k, String
 
 export function Carga({ doc, lista, hoy, onIr, msgVacio }: { doc: Documento; lista: Actividad[]; hoy: string; onIr(id: number): void; msgVacio: string }) {
   useIdioma();
+  const colores = useProyectos();
   const [cap, setCap] = useState(() => Math.max(1, leerNum('mdexa.capacidad', 40)));
   const [nSem, setNSem] = useState(() => (SEMANAS.includes(leerNum('mdexa.cargaSem', 6)) ? leerNum('mdexa.cargaSem', 6) : 6));
   const [sel, setSel] = useState<string | null>(null);
@@ -47,6 +49,15 @@ export function Carga({ doc, lista, hoy, onIr, msgVacio }: { doc: Documento; lis
               <tr key={f.p}>
                 <th className="cg-nom"><Ico n="usuario" t={14} /> {f.p || t('Sin responsable')}
                   {sat > 0 && <span className="cg-sat" title={t('Semanas con más de {n} h', { n: cap })}> {t('Saturado {n} {n|semana|semanas}', { n: sat })}</span>}
+                  {colores && (() => {
+                    // Portafolio: cuántas actividades abiertas tiene la persona en cada proyecto (los colores de las demás vistas)
+                    const unicas = new Map<number, Actividad>();
+                    for (const c of [f.atr, ...f.celdas, f.despues, f.sinf]) for (const a of c.acts) unicas.set(a.id, a);
+                    const por = new Map<string, number>();
+                    for (const a of unicas.values()) { const pn = partesNegocio(a.negocio).proyecto; por.set(pn, (por.get(pn) ?? 0) + 1); }
+                    return <div className="pf-cg-proy">{[...por].sort((a, b) => a[0].localeCompare(b[0], 'es')).map(([pn, n]) => (
+                      <span key={pn} className={`pf-etq ${claseColor(colores, pn)}`} title={t('{n} {n|actividad|actividades} en {p}', { n, p: pn })}><i className="pf-pt" />{pn} <b>{n}</b></span>))}</div>;
+                  })()}
                   {f.sinTam > 0 && <span className="nd cg-sintam" title={t('Sin tamaño no suman horas')}> · {t('{n} sin tamaño', { n: f.sinTam })}</span>}</th>
                 {celda(f.atr, `${f.p}|atr`, f.atr.acts.length ? 'atr' : 'c0')}
                 {f.celdas.map((c, i) => celda(c, `${f.p}|${i}`, nivelCarga(c.h, cap)))}
@@ -59,7 +70,7 @@ export function Carga({ doc, lista, hoy, onIr, msgVacio }: { doc: Documento; lis
         <div className="cg-det"><h3><Ico n="usuario" t={15} /> {det.quien} · {det.titulo} <span className="m-n">{det.acts.length}</span></h3>
           <ul>{det.acts.map(a => (
             <li key={a.id} onClick={() => onIr(a.id)}><ChipEstado e={EST(a)} /> <b>{nomCorto(a)}</b>{' '}
-              <span className="nd">{negocioDe(a)} · {a.tamano ? `${a.tamano} (${TAMANOS[a.tamano].h} h)` : t('sin tamaño')} · {fmtCorta(a.inicio) || '—'} → {fmtCorta(a.fin) || '—'}</span></li>))}</ul></div>
+              {colores && <NegocioTag negocio={a.negocio} texto={false} />}<span className="nd">{colores ? partesNegocio(a.negocio).negocio : negocioDe(a)}{colores && !partesNegocio(a.negocio).negocio ? '' : ' · '}{a.tamano ? `${a.tamano} (${TAMANOS[a.tamano].h} h)` : t('sin tamaño')} · {fmtCorta(a.inicio) || '—'} → {fmtCorta(a.fin) || '—'}</span></li>))}</ul></div>
       )}
     </div>
   );

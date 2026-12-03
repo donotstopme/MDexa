@@ -5,6 +5,8 @@ import { analizarMeta, type AnalisisMeta } from './lista';
 import { bloqueada, choqueFechas } from './dependencias';
 import { hitosOrdenados, infoHito, previosDe, textoRecorrido } from './hitos';
 import { datosAvance, etqUnidad, filasAvance, resumenAvanceTxt } from './avance';
+import type { BloqueProyecto } from './portafolio-reporte';
+import { seccionProyectosMd } from './portafolio-reporte';
 import { EST, addDias, dias, hoy as hoyDe, medible, negocioDe, vencida } from './utilidades';
 
 const ORDEN_TAM = Object.keys(TAMANOS);
@@ -107,7 +109,7 @@ export const valorT = (k: string): string => (k === SIN_NEGOCIO || k === SIN_RES
 export const negocioT = (a: Actividad): string => valorT(negocioDe(a));
 
 /** Reporte en Markdown (sin la gráfica de avance, que todavía no está en esta versión) */
-export function reporteMd(d: Documento, x: AnalisisReporte, o: { usuario?: string; ahora?: Date; nombreApp: string; version: string }): string {
+export function reporteMd(d: Documento, x: AnalisisReporte, o: { usuario?: string; ahora?: Date; nombreApp: string; version: string; /** Portafolio: un bloque por proyecto después del resumen global */ proyectos?: BloqueProyecto[] }): string {
   const c = (s: unknown) => String(s ?? '').replace(/\|/g, '/').replace(/\r?\n/g, '<br>');
   const lc = localeCore();
   const fh = (iso: string) => (iso ? new Date(iso).toLocaleString(lc, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
@@ -121,6 +123,7 @@ export function reporteMd(d: Documento, x: AnalisisReporte, o: { usuario?: strin
   if (x.ritmo) m += `- **${tr('Ritmo')}:** ${x.ritmo.txt}. ${x.ritmo.det}\n`;
   m += `- ${ESTADOS.map(e => `${estT(e)}: ${x.cuenta[e]}`).join(' · ')} · ${tr('Vencidas')}: ${x.venc.length} · ${tr('Terminadas con retraso')}: ${x.conRetrasoL.length}\n`;
   m += `- **${tr('Esfuerzo estimado (máx.)')}:** ${tr('{t} h · terminadas {c} h · por hacer {f} h', { t: x.horasTotal, c: x.horasHechas, f: x.horasTotal - x.horasHechas })}\n`;
+  if (o.proyectos?.length) m += seccionProyectosMd(o.proyectos, x.h);
   const dav = datosAvance(d, 'act', x.h);
   if (dav && dav.total) m += `\n## ${tr('Avance acumulado contra la meta')}\n\n${resumenAvanceTxt(dav)}\n\n${cab('Fecha', 'Terminadas', 'Ideal', 'Diferencia')}` +
     filasAvance(dav).map(r => `| ${fmtTxt(r.f)}${r.marca} | ${r.real == null ? '—' : etqUnidad(r.real, 'act')} | ${etqUnidad(r.ideal, 'act')} | ${r.dif == null ? '—' : (r.dif > 0 ? '+' : '') + etqUnidad(r.dif, 'act')} |`).join('\n') + '\n';

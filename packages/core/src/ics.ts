@@ -18,7 +18,8 @@ export function icsLinea(l: string): string {
 }
 
 /** Archivo .ics: cada actividad con fecha fin es un evento de todo el día; con `alarma`, un recordatorio la tarde anterior */
-export function generarICS(d: Documento, acts: Actividad[], alarma: boolean, archivo: string, ahora: Date = new Date(), hitos: Hito[] = []): string {
+export function generarICS(d: Documento, acts: Actividad[], alarma: boolean, archivo: string, ahora: Date = new Date(), hitos: Hito[] = [], proyecto?: string): string {
+  const cat = (...v: string[]) => `CATEGORIES:${v.filter(Boolean).map(icsEsc).join(',')}`;
   const sello = ahora.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   const proy = d.meta.proyecto || archivo.replace(/\.md$/i, ''), uidBase = normaliza(proy).replace(/[^a-z0-9]+/g, '-') || 'mdexa';
   const ev = acts.map(a => {
@@ -28,14 +29,14 @@ export function generarICS(d: Documento, acts: Actividad[], alarma: boolean, arc
       subtareasDe(a).length && `${tr('Subtareas')} (${txtSubsDe(a)}):\n${subtareasDe(a).map(x => (x.ok ? '[x] ' : '[ ] ') + x.t).join('\n')}`,
       a.actividad.includes('\n') && `\n${a.actividad}`, `\n${proy} · ${NOMBRE_APP}`].filter(Boolean).join('\n');
     return ['BEGIN:VEVENT', `UID:${uidBase}-${a.id}@mdexa`, `DTSTAMP:${sello}`, `DTSTART;VALUE=DATE:${dia}`, `DTEND;VALUE=DATE:${dia2}`,
-      `SUMMARY:${icsEsc(`#${a.id} ${nomCorto(a)}${EST(a) === 'Terminado' ? ' ✓' : ''}`)}`, `DESCRIPTION:${icsEsc(desc)}`, `CATEGORIES:${icsEsc(negocioT(a))}`,
+      `SUMMARY:${icsEsc(`#${a.id} ${nomCorto(a)}${EST(a) === 'Terminado' ? ' ✓' : ''}`)}`, `DESCRIPTION:${icsEsc(desc)}`, cat(negocioT(a), proyecto ?? ''),
       'TRANSP:TRANSPARENT', ...(alarma && !cerrada(a) ? ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(tr('Vence: {n}', { n: nomCorto(a) }))}`, 'TRIGGER:-PT15H', 'END:VALARM'] : []), 'END:VEVENT'].map(icsLinea).join('\r\n');
   });
   const evH = hitos.filter(h => h.fecha).map(h => {
     const info = infoHito(d, h);
     const desc = [h.descripcion, h.negocios.length && `${tr('Negocios')}: ${h.negocios.join(', ')}`, tr('Avance: {p}% ({a} de {b} actividades)', { p: info.pct, a: info.hechas, b: info.total }), `\n${proy} · ${NOMBRE_APP}`].filter(Boolean).join('\n');
     return ['BEGIN:VEVENT', `UID:${uidBase}-hito-${h.id}@mdexa`, `DTSTAMP:${sello}`, `DTSTART;VALUE=DATE:${h.fecha.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${addDias(h.fecha, 1).replace(/-/g, '')}`,
-      `SUMMARY:${icsEsc(`◆ ${h.nombre}${info.estado === 'Cumplido' ? ' ✓' : ''}`)}`, `DESCRIPTION:${icsEsc(desc)}`, `CATEGORIES:${icsEsc(tr('Hito'))}`, 'TRANSP:TRANSPARENT',
+      `SUMMARY:${icsEsc(`◆ ${h.nombre}${info.estado === 'Cumplido' ? ' ✓' : ''}`)}`, `DESCRIPTION:${icsEsc(desc)}`, cat(tr('Hito'), proyecto ?? ''), 'TRANSP:TRANSPARENT',
       ...(alarma && info.estado !== 'Cumplido' ? ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsEsc(tr('Hito: {n}', { n: h.nombre }))}`, 'TRIGGER:-PT15H', 'END:VALARM'] : []), 'END:VEVENT'].map(icsLinea).join('\r\n');
   });
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//MDexa//ES', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', icsLinea(`X-WR-CALNAME:${icsEsc(proy)}`), ...evH, ...ev, 'END:VCALENDAR'].join('\r\n') + '\r\n';

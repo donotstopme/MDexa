@@ -8,7 +8,7 @@ import { CampoTit } from './Campos';
 
 /** Ventana para crear o editar un hito: nombre, fecha, descripción, negocios y las actividades que incluye */
 export function FormHito({ doc, id, usuario, onGuardar, aviso, onCerrar }: {
-  doc: Documento; id: number | null; usuario: string; onGuardar(fn: (d: Documento) => Documento): void; aviso(m: string): void; onCerrar(): void;
+  doc: Documento; id: number | null; usuario: string; onGuardar(fn: (d: Documento) => Documento): void | Promise<boolean>; aviso(m: string): void; onCerrar(): void;
 }) {
   useIdioma();
   const h = doc.hitos.find(x => x.id === id);
@@ -31,8 +31,10 @@ export function FormHito({ doc, id, usuario, onGuardar, aviso, onCerrar }: {
     e.preventDefault();
     const r = guardarHito(doc, f, usuario, sel);
     if ('error' in r) { window.alert(r.error); return; }
-    onGuardar(d => { const x = guardarHito(d, f, usuario, sel); return 'doc' in x ? x.doc : d; });
-    aviso(`${h ? t('Hito guardado') : t('Hito creado')} · ${t('{n} {n|actividad|actividades}', { n: sel.size })}`); onCerrar();
+    const fin = () => { aviso(`${h ? t('Hito guardado') : t('Hito creado')} · ${t('{n} {n|actividad|actividades}', { n: sel.size })}`); onCerrar(); };
+    const res = onGuardar(d => { const x = guardarHito(d, f, usuario, sel); return 'doc' in x ? x.doc : d; });
+    // En el Portafolio devuelve una promesa: si no se pudo escribir (el proyecto lo tiene otra persona) el formulario sigue abierto con lo escrito
+    if (res && typeof res.then === 'function') void res.then(ok => { if (ok !== false) fin(); }); else fin();
   };
   return (
     <Dialogo id="dlgHito" onCerrar={onCerrar}>

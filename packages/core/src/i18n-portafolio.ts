@@ -12,7 +12,9 @@ export const EN_PORTAFOLIO: Record<string, string> = {
   'Este navegador no permite escribir archivos. Usa Chrome o Edge.': 'This browser cannot write files. Use Chrome or Edge.',
   'Las imágenes no están disponibles en el Portafolio: abre el proyecto para verlas o agregarlas.': 'Images are not available in the Portfolio: open the project to see or add them.',
   'Quién cambió qué y cuándo, en todos los proyectos': 'Who changed what and when, across all projects',
-  'En el Portafolio los hitos se ven en la línea de tiempo y el calendario; para editarlos abre el proyecto': 'In the Portfolio, milestones show in the timeline and calendar; to edit them, open the project',
+  'Los hitos de todos los proyectos, por proyecto; se gestionan aquí': 'Milestones of all projects, by project; manage them here',
+  '«{p}» lo está editando {u}: no puedes cambiar sus hitos por ahora.': '“{p}” is being edited by {u}: you cannot change its milestones for now.',
+  '¿En qué proyecto va el hito? Un hito es de un solo proyecto; se toma solo ese proyecto al guardarlo.': 'Which project does the milestone belong to? A milestone belongs to a single project; only that project is taken when you save it.',
   'Avance de todos los proyectos juntos para ver, imprimir o descargar': 'Progress of all projects together, to view, print or download',
   'Todos los proyectos': 'All projects',
   'Las dependencias sólo pueden ser dentro de un mismo proyecto': 'Dependencies can only be within the same project',
@@ -108,4 +110,11 @@ export const EN_PORTAFOLIO: Record<string, string> = {
   'Los portafolios necesitan Chrome o Edge: este navegador no permite elegir archivos ni carpetas del equipo': 'Portfolios need Chrome or Edge: this browser cannot pick files or folders on your computer',
   'Nuevo portafolio…': 'New portfolio…', 'Abrir .md…': 'Open .md…',
   'Cambiar de proyecto o portafolio (el árbol del título)': 'Switch project or portfolio (the title tree)',
+  // Etiqueta y color de proyecto, agrupar por proyecto, reportes por proyecto
+  'Proyecto: {p}': 'Project: {p}', 'Proyectos': 'Projects', 'Mostrar {p}': 'Show {p}', 'Ocultar {p}': 'Hide {p}', 'Mostrar todos': 'Show all',
+  '{n} {n|actividad|actividades} en {p}': '{n} {n|activity|activities} in {p}', '{t} de {a} terminadas': '{t} of {a} done',
+  'Por proyecto': 'By project', 'El resumen general de arriba suma todos los proyectos; cada bloque es un proyecto por separado.': 'The overall summary above adds up all the projects; each block is one project on its own.',
+  'Avance · {a} de {b}': 'Progress · {a} of {b}', 'Bloqueadas': 'Blocked', 'Próximos pasos': 'Next steps', 'Avance {p}% ({a} de {m})': 'Progress {p}% ({a} of {m})',
+  '{n} {n|bloqueada|bloqueadas}': '{n} {n|blocked|blocked}', '{n} {n|terminada|terminadas} esta semana': '{n} {n|done|done} this week', '{n} {n|atrasada|atrasadas}': '{n} {n|late|late}',
+  '{n} en progreso': '{n} in progress', '{n} {n|viene|vienen}': '{n} {n|coming up|coming up}',
 };

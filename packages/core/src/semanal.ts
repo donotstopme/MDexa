@@ -4,6 +4,7 @@ import { negocioT, valorT } from './reporte';
 import { analizarMeta, type AnalisisMeta } from './lista';
 import { bloqueada, pendientesDe } from './dependencias';
 import { hitosSemana, textoRecorrido } from './hitos';
+import { seccionSemanalProyectos, type BloqueSemanal } from './portafolio-reporte';
 import { EST, addDias, cerrada, dias, hoy as hoyDe, negocioDe, nomCorto, txtSubsDe } from './utilidades';
 
 const fmtCorta = (d: string) => (d ? new Date(d + 'T00:00').toLocaleDateString(localeCore(), { day: '2-digit', month: 'short' }) : '');
@@ -32,7 +33,7 @@ export function datosSemana(d: Documento, desp: number, h: string = hoyDe()): Da
 }
 
 /** Texto del reporte semanal, en HTML con estilos en línea (para pegar en un correo) o en texto plano */
-export function textoSemanal(doc: Documento, s: DatosSemana, html: boolean, o: { archivo: string; nombreApp: string; hoy?: string }): { titulo: string; cuerpo: string } {
+export function textoSemanal(doc: Documento, s: DatosSemana, html: boolean, o: { archivo: string; nombreApp: string; hoy?: string; /** Portafolio: el avance de cada proyecto por separado, después del resumen global */ proyectos?: BloqueSemanal[] }): { titulo: string; cuerpo: string } {
   const meta = doc.meta, h = o.hoy ?? hoyDe(), A = doc.actividades;
   const rango = (a: string, b: string) => tr('{a} al {b}', { a: fmtCorta(a), b: fmtCorta(b) });
   const quien = (a: Actividad) => [negocioT(a), a.responsable].filter(Boolean).join(' · ');
@@ -51,6 +52,7 @@ export function textoSemanal(doc: Documento, s: DatosSemana, html: boolean, o: {
     ? `<h3 style="font-size:15px;margin:18px 0 6px">${tr('Hitos')} (${hs.length})</h3><ul style="margin:0;padding-left:20px">${hs.map(x => `<li><b>${esc(x.h.nombre)}</b> <span style="color:#667085">— ${esc(detH(x))}</span></li>`).join('')}</ul>`
     : `${tr('Hitos').toLocaleUpperCase(localeCore())} (${hs.length})\n${hs.map(x => `  • ${x.h.nombre} — ${detH(x)}`).join('\n')}\n`];
   const partes = [
+    ...(o.proyectos?.length ? [seccionSemanalProyectos(o.proyectos, html, esc)] : []),
     ...secHitos,
     sec(tr('Terminadas esta semana'), s.terminadas, a => item(a, a.fin && a.terminada > a.fin ? tr('terminó {f}, {d} tarde', { f: fmtCorta(a.terminada), d: dd(dias(a.fin, a.terminada)) }) : tr('terminó {f}', { f: fmtCorta(a.terminada) })), tr('Ninguna.')),
     sec(tr('Atrasadas'), s.atrasadas, a => item(a, tr('vencía {f} · {d} de atraso · {e}', { f: fmtCorta(a.fin), d: dd(diasAtraso(a)), e: tr(EST(a)) })), tr('Ninguna. ¡Todo al día!')),

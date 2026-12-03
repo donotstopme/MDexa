@@ -1,14 +1,14 @@
 import { useRef, useState } from 'react';
-import { NOMBRE_APP, datosSemana, hoy, textoSemanal, type Documento } from '@mdexa/core';
+import { NOMBRE_APP, datosSemana, hoy, textoSemanal, type BloqueSemanal, type Documento } from '@mdexa/core';
 import { Ico } from '../original/iconos';
 import { t } from '../estado/idioma';
 import { Dialogo } from './Dialogo';
 
 /** Reporte semanal listo para pegar en un correo (copia HTML y texto plano) */
-export function DialogoSemanal({ doc, archivo, aviso, onCerrar }: { doc: Documento; archivo: string; aviso(m: string): void; onCerrar(): void }) {
+export function DialogoSemanal({ doc, archivo, proyectos, aviso, onCerrar }: { doc: Documento; archivo: string; /** Portafolio: los bloques por proyecto de la semana elegida */ proyectos?(cual: number): BloqueSemanal[]; aviso(m: string): void; onCerrar(): void }) {
   const [cual, setCual] = useState(0);
   const hoja = useRef<HTMLDivElement>(null);
-  const o = { archivo, nombreApp: NOMBRE_APP, hoy: hoy() };
+  const o = { archivo, nombreApp: NOMBRE_APP, hoy: hoy(), proyectos: proyectos?.(cual) };
   const s = datosSemana(doc, cual), html = textoSemanal(doc, s, true, o), texto = textoSemanal(doc, s, false, o);
 
   const copiar = async () => {

@@ -197,7 +197,7 @@ export function generarICSPortafolio(fusion: Fusion, docs: ReadonlyMap<string, D
   for (const [clave, nombre] of fusion.nombres) {
     const d = docs.get(clave);
     if (!d || (!ra.get(clave)?.length && !rh.get(clave)?.length)) continue;
-    const l = generarICS(d, ra.get(clave) ?? [], alarma, nombre, ahora, rh.get(clave) ?? []).split('\r\n');
+    const l = generarICS(d, ra.get(clave) ?? [], alarma, nombre, ahora, rh.get(clave) ?? [], nombre).split('\r\n');
     const i = l.indexOf('BEGIN:VEVENT'), j = l.lastIndexOf('END:VCALENDAR');
     if (i >= 0) eventos.push(...l.slice(i, j));
   }

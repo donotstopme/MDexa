@@ -9,6 +9,7 @@ export const COLS_OPC = [['negocio', 'Negocio'], ['prioridad', 'Prioridad'], ['t
 const leer = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
 const guardar = (k: string, v: string | null) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { /* sin almacenamiento local */ } };
 
+const AGRUPARES = ['', 'negocio', 'responsable', 'prioridad', 'estado', 'etiqueta', 'hito', 'proyecto'];
 const LISTAS = ['neg', 'resp', 'est', 'tam', 'pri', 'etq', 'hito'] as const;
 /** Lo que se guarda de la barra de filtros ("Mostrar backlog" va aparte: vale para todos los archivos) */
 export const textoFiltros = (f: Filtros): string | null =>
@@ -30,7 +31,11 @@ const leerSet = (clave: string): Set<number> => { try { return new Set(JSON.pars
 /** Preferencias de pantalla; se recuerdan en este navegador con las mismas claves que el HTML original */
 export function useUI(archivo: string, proyecto: string, pf?: FavsPortafolio) {
   const [vista, setVistaS] = useState<Vista>(() => { const v = leer('mdexa.vista') as Vista; return v in VISTAS ? v : 'lista'; });
-  const [agrupar, setAgruparS] = useState<Agrupar>(() => { const v = leer('mdexa.agrupar'); return v !== null && ['', 'negocio', 'responsable', 'prioridad', 'estado', 'etiqueta', 'hito', 'proyecto'].includes(v) ? (v as Agrupar) : 'negocio'; });
+  const [agrupar, setAgruparS] = useState<Agrupar>(() => { const v = leer('mdexa.agrupar'); return v !== null && AGRUPARES.includes(v) ? (v as Agrupar) : 'negocio'; });
+  // Portafolio: cómo se agrupa se recuerda por portafolio; sin elección guardada se agrupa por proyecto
+  const claveAgrupar = pf ? `mdexa.agrupar|${archivo}` : '';
+  const [agruparPf, setAgruparPf] = useState<{ clave: string; v: Agrupar | null }>({ clave: '', v: null });
+  if (claveAgrupar && agruparPf.clave !== claveAgrupar) { const g = leer(claveAgrupar); setAgruparPf({ clave: claveAgrupar, v: g !== null && AGRUPARES.includes(g) ? (g as Agrupar) : null }); }
   // La búsqueda y los filtros se recuerdan por archivo, para que recargar la página no los pierda
   const claveFiltros = archivo ? `mdexa.filtros|${archivo}` : '';
   const [guardados, setGuardados] = useState(() => ({ clave: '', f: { ...filtrosVacios(), verBacklog: leer('mdexa.verBacklog') !== '0' } }));
@@ -67,7 +72,6 @@ export function useUI(archivo: string, proyecto: string, pf?: FavsPortafolio) {
 
   const act = useMemo(() => ({
     setVista: (v: Vista) => { setVistaS(v); guardar('mdexa.vista', v); },
-    setAgrupar: (a: Agrupar) => { setAgruparS(a); guardar('mdexa.agrupar', a); },
     setFiltros: (p: Partial<Filtros>) => {
       if (p.verBacklog !== undefined) guardar('mdexa.verBacklog', p.verBacklog ? '1' : '0');
       setGuardados(s => { const f = { ...s.f, ...p }; if (s.clave) guardar(s.clave, textoFiltros(f)); return { ...s, f }; });
@@ -87,6 +91,10 @@ export function useUI(archivo: string, proyecto: string, pf?: FavsPortafolio) {
     setPersona: (p: string) => { setPersonaS(p); guardar('mdexa.persona', p); },
   }), []);
 
+  const setAgrupar = useCallback((a: Agrupar) => {
+    if (claveAgrupar) { setAgruparPf({ clave: claveAgrupar, v: a }); guardar(claveAgrupar, a); } else { setAgruparS(a); guardar('mdexa.agrupar', a); }
+  }, [claveAgrupar]);
+
   const alternarFavNormal = useCallback((id: number) => setFavs(s => {
     const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id);
     guardar(claveFavs, JSON.stringify([...n])); return n;
@@ -101,6 +109,6 @@ export function useUI(archivo: string, proyecto: string, pf?: FavsPortafolio) {
   const alternarFav = useCallback((id: number) => (pf ? cambiarFavsPf([id]) : alternarFavNormal(id)), [pf, cambiarFavsPf, alternarFavNormal]);
   const alternarFavs = useCallback((ids: number[]) => (pf ? cambiarFavsPf(ids) : alternarFavsNormal(ids)), [pf, cambiarFavsPf, alternarFavsNormal]);
 
-  return { alternarFavs, vista, agrupar, filtros, orden, colapsados, colsOcultas, compacto, tema, zoom, persona, favs: favsPf ?? favs, alternarFav, verAvance, unidadAvance, metaCompacta, ...act };
+  return { alternarFavs, vista, agrupar: pf ? agruparPf.v ?? 'proyecto' : agrupar, setAgrupar, filtros, orden, colapsados, colsOcultas, compacto, tema, zoom, persona, favs: favsPf ?? favs, alternarFav, verAvance, unidadAvance, metaCompacta, ...act };
 }
 export type UI = ReturnType<typeof useUI>;

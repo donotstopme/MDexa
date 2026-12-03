@@ -21,6 +21,8 @@ export * from './portafolio-nombres';
 export * from './portafolio';
 export * from './portafolio-cambios';
 export * from './portafolio-mas';
+export * from './proyectos';
+export * from './portafolio-reporte';
 export * from './selector';
 export * from './semanal';
 export * from './csv';

@@ -41,4 +41,15 @@ export const CSS_REPORTE = String.raw`.rep{color:var(--text);font-size:14px;line
 .rep .tam svg{flex-shrink:0} .rep .tam-XS svg,.rep .tam-S svg{color:var(--c-verde)} .rep .tam-M svg{color:var(--c-azul)} .rep .tam-L svg{color:var(--warn)} .rep .tam-XL svg,.rep .tam-XL b{color:var(--c-rojo)}
 @media (max-width:700px){.rep .dos{grid-template-columns:1fr}}
 @media print{.rep h2,.rep h3{break-after:avoid}.rep tr,.rep .persona,.rep .tile{break-inside:avoid}}
+
+.rep .pf-pt{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--pf);flex:none}
+.rep .pf-etq{display:inline-flex;align-items:center;gap:5px;padding:1px 9px 1px 7px;border-radius:999px;font-size:12px;font-weight:600;background:var(--pf-bg);color:var(--pf-fg);border:1px solid var(--pf)}
+.rep .pf-bloque{border:1px solid var(--line);border-left:6px solid var(--pf);border-radius:8px;padding:10px 14px;margin:0 0 12px;break-inside:avoid;background:var(--pf-bg)}
+.rep .pf-bloque h3{margin:0 0 6px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--pf-fg)}
+.rep .pf-bloque h3 .pf-pt{width:12px;height:12px}
+.rep .pf-bloque .tiles{margin:8px 0}
+.rep .pf-bloque .tile{background:var(--card)}
+.rep .pf-bloque ul{margin:4px 0 0;padding-left:20px}
+.rep .pf-bloque h4{margin:10px 0 2px;font-size:13px}
+.rep .pf-bloque .pf-nav{font-size:13px}
 `;

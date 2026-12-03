@@ -1,10 +1,11 @@
-import { EST, cerrada, nomCorto, negocioDe, vencida, type Actividad, type Documento, type Estado, type Novedades } from '@mdexa/core';
+import { EST, cerrada, nomCorto, negocioDe, partesNegocio, vencida, type Actividad, type Documento, type Estado, type Novedades } from '@mdexa/core';
 import { Estrella, Ico } from '../original/iconos';
 import { BotonImgs, BotonNotas, BotonSubs, ChipEstado, ChipRepite, ChipsDeps, Etqs, MarcaNov, PriBadge, Resaltar, TamBadge, colorEstado, fmtCorta } from '../original/piezas';
 import { CAMPOS_NOV } from '@mdexa/core';
 import type { Acciones, Seleccion } from './acciones';
 import { CajaSel } from './Cajas';
 import { t } from '../estado/idioma';
+import { NegocioTag, claseColor, useProyectos } from '../estado/proyectos';
 
 export interface PropsTarjeta {
   a: Actividad; doc: Documento; tagNeg?: boolean; mostrarEstado?: boolean; rapidas?: boolean; arrastrable?: boolean; editable: boolean; /** Portafolio: el clic abre el proyecto de la actividad */ abrible?: boolean;
@@ -15,10 +16,10 @@ export interface PropsTarjeta {
 
 /** Tarjeta de actividad del Tablero y de Mis actividades (mismo marcado que el original) */
 export function TarjetaK({ a, doc, tagNeg = false, mostrarEstado = false, rapidas = false, arrastrable = false, editable, abrible = false, nov, pals = [], fav, onFav, acc, onAbrir, onMover, onArrastrar, onSoltar, sel }: PropsTarjeta) {
-  const est = EST(a), c = colorEstado(est), venc = vencida(a);
+  const est = EST(a), c = colorEstado(est), venc = vencida(a), colores = useProyectos();
   const tip = `${a.actividad}${abrible && !editable ? t('\n\nClic para abrir su proyecto') : ''}${editable ? (arrastrable ? t('\n\nArrastra a otra columna para cambiar el estado · clic para editar') : t('\n\nClic para editar')) : ''}`;
   return (
-    <article className={`k-tarjeta ${venc ? 'venc' : ''} ${editable ? 'arr' : ''} ${sel?.ids.has(a.id) ? 'seleccionada' : ''}`} data-id={a.id} draggable={arrastrable} style={{ '--k': `var(--c-${c})` } as React.CSSProperties} title={tip}
+    <article className={`k-tarjeta ${colores ? `pf-t ${claseColor(colores, partesNegocio(a.negocio).proyecto)}` : ''} ${venc ? 'venc' : ''} ${editable ? 'arr' : ''} ${sel?.ids.has(a.id) ? 'seleccionada' : ''}`} data-id={a.id} draggable={arrastrable} style={{ '--k': `var(--c-${c})` } as React.CSSProperties} title={tip}
       onClick={e => { if ((editable || abrible) && !(e.target as HTMLElement).closest('button')) onAbrir(); }}
       onDragStart={e => { if (!arrastrable) return; e.dataTransfer.setData('text/plain', String(a.id)); e.dataTransfer.effectAllowed = 'move'; onArrastrar?.(a.id); }}
       onDragEnd={() => onSoltar?.()}>
@@ -30,7 +31,7 @@ export function TarjetaK({ a, doc, tagNeg = false, mostrarEstado = false, rapida
         {!a.subtareas?.length && <BotonSubs a={a} onClick={el => acc.subs(a.id, el)} />}
         <button className={`estrella ${fav ? 'on' : ''}`} title={fav ? t('Quitar de mis favoritas') : t('Marcar como favorita (sólo para ti)')} draggable={false} onClick={onFav}><Estrella /></button>
       </div>
-      {(tagNeg || mostrarEstado) && <div className="k-inf">{tagNeg && <span className="tag">{negocioDe(a)}</span>}{mostrarEstado && <ChipEstado e={est} />}</div>}
+      {(tagNeg || mostrarEstado || colores) && <div className="k-inf">{colores ? <NegocioTag negocio={a.negocio} texto={tagNeg} /> : tagNeg && <span className="tag">{negocioDe(a)}</span>}{mostrarEstado && <ChipEstado e={est} />}</div>}
       {(a.etiquetas.length > 0 || a.depende.length > 0 || !!a.subtareas?.length || !!a.repite) && (
         <div className="k-etqs">{!!a.subtareas?.length && <BotonSubs a={a} onClick={el => acc.subs(a.id, el)} />}<ChipRepite a={a} /><ChipsDeps a={a} doc={doc} onIr={acc.ir} /><Etqs a={a} doc={doc} /></div>
       )}

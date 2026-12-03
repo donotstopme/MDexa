@@ -31,7 +31,7 @@ export function restringir(fusion: Fusion, clave: string): Documento {
   return {
     ...d,
     actividades: d.actividades.filter(a => ids.has(a.id)).map(a => ({ ...a, depende: a.depende.filter(x => ids.has(x)) })),
-    hitos: d.hitos.filter(h => hs.has(h.id)).map(h => (h.depende ? { ...h, depende: h.depende.filter(x => hs.has(x)) } : h)),
+    hitos: d.hitos.filter(h => hs.has(h.id)).map(h => { const real = fusion.nombreHitoReal?.get(h.id); const x = real === undefined ? h : { ...h, nombre: real }; return x.depende ? { ...x, depende: x.depende.filter(y => hs.has(y)) } : x; }),
     notas: d.notas.filter(n => ids.has(n.act)),
     imagenes: d.imagenes.filter(n => ids.has(n.act)),
   };

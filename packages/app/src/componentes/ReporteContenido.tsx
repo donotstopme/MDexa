@@ -1,4 +1,4 @@
-import { datosAvance, hitosOrdenados, infoHito, previosDe, textoRecorrido, ESTADOS, NOMBRE_APP, ORDEN_TAMANOS, TAMANOS, VERSION_TXT, addDias, dias, negocioT, valorT, quienTermino, resultado, situacion, type ActR, type AnalisisReporte, type Documento, type Resumen } from '@mdexa/core';
+import { datosAvance, hitosOrdenados, infoHito, previosDe, textoRecorrido, ESTADOS, NOMBRE_APP, ORDEN_TAMANOS, TAMANOS, VERSION_TXT, addDias, dias, negocioT, valorT, quienTermino, resultado, situacion, type ActR, type AnalisisReporte, type BloqueProyecto, type Documento, type Resumen } from '@mdexa/core';
 import { GraficaAvance, LeyendaAvance, ResumenAvance, TablaAvance } from './GraficaAvance';
 import { TamBadge, colorEstado, fmtHora, fmtTxt, regional } from '../original/piezas';
 import { t } from '../estado/idioma';
@@ -20,8 +20,36 @@ function TablaResumen({ titulo, lista, col }: { titulo: string; lista: Resumen[]
   );
 }
 
+/** Portafolio: un bloque por proyecto (avance, vencidas, bloqueadas, hitos y próximos pasos), con el color del proyecto */
+function BloquesProyectos({ bloques, h }: { bloques: BloqueProyecto[]; h: string }) {
+  const tile = (n: number | string, l: string, cls = '') => <div className={`tile ${cls}`}><div className="n">{n}</div><div className="l">{l}</div></div>;
+  return (
+    <>
+      <h2>{t('Por proyecto')}</h2>
+      <p className="sub" style={{ margin: '0 0 8px' }}>{t('El resumen general de arriba suma todos los proyectos; cada bloque es un proyecto por separado.')}</p>
+      <div className="pf-rep-proy">{bloques.map(b => {
+        const r = b.resumen, c = r.conteos;
+        return (
+          <section key={b.clave} className={`pf-bloque pfc${b.color}`} data-proyecto={b.nombre}>
+            <h3><i className="pf-pt" />{b.nombre}{r.ritmo && <span className={`chip ${r.ritmo.cls}`}>{r.ritmo.txt}</span>}</h3>
+            {r.metaFin && <div className="sub">{t('Meta')}: {fmtTxt(r.metaInicio)} → {fmtTxt(r.metaFin)}{r.tiempoPct !== null && ` · ${t('Tiempo transcurrido')} ${r.tiempoPct}%`}</div>}
+            <div className="tiles">
+              {tile(`${r.avance.pct}%`, t('Avance · {a} de {b}', { a: r.avance.terminadas, b: r.avance.medibles }), 'verde')}{tile(c.total, t('Actividades'))}{tile(c.enProgreso, t('En progreso'), 'amar')}
+              {tile(b.vencidas.length, t('Vencidas'), b.vencidas.length ? 'rojo' : '')}{tile(b.bloqueadas.length, t('Bloqueadas'), b.bloqueadas.length ? 'amar' : '')}
+            </div>
+            <div className="bar"><div className="f-verde" style={{ width: `${r.avance.pct}%` }} /></div>
+            {r.proximosHitos.length > 0 && <><h4>{t('Hitos')}</h4><ul>{r.proximosHitos.map(x => <li key={x.id}><b>{x.nombre}</b> <span className="sub">· {fmtTxt(x.fecha) || t('sin fecha')} · <span className={({ Cumplido: 't-ok', 'En tiempo': 't-mut', 'En riesgo': 't-warn', Vencido: 't-dan' } as const)[x.estado]}>{t(x.estado)}</span> · {x.pct}%</span></li>)}</ul></>}
+            {b.proximas.length > 0 ? <><h4>{t('Próximos pasos')}</h4><ul>{b.proximas.map(a => { const s = situacion(a, h); return <li key={a.id}>{a.actividad.split('\n')[0]} <span className="sub">{a.responsable ? `— ${a.responsable} ` : ''}· {fmtTxt(a.fin) || t('sin fecha fin')} · <span className={s.cls}>{s.txt}</span></span></li>; })}</ul></>
+              : <p className="vacio">{t('No hay actividades pendientes.')}</p>}
+          </section>
+        );
+      })}</div>
+    </>
+  );
+}
+
 /** Contenido del reporte: el mismo se muestra en la ventana, se imprime y se descarga como .html */
-export function ReporteContenido({ doc, x, usuario, archivo, ahora = new Date() }: { doc: Documento; x: AnalisisReporte; usuario: string; archivo: string; ahora?: Date }) {
+export function ReporteContenido({ doc, x, usuario, archivo, proyectos, ahora = new Date() }: { doc: Documento; x: AnalisisReporte; usuario: string; archivo: string; /** Portafolio: bloques por proyecto después del resumen global */ proyectos?: BloqueProyecto[]; ahora?: Date }) {
   const meta = doc.meta, tm = x.tiempo, h = x.h, avance = datosAvance(doc, 'act', h);
   const tile = (n: number | string, l: string, cls = '') => <div className={`tile ${cls}`}><div className="n">{n}</div><div className="l">{l}</div></div>;
   const chipEst = (a: ActR) => <span className={`es-${colorEstado(a.est)}`}>{t(a.est)}</span>;
@@ -51,6 +79,8 @@ export function ReporteContenido({ doc, x, usuario, archivo, ahora = new Date() 
       {tm && <div className="dos">
         <div><div className="fila-p"><span>{t('Tiempo transcurrido de la meta')}</span><span>{tm.pct}%</span></div><div className="bar"><div className="f-azul" style={{ width: `${tm.pct}%` }} /></div></div>
         <div><div className="fila-p"><span>{t('Actividades terminadas (sin backlog ni canceladas)')}</span><span>{x.pctAv}%</span></div><div className="bar"><div className="f-verde" style={{ width: `${x.pctAv}%` }} /></div></div></div>}
+
+      {proyectos && proyectos.length > 0 && <BloquesProyectos bloques={proyectos} h={h} />}
 
       {avance && avance.total > 0 && <>
         <h2>{t('Avance acumulado contra la meta')}</h2><p style={{ margin: '0 0 8px' }}><ResumenAvance d={avance} /></p><LeyendaAvance d={avance} />

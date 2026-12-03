@@ -5,6 +5,7 @@ import { t, useIdioma } from '../../estado/idioma';
 import { Ico } from '../../original/iconos';
 import { fmtHora, fmtTxt } from '../../original/piezas';
 import { COLOR_HITO } from '../DialogoHitos';
+import { claseColor, useProyectos } from '../../estado/proyectos';
 
 export type OrdenProyectos = 'atraso' | 'nombre' | 'avance';
 export const ORDENES_PROYECTOS: Record<OrdenProyectos, string> = { atraso: 'Más atrasados primero', nombre: 'Nombre', avance: 'Menor avance primero' };
@@ -43,6 +44,7 @@ export interface EdicionTarjetas {
 
 function Tarjeta({ f, ed, onAbrir, onQuitar, onReconfirmar }: { f: Fila; ed?: EdicionTarjetas; onAbrir(ref: string): void; onQuitar(o: OrigenVista): void; onReconfirmar(id: string): void }) {
   const { p, r, origen } = f;
+  const colores = useProyectos();
   const aviso = origen && origen.estado !== 'ok' ? <AvisoOrigen o={origen} onReconfirmar={onReconfirmar} /> : null;
   const mio = !!ed?.tomados.has(p.ref), propioSinSesion = !!ed && !mio && !!r?.editando && r.editando.usuario === ed.usuario;
   const otro = !!ed && !mio && !propioSinSesion && !!r?.editando;
@@ -64,9 +66,9 @@ function Tarjeta({ f, ed, onAbrir, onQuitar, onReconfirmar }: { f: Fila; ed?: Ed
   );
   const c = r.conteos;
   return (
-    <article className={`card pf-card${mio ? ' pf-tomado' : ''}`} data-ref={p.ref}>
+    <article className={`card pf-card${colores ? ` pf-c ${claseColor(colores, p.nombre)}` : ''}${mio ? ' pf-tomado' : ''}`} data-ref={p.ref}>
       <div className="pf-cab">
-        <div className="pf-tit"><h3 title={p.nombre}>{p.nombre}</h3><div className="nd pf-arch" title={p.archivo}><Ico n="archivo" t={13} /> {p.archivo}</div></div>
+        <div className="pf-tit"><h3 title={p.nombre}>{colores && <i className="pf-pt" />}{p.nombre}</h3><div className="nd pf-arch" title={p.archivo}><Ico n="archivo" t={13} /> {p.archivo}</div></div>
         {r.ritmo && <span className={`ritmo ${r.ritmo.cls}`} title={r.ritmo.det}>{r.ritmo.txt}</span>}
       </div>
       {r.metaInicio || r.metaFin

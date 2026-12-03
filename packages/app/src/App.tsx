@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { borrarAviso, firmaAviso, guardarAviso, marcarAviso, type Aviso, type DatosAviso, datosCopia, loteDuplicar,
   ESTADOS, SIN_NEGOCIO, toMD, carpetaImagenes, datosAvance, agregarNota, analizarMeta, armarBloques, backlogOculto, claveNota, conColorEtiqueta, conEstado, conMeta, conSubtareas, estadoEscritura, mencionesEn,
-  gruposDe, NOMBRE_APP, nombreEnConfig, ponerNombreApp, hitosVisibles, moverHito, borrarEtiqueta, crearSprint, documentoNuevo, normaliza, renombrarEtiqueta, renombrarNegocio, type OpcionesSprint,
+  gruposDe, NOMBRE_APP, nombreEnConfig, ponerNombreApp, hitosVisibles, moverHito, guardarHito, borrarHito, borrarEtiqueta, crearSprint, documentoNuevo, normaliza, renombrarEtiqueta, renombrarNegocio, type OpcionesSprint,
   aplicarImportacion, bloqueadasAlMover, exportarCsv, loteEliminar, loteEstado, loteFechas, loteNegocio, lotePrioridad, loteResponsable, loteTamano, rangoSeleccion, type Estado, type Prioridad, type Tamano, type FilaImp, type Mapa,
-  SEPARADOR_PORTAFOLIO, VERSION_MDEXA, candadoVigente, claveFavoritas, combinarNovedades, dependenciaCruzada, exportarCsvPortafolio, generarICSPortafolio,
+  SEPARADOR_PORTAFOLIO, VERSION_MDEXA, bloquesProyectos, bloquesSemanales, ordenDeBloques, claveSubNegocio, coloresDeFusion, candadoVigente, claveFavoritas, combinarNovedades, dependenciaCruzada, exportarCsvPortafolio, generarICSPortafolio,
   construirSelector, type OrigenGuardado, type RecienteSel,
-  nomCorto, pendientesAlMover, personasConocidas, ponerEtiqueta, quitarNota, subtareasDe, negocioDe, type Nota, type Subtarea, EST, fechaISO, filtrar, statsNegocios, unicos, type Bloque, type Documento,
+  nomCorto, pendientesAlMover, personasConocidas, ponerEtiqueta, quitarNota, subtareasDe, negocioDe, type Nota, type Subtarea, EST, fechaISO, filtrar, statsNegocios, unicos, type Bloque, type Hito, type Documento,
 } from '@mdexa/core';
 import { crearAlmacenamientoWeb } from './almacenamiento/web';
 import { crearAlmacenamientoMemoria } from './almacenamiento/memoria';
@@ -56,6 +56,7 @@ import { DialogoSprint } from './componentes/DialogoSprint';
 import { DialogoManual } from './componentes/DialogoManual';
 import { DialogoBitacora } from './componentes/DialogoBitacora';
 import { DialogoSemanal } from './componentes/DialogoSemanal';
+import { ProveedorProyectos } from './estado/proyectos';
 import { DialogoReporte } from './componentes/DialogoReporte';
 import { DialogoNotas } from './componentes/DialogoNotas';
 import { DialogoNovedades } from './componentes/DialogoNovedades';
@@ -103,6 +104,8 @@ export function App() {
   const [leyendoSel, setLeyendoSel] = useState(false);
   const [origenPf, setOrigenPf] = useState<OrigenGuardado | null>(leerOrigen);
   const [ordenPf, setOrdenPf] = useState<OrdenProyectos>(() => { try { const v = localStorage.getItem('mdexa.portafolioOrden'); return v === 'nombre' || v === 'avance' ? v : 'atraso'; } catch { return 'atraso'; } });
+  /** Colores de los proyectos del Portafolio abierto: el mismo en etiquetas, tarjetas, panel, selector y reportes */
+  const coloresPf = useMemo(() => (enP ? coloresDeFusion(ep.fusion) : null), [enP, ep.fusion]);
   const docSesion = e.doc;
   const doc = enP ? ep.fusion.doc : docSesion;
   const modo = enP ? 'lectura' : e.modo;
@@ -141,7 +144,7 @@ export function App() {
   const [form, setForm] = useState<{ clave: string; id: number | null; preset?: Preset } | null>(null);
   const [elegirProy, setElegirProy] = useState<Preset | null>(null);
   /** Portafolio: acciones que operan sobre un proyecto (importar, renombrar negocio, etiquetas, mover) piden primero cuál; `proyAdm` es el elegido */
-  const [pideProy, setPideProy] = useState<{ tipo: 'importar' | 'renombrar' | 'etqadmin'; neg?: string } | { tipo: 'mover'; ids: number[] } | null>(null);
+  const [pideProy, setPideProy] = useState<{ tipo: 'importar' | 'renombrar' | 'etqadmin' | 'hito'; neg?: string } | { tipo: 'mover'; ids: number[] } | null>(null);
   const [proyAdm, setProyAdm] = useState('');
   const [formMeta, setFormMeta] = useState<'editar' | 'nuevo' | null>(null);
   const [pres, setPres] = useState(false);
@@ -336,7 +339,8 @@ export function App() {
     const esc = (ev: KeyboardEvent) => { if (ev.key === 'Escape' && !document.querySelector('dialog[open]')) setSeleccion(s => (s.size ? new Set() : s)); };
     window.addEventListener('keydown', esc); return () => window.removeEventListener('keydown', esc);
   }, []);
-  const ordenVisible = useMemo(() => lista.map(a => a.id), [lista]);
+  // el orden en que se ven las filas (agrupadas), no el de la lista sin agrupar: de ahí sale el rango de Mayús+clic
+  const ordenVisible = useMemo(() => ordenDeBloques(bloques), [bloques]);
   const sel: Seleccion | undefined = editando ? {
     ids: seleccion,
     alternar: (id, marcar, mayus) => {
@@ -379,7 +383,34 @@ export function App() {
   };
   const marcarAvisoApp = (id: number, hecha: boolean) => { const r = resolverAviso(id); void sinTomarEn(r.clave, d => marcarAviso(d, r.id, hecha, e.usuario), 'el cambio'); };
   const resolverHito = (id: number): Ref | null => { if (!enP) return { clave: '', id }; const o = ep.fusion.origenHito.get(id); return o ? { clave: o.clave, id: o.id } : null; };
-  const abrirHito = (id: number) => { if (!editando) { setDlg('hitos'); return; } const r = resolverHito(id); if (r) setFormHito(r); };
+  /** Portafolio: un proyecto que tiene otra persona no se puede cambiar (se avisa antes de abrir el formulario) */
+  const ocupadoPor = (clave: string): string => {
+    if (!enP || editor.tomado(clave)) return '';
+    const c = docDe(clave)?.candado; return c && c.usuario !== e.usuario && candadoVigente(c) ? c.usuario : '';
+  };
+  const avisarOcupado = (clave: string, u: string) => sesion.avisar(tr('«{p}» lo está editando {u}: no puedes cambiar sus hitos por ahora.', { p: ep.fusion.nombres.get(clave) ?? '', u }));
+  const abrirHito = (id: number) => {
+    if (!editando) { setDlg('hitos'); return; }
+    const r = resolverHito(id); if (!r) return;
+    const u = ocupadoPor(r.clave); if (u) { avisarOcupado(r.clave, u); return; }
+    setFormHito(r);
+  };
+  /** «Nuevo hito»: en el Portafolio se elige primero el proyecto dueño */
+  const nuevoHito = () => { if (enP) setPideProy({ tipo: 'hito' }); else setFormHito({ clave: '', id: null }); };
+  const proyectoDeHito = (h: Hito): string => ep.fusion.nombres.get(ep.fusion.origenHito.get(h.id)?.clave ?? '') ?? '';
+  /** El hito tal como está en el documento de su proyecto (ids y negocios originales) */
+  const hitoReal = (h: Hito) => { const r = resolverHito(h.id), o = r && docDe(r.clave)?.hitos.find(x => x.id === r.id); return r && o ? { r, o } : null; };
+  const trasHito = (p: Promise<boolean> | undefined, msg: string) => { void Promise.resolve(p).then(ok => { if (ok !== false) sesion.avisar(msg); }); };
+  const cumplirHito = (h: Hito) => {
+    const x = hitoReal(h); if (!x) return;
+    trasHito(editarEn(x.r.clave, d => { const r = guardarHito(d, { ...(d.hitos.find(y => y.id === x.r.id) ?? x.o), cumplido: hoy }, e.usuario); return 'doc' in r ? r.doc : d; }), tr('Hito cumplido'));
+  };
+  const borrarHitoApp = (h: Hito) => { const x = hitoReal(h); if (x) trasHito(editarEn(x.r.clave, d => borrarHito(d, x.r.id, e.usuario)), tr('Hito eliminado')); };
+  const incluirEnHito = (h: Hito, ids: Set<number>) => {
+    const x = hitoReal(h); if (!x) return;
+    const reales = new Set([...ids].map(i => resolver(i)).filter((r): r is Ref => !!r && r.clave === x.r.clave).map(r => r.id));
+    trasHito(editarEn(x.r.clave, d => { const r = guardarHito(d, d.hitos.find(y => y.id === x.r.id) ?? x.o, e.usuario, reales); return 'doc' in r ? r.doc : d; }), tr('{n} {n|actividad agregada|actividades agregadas} a «{h}»', { n: ids.size - doc!.actividades.filter(a => a.hito === h.id).length, h: h.nombre }));
+  };
   const cambiarFechaHito = (id: number, fecha: string) => {
     const h = doc?.hitos.find(x => x.id === id), r = resolverHito(id);
     if (!h || !r || h.fecha === fecha) return;
@@ -544,12 +575,14 @@ export function App() {
     const q = pideProy; setPideProy(null);
     if (!q) return;
     if (q.tipo === 'mover') { void moverA(q.ids, ref); return; }
+    if (q.tipo === 'hito') { setFormHito({ clave: ref, id: null }); return; }
     setProyAdm(ref); setRenNeg(q.neg); setDlg(q.tipo);
   };
-  const textosProyecto = (tipo: 'importar' | 'renombrar' | 'etqadmin' | 'mover'): TextosProyecto => ({
+  const textosProyecto = (tipo: 'importar' | 'renombrar' | 'etqadmin' | 'mover' | 'hito'): TextosProyecto => ({
     importar: { icono: 'subir', titulo: tr('Importar desde Excel o CSV'), texto: tr('¿A qué proyecto se importan las actividades? Se toma solo ese proyecto al cargarlas.'), boton: tr('Continuar') },
     renombrar: { icono: 'tienda', titulo: tr('Renombrar negocio'), texto: tr('¿En qué proyecto está el negocio? Sólo cambia ese proyecto.'), boton: tr('Continuar') },
     etqadmin: { icono: 'etiqueta', titulo: tr('Administrar etiquetas'), texto: tr('¿De qué proyecto son las etiquetas? Cada proyecto tiene las suyas.'), boton: tr('Continuar') },
+    hito: { icono: 'bandera', titulo: tr('Nuevo hito'), texto: tr('¿En qué proyecto va el hito? Un hito es de un solo proyecto; se toma solo ese proyecto al guardarlo.'), boton: tr('Continuar') },
     mover: { icono: 'portafolio', titulo: tr('Mover a proyecto…'), texto: tr('¿A qué proyecto se pasan? Se toman los dos proyectos.'), boton: tr('Continuar') },
   })[tipo];
   /** El proyecto sobre el que trabajan Importar, Renombrar negocio y Administrar etiquetas ('' = el abierto en la vista normal) */
@@ -626,6 +659,7 @@ export function App() {
     if (!lista.some(x => x.id === id)) { ui.limpiarFiltros(); ui.setFiltros({ verBacklog: true }); }
     ui.abrirGrupo(negocioDe(a)); ui.abrirGrupo('__fav');
     if (ui.agrupar) gruposDe(a, ui.agrupar, doc!.actividades, doc!.hitos).forEach(ui.abrirGrupo);
+    if (ui.agrupar === 'proyecto') ui.abrirGrupo(claveSubNegocio(a.negocio));
     setTimeout(() => {
       const el = document.querySelector(`#tabla tr[data-id="${id}"], .k-tarjeta[data-id="${id}"], .c-chip[data-id="${id}"], .g-fila[data-id="${id}"]`);
       if (!el) return;
@@ -752,6 +786,7 @@ export function App() {
         extras={enP ? [{ titulo: tr('Importar desde Excel o CSV'), desc: tr('Carga actividades en el proyecto que elijas'), onClick: () => pedirProyecto('importar') }, { titulo: tr('Exportar a CSV'), desc: tr('Las actividades de todos los proyectos en un archivo para Excel'), onClick: () => setDlg('exportar') }, { titulo: tr('Reporte semanal'), desc: tr('Resumen de la semana de todos los proyectos'), onClick: () => setDlg('semanal') }, { titulo: tr('Exportar al calendario (.ics)'), desc: tr('Fechas fin de todos los proyectos para Outlook, Google o Apple'), onClick: () => setDlg('ics') }, { titulo: tr('Renombrar negocio'), desc: tr('Cambia el nombre en un proyecto'), onClick: () => abrirRenombrar() }, { titulo: tr('Administrar etiquetas'), desc: tr('Renombrar, recolorear o borrar etiquetas de un proyecto'), onClick: () => pedirProyecto('etqadmin') }, { titulo: tr('Atajos de teclado'), desc: tr('Tecla ? en cualquier momento'), onClick: () => setDlg('atajos') }] : [{ titulo: tr('Nuevo .md'), desc: tr('Archivo vacío para un proyecto nuevo'), onClick: () => setFormMeta('nuevo') }, ...(doc ? [{ titulo: tr('Nuevo sprint'), desc: tr('Copia actividades elegidas a un archivo nuevo'), onClick: () => setDlg('sprint') }, { titulo: tr('Importar desde Excel o CSV'), desc: tr('Carga actividades de un archivo o pegadas de Excel'), onClick: () => setDlg('importar') }, { titulo: tr('Exportar a CSV'), desc: tr('Las actividades en un archivo para Excel'), onClick: () => setDlg('exportar') }, { titulo: tr('Reporte semanal'), desc: tr('Resumen de la semana listo para un correo'), onClick: () => setDlg('semanal') }, { titulo: tr('Renombrar negocio'), desc: tr('Cambia el nombre en todas sus actividades'), onClick: () => abrirRenombrar() }, { titulo: tr('Administrar etiquetas'), desc: tr('Renombrar, recolorear o borrar etiquetas'), onClick: () => setDlg('etqadmin') } ] : []), { titulo: tr('Atajos de teclado'), desc: tr('Tecla ? en cualquier momento'), onClick: () => setDlg('atajos') }, ...(doc ? [{ titulo: tr('Exportar al calendario (.ics)'), desc: tr('Fechas fin para Outlook, Google o Apple'), onClick: () => setDlg('ics') }, { titulo: tr('Respaldos'), desc: tr('Ver o restaurar versiones anteriores'), onClick: () => setDlg('respaldos') }, { titulo: tr('Descargar copia .md'), desc: tr('Guarda la versión actual en tu computadora'), onClick: () => descargarCopia(doc, e.nombre) }] : [])]} />;
 
   return (
+    <ProveedorProyectos value={coloresPf}>
     <div className="wrap">
       {pres && doc && analisis && <BarraPresentacion proyecto={doc.meta.proyecto || e.nombre.replace(/\.md$/i, '')} pct={analisis.pctAv} ritmo={analisis.ritmo?.txt} vencidas={analisis.vencidas} vista={ui.vista} onVista={ui.setVista}
         fecha={(() => { const f = new Date().toLocaleDateString(regional(), { weekday: 'long', day: 'numeric', month: 'long' }); return f.charAt(0).toUpperCase() + f.slice(1) + ' · ' + new Date().toLocaleTimeString(regional(), { hour: '2-digit', minute: '2-digit' }); })()}
@@ -773,7 +808,7 @@ export function App() {
             onArchivos={agregarArchivosPf} onCarpeta={agregarCarpetaPf} onRefrescar={() => void portafolio.refrescar()} />}
           {enP && !pf.proyectos.length && !pf.origenes.length && <div className="card"><VacioPortafolio disponible={pf.disponible} onArchivos={agregarArchivosPf} onCarpeta={agregarCarpetaPf} /></div>}
           {doc && analisis && !enP && <TarjetaMeta compacta={ui.metaCompacta} onCompacta={ui.setMetaCompacta} doc={doc} a={analisis} editando={editando} onEditar={() => setFormMeta('editar')} verAvance={ui.verAvance} onVerAvance={ui.setVerAvance}
-          unidad={ui.unidadAvance} onUnidad={ui.setUnidadAvance} avance={datosAvance(doc, ui.unidadAvance, hoy)} hoy={hoy} onHito={abrirHito} onHitos={() => setDlg('hitos')} onNuevoHito={() => setFormHito({ clave: '', id: null })} />}
+          unidad={ui.unidadAvance} onUnidad={ui.setUnidadAvance} avance={datosAvance(doc, ui.unidadAvance, hoy)} hoy={hoy} onHito={abrirHito} onHitos={() => setDlg('hitos')} onNuevoHito={nuevoHito} />}
           {!(enP && !pf.proyectos.length && !pf.origenes.length) && <div className="card">
             {doc ? (
               <>
@@ -819,14 +854,14 @@ export function App() {
       {doc && imgId !== null && <DialogoImagenes key={imgId} doc={doc} id={imgId} archivo={e.nombre} almacen={sesion.almacen} escritura={escritura}
         onAgregar={f => sesion.agregarImagenes(imgId, f)} onBorrar={img => { if (window.confirm(tr('¿Eliminar la imagen "{n}"?\n\nTambién se borra el archivo de la carpeta {c}.', { n: img.nombre, c: carpetaImagenes(e.nombre) }))) void sesion.borrarImagen(img.archivo); }} onCerrar={() => setImgId(null)} />}
       {doc && dlg === 'bitacora' && <DialogoBitacora key={bitAct ? `${bitAct.clave}|${bitAct.id}` : 'todas'} doc={(bitAct && docDe(bitAct.clave)) || doc} act={bitAct?.id ?? null} onIr={id => irA(bitAct ? idVista({ clave: bitAct.clave, id }) : id)} onCerrar={() => setDlg(null)} />}
-      {docRep && dlg === 'reporte' && <DialogoReporte doc={docRep} usuario={e.usuario} archivo={archivoRep} onSemanal={() => setDlg('semanal')} onCerrar={() => setDlg(null)} />}
-      {docRep && dlg === 'semanal' && <DialogoSemanal doc={docRep} archivo={archivoRep} aviso={m => sesion.avisar(m)} onCerrar={() => setDlg(null)} />}
+      {docRep && dlg === 'reporte' && <DialogoReporte doc={docRep} usuario={e.usuario} archivo={archivoRep} proyectos={enP ? bloquesProyectos(ep.fusion, docsReales(), hoy) : undefined} onSemanal={() => setDlg('semanal')} onCerrar={() => setDlg(null)} />}
+      {docRep && dlg === 'semanal' && <DialogoSemanal doc={docRep} archivo={archivoRep} proyectos={enP ? cual => bloquesSemanales(ep.fusion, docsReales(), cual) : undefined} aviso={m => sesion.avisar(m)} onCerrar={() => setDlg(null)} />}
       {docRep && dlg === 'ics' && <DialogoIcs doc={docRep} archivo={enP ? nombrePf : e.nombre} usuario={e.usuario} visibles={lista}
         generar={enP ? (acts, alarma, hitos) => generarICSPortafolio(ep.fusion, docsReales(), acts, hitos, alarma, nombrePf) : undefined} onCerrar={() => setDlg(null)}
         onExportar={(nombre, contenido, n) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([contenido], { type: 'text/calendar' })); a.download = nombre; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); setDlg(null); sesion.avisar(tr('{n} {n|evento|eventos} en {f}. Ábrelo para agregarlo a Outlook', { n, f: nombre })); }} />}
       {doc && dlg === 'avisos' && <DialogoAvisos doc={doc} usuario={e.usuario} hoy={hoy} escritura={enP ? { ok: pf.disponible, msg: tr('Este navegador no permite escribir archivos. Usa Chrome o Edge.') } : escritura} nuevos={avisosNuevos} portafolio={enP ? { proyectos: [...ep.fusion.nombres].map(([clave, nombre]) => ({ clave, nombre })), de: id => ep.fusion.origenAviso.get(id)?.clave ?? '', puede: clave => escrituraDe(clave).ok } : undefined}
         onGuardar={guardarAvisoApp} onMarcar={marcarAvisoApp} onBorrar={borrarAvisoApp} onCerrar={() => setDlg(null)} />}
-      {doc && dlg === 'hitos' && !enP && <DialogoHitos doc={doc} usuario={e.usuario} editando={editando} onNuevo={() => setFormHito({ clave: '', id: null })} onEditarHito={id => setFormHito({ clave: '', id })} onEditar={fn => sesion.editar(fn)} aviso={m => sesion.avisar(m)} onCerrar={() => setDlg(null)} />}
+      {doc && dlg === 'hitos' && <DialogoHitos doc={doc} editando={editando} onNuevo={nuevoHito} onEditarHito={abrirHito} onCumplir={cumplirHito} onBorrar={borrarHitoApp} onIncluir={incluirEnHito} proyectoDe={enP ? proyectoDeHito : undefined} onCerrar={() => setDlg(null)} />}
       {formHito && editando && docDe(formHito.clave) && <FormHito key={`${formHito.clave}|${formHito.id ?? 'nuevo'}`} doc={docDe(formHito.clave)!} id={formHito.id} usuario={e.usuario} onGuardar={fn => editarEn(formHito.clave, fn)} aviso={m => sesion.avisar(m)} onCerrar={() => setFormHito(null)} />}
       {dlg === 'manual' && <DialogoManual onCerrar={() => setDlg(null)} />}
       {dlg === 'abrir' && <DialogoAbrir sesion={sesion} onCerrar={() => setDlg(null)} />}
@@ -859,5 +894,6 @@ export function App() {
       {pideUsuario && <DialogoUsuario inicial={e.usuario} onListo={n => { pideUsuario.resolver(n); setPideUsuario(null); }} />}
       {toast && <div id="toast" className="ver" role="status">{toast}</div>}
     </div>
+    </ProveedorProyectos>
   );
 }

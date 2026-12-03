@@ -8,6 +8,7 @@ import { conHito, hitosOrdenados, nombreHitoDe } from './hitos';
 import { EST, cerrada, dias, hoy as hoyDe, medible, negocioDe, normaliza, unicos, vencida } from './utilidades';
 import { tr } from './i18n';
 import { proyectoDeNegocio } from './portafolio-nombres';
+import { negocioSinProyecto, proyectoDe } from './proyectos';
 
 /* ============ Filtros y orden ============ */
 
@@ -116,15 +117,39 @@ export function infoGrupo(g: string, por: Agrupar, hitos: Documento['hitos'] = [
   return { titulo: g, icono: 'tienda', orden: g, valor: g };
 }
 
-export interface Bloque { g: string | null; titulo: string; info?: InfoGrupo; items: Actividad[] }
+export interface Bloque {
+  g: string | null; titulo: string; info?: InfoGrupo; items: Actividad[];
+  /** Agrupado por proyecto (Portafolio): sus negocios, en bloques de segundo nivel (clave `pneg:Proyecto › Negocio`); las `items` del proyecto son todas las suyas */
+  sub?: Bloque[];
+}
+/** Los ids en el orden en que se ven (bloque por bloque, con los negocios dentro de cada proyecto): es el orden de la selección con Mayús+clic */
+export function ordenDeBloques(bloques: Bloque[]): number[] {
+  const vistos = new Set<number>(), out: number[] = [];
+  for (const b of bloques) for (const a of b.sub ? b.sub.flatMap(x => x.items) : b.items) if (!vistos.has(a.id)) { vistos.add(a.id); out.push(a.id); }
+  return out;
+}
+/** Clave del bloque de un negocio dentro de un proyecto */
+export const claveSubNegocio = (negocio: string): string => 'pneg:' + negocio;
 /** Bloques (grupos) que comparten la lista, el tablero y la línea de tiempo */
 export function armarBloques(lista: Actividad[], por: Agrupar, todas: Actividad[], hitos: Documento['hitos'] = []): Bloque[] {
   if (!por) return [{ g: null, titulo: '', items: lista }];
   const grupos = new Map<string, Actividad[]>();
   lista.forEach(a => gruposDe(a, por, todas, hitos).forEach(k => grupos.set(k, [...(grupos.get(k) ?? []), a])));
-  return [...grupos.keys()].map(g => ({ g, info: infoGrupo(g, por, hitos) }))
+  const bloques = [...grupos.keys()].map(g => ({ g, info: infoGrupo(g, por, hitos) }))
     .sort((a, b) => a.info.orden.localeCompare(b.info.orden, 'es'))
-    .map(x => ({ g: x.g, titulo: x.info.titulo, info: x.info, items: grupos.get(x.g)! }));
+    .map(x => ({ g: x.g, titulo: x.info.titulo, info: x.info, items: grupos.get(x.g)! } as Bloque));
+  if (por === 'proyecto') for (const b of bloques) b.sub = subNegocios(b.items);
+  return bloques;
+}
+
+/** Los negocios de un proyecto como bloques de segundo nivel; sin ellos (todas las actividades sin negocio propio) no hay segundo nivel */
+function subNegocios(items: Actividad[]): Bloque[] | undefined {
+  const m = new Map<string, Actividad[]>();
+  for (const a of items) m.set(a.negocio, [...(m.get(a.negocio) ?? []), a]);
+  if (![...m.keys()].some(n => proyectoDe(n))) return undefined;
+  return [...m].map(([n, l]) => ({ n, l, c: proyectoDe(n) ? negocioSinProyecto(n) : '' }))
+    .sort((a, b) => (a.c ? 0 : 1) - (b.c ? 0 : 1) || a.c.localeCompare(b.c, 'es'))
+    .map(x => ({ g: claveSubNegocio(x.n), titulo: x.c || SIN_NEGOCIO, info: { titulo: x.c || SIN_NEGOCIO, icono: 'tienda' as const, orden: '', valor: x.n }, items: x.l }));
 }
 
 /** "3 actividades · 1 terminada · 2 vencidas" */
@@ -206,7 +231,7 @@ export function aplicarSoltar(a: Actividad, estado: Estado, g: string | null, po
   if (v?.campo === 'negocio' && v.valor && v.valor !== negocioDe(a)) { x = { ...x, negocio: v.valor }; cambios.push(tr('negocio {v}', { v: v.valor })); }
   else if (v?.campo === 'responsable' && v.valor !== (a.responsable || '')) { x = { ...x, responsable: v.valor }; cambios.push(v.valor ? tr('responsable {v}', { v: v.valor }) : tr('sin responsable')); }
   else if (v?.campo === 'prioridad' && v.valor !== (a.prioridad || '')) { x = { ...x, prioridad: v.valor as Actividad['prioridad'] }; cambios.push(v.valor ? tr('prioridad {v}', { v: v.valor }) : tr('sin prioridad')); }
-  else if (v?.campo === 'proyecto' && v.valor !== proyectoDeNegocio(a.negocio)) return { a: x, cambios, rechazo: tr('Para pasar una actividad a otro proyecto usa «Mover a proyecto…».') };
+  else if (v?.campo === 'proyecto' && v.valor !== proyectoDeNegocio(a.negocio)) return { a, cambios: [], rechazo: tr('Para pasar una actividad a otro proyecto usa «Mover a proyecto…».') };   // se rechaza todo: tampoco cambia el estado
   else if (v?.campo === 'hito' && (+v.valor || 0) !== (a.hito || 0)) {
     const y = conHito({ hitos }, x, +v.valor || 0), h = hitos.find(z => z.id === +v.valor);
     if (!y) return { a: x, cambios, rechazo: tr('El hito «{h}» es de {n}', { h: h?.nombre ?? '', n: h?.negocios.join(', ') ?? '' }) };

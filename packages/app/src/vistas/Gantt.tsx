@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ESTADOS, EST, PX_DIA, addDias, avanceSubs, choqueFechas, cerrada, conDependencia, descRepite, deps, dias, diaEn, metaGrupo, moverBarra, negocioDe, textoDependenciaCruzada, nomCorto, palabras,
-  carrilesHitos, claseHito, infoHito, previosDe, textoRecorrido, problemaEnlace, programarPorClic, type Hito, rangoGantt, rutaFlecha, sinDependencia, vencida, xDe, type Actividad, type Asa, type Bloque, type Documento, type Novedades, type Zoom,
+  ESTADOS, EST, PX_DIA, addDias, avanceSubs, choqueFechas, cerrada, conDependencia, descRepite, deps, dias, diaEn, medible, metaGrupo, moverBarra, negocioDe, partesNegocio, textoDependenciaCruzada, nomCorto, palabras,
+  carrilesHitos, proyectoDeHito, claseHito, infoHito, previosDe, textoRecorrido, problemaEnlace, programarPorClic, type Hito, rangoGantt, rutaFlecha, sinDependencia, vencida, xDe, type Actividad, type Asa, type Bloque, type Documento, type Novedades, type Zoom,
 } from '@mdexa/core';
 import { Estrella, Ico } from '../original/iconos';
 import { BotonNotas, MarcaNov, PriBadge, Resaltar, TamBadge, colorEstado, fmtTxt, regional } from '../original/piezas';
 import { t, useIdioma } from '../estado/idioma';
+import { EtqProyecto, claseColor, useProyectos } from '../estado/proyectos';
 import { tituloGrupo } from './titulos';
 import type { Edicion } from './Lista';
 import type { Acciones, Seleccion } from './acciones';
@@ -14,7 +15,7 @@ import { CajaGrupo, CajaSel } from './Cajas';
 const FILA = 46, GRUPO = 38, ENC = 48;
 interface Arr { id: number; tipo: Asa; x0: number; inicio: string; fin: string; d: number }
 interface Enl { src: number; x: number; y: number; dest: number | null }
-type Fila = { tipo: 'grupo'; b: Bloque; y: number } | { tipo: 'act'; a: Actividad; tagNeg: boolean; y: number };
+type Fila = { tipo: 'grupo'; b: Bloque; y: number; sub?: boolean } | { tipo: 'act'; a: Actividad; tagNeg: boolean; y: number };
 
 export interface PropsGantt {
   sel?: Seleccion;
@@ -28,6 +29,8 @@ export interface PropsGantt {
 
 export function Gantt(p: PropsGantt) {
   useIdioma();
+  const colores = useProyectos();
+  const proyDe = (neg: string) => claseColor(colores, partesNegocio(neg).proyecto);
   const { doc, edicion, zoom, hoy } = p;
   const [arr, setArr] = useState<Arr | null>(null);
   const [enl, setEnl] = useState<Enl | null>(null);
@@ -48,7 +51,16 @@ export function Gantt(p: PropsGantt) {
     for (const b of p.bloques) {
       if (b.g !== null) { out.push({ tipo: 'grupo', b, y }); y += GRUPO; }
       if (b.g !== null && p.colapsados.has(b.g)) continue;
-      for (const a of b.items) { out.push({ tipo: 'act', a, tagNeg: b.g === null || b.g === '__fav' || !p.agrupaPorNegocio, y }); y += FILA; }
+      if (b.sub && b.g?.startsWith('proyecto:')) {
+        // agrupado por proyecto: sus negocios como segundo nivel (misma altura fija que cualquier grupo)
+        for (const sb of b.sub) {
+          out.push({ tipo: 'grupo', b: sb, y, sub: true }); y += GRUPO;
+          if (p.colapsados.has(sb.g!)) continue;
+          for (const a of sb.items) { out.push({ tipo: 'act', a, tagNeg: false, y }); y += FILA; }
+        }
+        continue;
+      }
+      for (const a of b.items) { out.push({ tipo: 'act', a, tagNeg: b.g === null || b.g === '__fav' || (!p.agrupaPorNegocio && !b.g?.startsWith('proyecto:')), y }); y += FILA; }
     }
     return out;
   }, [p.bloques, p.colapsados, p.agrupaPorNegocio]);
@@ -143,8 +155,8 @@ export function Gantt(p: PropsGantt) {
   const rombos = hitos.map((h, i) => {
     const info = infoHito(doc, h, hoy), f = fechaH(h);
     return (
-      <button type="button" key={h.id} data-hito={h.id} className={`g-rombo ${claseHito(h, info.estado)} ${ed ? 'mov' : ''}`} style={{ left: x(f) + px / 2, top: carriles[i] * 22 + 3 }}
-        title={`${h.nombre}\n${fmtTxt(f)} · ${t(info.estado)} · ${t('{h}/{n} actividades', { h: info.hechas, n: info.total })}${h.descripcion ? '\n' + h.descripcion : ''}${h.depende?.length ? '\n' + t('Depende de: {l}', { l: previosDe(doc.hitos, h).map(x => x.nombre).join(', ') }) : ''}${h.cambios?.length ? '\n' + textoRecorrido(h) : ''}${ed ? '\n\n' + t('Arrastra para cambiar la fecha · clic para editar') : ''}`}
+      <button type="button" key={h.id} data-hito={h.id} className={`g-rombo ${claseHito(h, info.estado)} ${ed ? 'mov' : ''}${colores ? ` pf-h ${claseColor(colores, proyectoDeHito(h))}` : ''}`} style={{ left: x(f) + px / 2, top: carriles[i] * 22 + 3 }}
+        title={`${colores ? t('Proyecto: {p}', { p: proyectoDeHito(h) }) + '\n' : ''}${h.nombre}\n${fmtTxt(f)} · ${t(info.estado)} · ${t('{h}/{n} actividades', { h: info.hechas, n: info.total })}${h.descripcion ? '\n' + h.descripcion : ''}${h.depende?.length ? '\n' + t('Depende de: {l}', { l: previosDe(doc.hitos, h).map(x => x.nombre).join(', ') }) : ''}${h.cambios?.length ? '\n' + textoRecorrido(h) : ''}${ed ? '\n\n' + t('Arrastra para cambiar la fecha · clic para editar') : ''}`}
         onPointerDown={e => { if (!ed || e.button !== 0) return; e.preventDefault(); (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); setArrH({ id: h.id, x0: e.clientX, fecha: h.fecha, d: 0 }); }}
         onPointerMove={e => { if (arrH) setArrH({ ...arrH, d: Math.round((e.clientX - arrH.x0) / px) }); }} onPointerUp={soltarH} onPointerCancel={() => setArrH(null)}
         onClick={e => { if (!ed || e.detail === 0) p.onHito?.(h.id); }}>
@@ -181,21 +193,21 @@ export function Gantt(p: PropsGantt) {
     const completa = !!(fe.inicio && fe.fin), un = fe.inicio || fe.fin, { h, n } = avanceSubs(a);
     const tip = `${a.actividad}\n${t(est)}${venc ? ' · ' + t('Vencida') : ''}\n${fmtTxt(a.inicio) || '—'} → ${fmtTxt(a.fin) || '—'}${a.responsable ? '\n' + a.responsable : ''}${a.tamano ? '\n' + t('Tamaño {t}', { t: a.tamano }) : ''}${a.prioridad ? '\n' + t('Prioridad {p}', { p: t(a.prioridad) }) : ''}${ed ? '\n\n' + t('Arrastra para mover · extremos: inicio/fin · clic para editar') : ''}`;
     return (
-      <div key={a.id} data-id={a.id} className={`g-fila e-${c} ${p.sel?.ids.has(a.id) ? 'seleccionada' : ''} ${enl && enl.dest === a.id && enl.dest !== enl.src ? (errDest ? 'enlace-mal' : 'enlace-dest') : ''}`} style={{ height: FILA }}>
+      <div key={a.id} data-id={a.id} className={`g-fila e-${c} ${colores ? `pf-fila ${proyDe(a.negocio)}` : ''} ${p.sel?.ids.has(a.id) ? 'seleccionada' : ''} ${enl && enl.dest === a.id && enl.dest !== enl.src ? (errDest ? 'enlace-mal' : 'enlace-dest') : ''}`} style={{ height: FILA }}>
         <div className="g-lbl">
           <CajaSel id={a.id} sel={p.sel} />
           <button className={`estrella ${fav ? 'on' : ''}`} title={fav ? t('Quitar de mis favoritas') : t('Marcar como favorita (sólo para ti)')} onClick={() => p.onFav(a.id)}><Estrella /></button>
           <div className="g-info">
             <span className={`g-nom ${est === 'Cancelado' ? 'tachado' : ''}`} title={a.actividad}><MarcaNov nov={nov} /> <PriBadge p={a.prioridad} corto />
               {a.repite && <span className="g-rep" title={descRepite(a)}><Ico n="repetir" t={12} /></span>}<Resaltar texto={nomCorto(a)} pals={pals} /></span>
-            <span className="g-det">{f.tagNeg && <>{negocioDe(a)} · </>}<span className={`es-${c}`}>{t(est)}</span>{a.responsable ? ` · ${a.responsable}` : ''}</span>
+            <span className="g-det">{colores && <EtqProyecto proyecto={partesNegocio(a.negocio).proyecto} />}{f.tagNeg && <>{colores ? partesNegocio(a.negocio).negocio || t('Sin negocio') : negocioDe(a)} · </>}<span className={`es-${c}`}>{t(est)}</span>{a.responsable ? ` · ${a.responsable}` : ''}</span>
           </div>
           <BotonNotas a={a} doc={doc} onClick={() => p.acc.notas(a.id)} />
           {ed && <button className="ico-btn g-edit" title={t('Editar')} aria-label={t('Editar')} onClick={() => p.onEditar(a.id)}><Ico n="lapiz" t={14} /></button>}
         </div>
         <div className={`g-area ${ed && !completa ? 'prog' : ''}`} onClick={e => clicArea(e, a)}>
           {completa && (
-            <div className={`g-barra b-${c} ${venc ? 'venc' : ''} ${ed ? 'mov' : ''} ${arr?.id === a.id ? 'arrastrando' : ''}`} style={{ left: x(fe.inicio), width: (dias(fe.inicio, fe.fin) + 1) * px }} title={tip}
+            <div className={`g-barra b-${c} ${colores ? 'pf-gbar' : ''} ${venc ? 'venc' : ''} ${ed ? 'mov' : ''} ${arr?.id === a.id ? 'arrastrando' : ''}`} style={{ left: x(fe.inicio), width: (dias(fe.inicio, fe.fin) + 1) * px }} title={tip}
               onPointerDown={e => iniciarArr(e, a, 'mover')} onPointerMove={moverArr} onPointerUp={soltarArr} onPointerCancel={() => setArr(null)} onClick={e => { if (!ed) { e.stopPropagation(); p.acc.notas(a.id); } }}>
               {ed && <>
                 <span className="g-asa izq" onPointerDown={e => iniciarArr(e, a, 'ini')} onPointerMove={moverArr} onPointerUp={soltarArr} />
@@ -232,11 +244,12 @@ export function Gantt(p: PropsGantt) {
               {hitos.map(h => <div key={h.id} className={`g-hito-lin ${h.color ? `etq-${h.color}` : ''}`} style={{ left: x(fechaH(h)) + px / 2, ...(h.color ? { borderColor: 'var(--e)' } : {}) }} />)}</div>
             {filas.map(f => {
               if (f.tipo === 'act') return filaAct(f);
-              const b = f.b, cerrado = p.colapsados.has(b.g!), fav = b.g === '__fav', m = metaGrupo(b.items);
+              const b = f.b, cerrado = p.colapsados.has(b.g!), fav = b.g === '__fav', m = metaGrupo(b.items), proy = !f.sub && !!b.g?.startsWith('proyecto:');
+              const claseP = f.sub ? `g-sub ${proyDe(b.items[0]?.negocio ?? '')}` : proy ? `g-proy ${claseColor(colores, b.info?.valor ?? '')}` : '';
               const cf = b.items.flatMap(a => [a.inicio, a.fin]).filter(Boolean).sort();
               return (
-                <div key={'g' + b.g} className={`g-fila g-grupo ${fav ? 'g-fav' : ''} ${cerrado ? 'cerrado' : ''}`} data-g={b.g!} style={{ height: GRUPO }} onClick={() => p.onGrupo(b.g!)}>
-                  <div className="g-lbl"><CajaGrupo ids={b.items.map(a => a.id)} sel={p.sel} /><span className="flecha">▾</span>{p.icono(b)}<span className="g-nom">{tituloGrupo(b)}</span>{p.renombrar && !fav && <button className="ico-btn g-ren" title={t('Renombrar este negocio')} aria-label={t('Renombrar negocio')} onClick={e => { e.stopPropagation(); p.renombrar!(b.g!); }}><Ico n="lapiz" t={13} /></button>}<span className="meta">{m.total}</span></div>
+                <div key={'g' + b.g} className={`g-fila g-grupo ${claseP} ${fav ? 'g-fav' : ''} ${cerrado ? 'cerrado' : ''}`} data-g={b.g!} style={{ height: GRUPO }} onClick={() => p.onGrupo(b.g!)}>
+                  <div className="g-lbl"><CajaGrupo ids={b.items.map(a => a.id)} sel={p.sel} /><span className="flecha">▾</span>{f.sub ? <Ico n="tienda" t={14} /> : p.icono(b)}<span className="g-nom">{tituloGrupo(b)}</span>{p.renombrar && !fav && <button className="ico-btn g-ren" title={t('Renombrar este negocio')} aria-label={t('Renombrar negocio')} onClick={e => { e.stopPropagation(); p.renombrar!(b.g!); }}><Ico n="lapiz" t={13} /></button>}<span className="meta">{m.total}{proy && b.items.some(medible) ? ` · ${Math.round(m.hechas * 100 / b.items.filter(medible).length)}%` : ''}</span></div>
                   <div className="g-area">{cf.length > 0 && <div className="g-resumen" style={{ left: x(cf[0]), width: (dias(cf[0], cf[cf.length - 1]) + 1) * px }} title={`${fmtTxt(cf[0])} → ${fmtTxt(cf[cf.length - 1])}`} />}</div>
                 </div>
               );

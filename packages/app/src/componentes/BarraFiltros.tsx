@@ -79,8 +79,8 @@ export function BarraFiltros({ doc, ui, personas, persona, editando, nBacklog, o
           {onPresentar && <button type="button" className="f-ico" title={t('Presentar: modo presentación para juntas (tecla P)')} aria-label={t('Presentar')} onClick={onPresentar}><Ico n="presentar" /></button>}
           {!['mias', 'cal', 'carga'].includes(v) && (
             <label className="check" title={t('Agrupar por')}><Ico n="capas" t={15} /><select className="sel-agrupar" aria-label={t('Agrupar por')} title={t('Agrupar la lista, el tablero y la línea de tiempo por…')} value={ui.agrupar} onChange={e => ui.setAgrupar(e.target.value as Agrupar)}>
-              <option value="negocio">{t('Negocio')}</option><option value="responsable">{t('Responsable')}</option><option value="prioridad">{t('Prioridad')}</option>
-              <option value="estado">{t('Estado')}</option><option value="etiqueta">{t('Etiqueta')}</option><option value="hito">{t('Hito')}</option>{resumen && <option value="proyecto">{t('Proyecto')}</option>}<option value="">{t('Sin agrupar')}</option></select></label>
+              {resumen && <option value="proyecto">{t('Proyecto')}</option>}<option value="negocio">{t('Negocio')}</option><option value="responsable">{t('Responsable')}</option><option value="prioridad">{t('Prioridad')}</option>
+              <option value="estado">{t('Estado')}</option><option value="etiqueta">{t('Etiqueta')}</option><option value="hito">{t('Hito')}</option><option value="">{t('Sin agrupar')}</option></select></label>
           )}
           {editando && <button className="prim f-fin" title={t('Nueva actividad (tecla N)')} onClick={onNueva}><Ico n="mas" /> {t('Nueva')}</button>}
           </>}

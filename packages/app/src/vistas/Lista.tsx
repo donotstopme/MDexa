@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import {
-  ESTADOS, EST, PRIORIDADES, alternarOrden, colorEtq, TAMANOS, cerrada, conEstado, metaGrupo, negocioDe, pendientesAlMover, nomCorto, palabras, vencida,
+  ESTADOS, EST, PRIORIDADES, alternarOrden, colorEtq, TAMANOS, cerrada, conEstado, medible, metaGrupo, negocioDe, partesNegocio, pendientesAlMover, nomCorto, palabras, vencida,
   type Actividad, type Bloque, type Documento, type Estado, type Novedades, type Orden, type Prioridad, type Tamano, type ClaveOrden, type InfoGrupo,
 } from '@mdexa/core';
 import { Ico, Estrella } from '../original/iconos';
 import { t } from '../estado/idioma';
+import { EtqProyecto, NegocioTag, PuntoProyecto, claseColor, useProyectos } from '../estado/proyectos';
 import { tituloGrupo } from './titulos';
 import type { Acciones, Seleccion } from './acciones';
 import { CajaGrupo, CajaSel } from './Cajas';
@@ -30,6 +31,7 @@ export function IconoGrupo({ info, doc }: { info: InfoGrupo; doc: Documento }) {
   if (info.icono === 'prioridad') return info.valor ? <PriBadge p={info.valor as Prioridad} corto /> : <span className="g-ico-vacio"><Ico n="prioridad" t={14} /></span>;
   if (info.icono === 'estado') return <i className={`g-punto-est f-${colorEstado(info.valor)}`} />;
   if (info.icono === 'etiqueta') return info.valor ? <i className={`g-punto-est etq-${colorEtq(info.valor, doc.coloresEtq)}`} style={{ background: 'var(--e)' }} /> : <Ico n="etiqueta" t={14} />;
+  if (info.icono === 'portafolio') return <PuntoProyecto proyecto={info.valor} titulo={false} />;
   const colorH = info.icono === 'bandera' ? doc.hitos.find(h => String(h.id) === info.valor)?.color : undefined;
   if (colorH) return <i className={`g-punto-est etq-${colorH}`} style={{ background: 'var(--e)' }} />;
   return <Ico n={info.icono} t={15} />;
@@ -48,10 +50,13 @@ function CampoEd({ a, campo, tipo = 'text', lista, onGuardar }: { a: Actividad; 
 
 export function Lista(p: Props) {
   const { doc, edicion, novIds, colsOcultas } = p;
+  const colores = useProyectos();
+  const proyDe = (neg: string) => claseColor(colores, partesNegocio(neg).proyecto);
   const pals = [...new Set(palabras(p.texto))];
   const ed = !!edicion;
   const mostrar = (k: string) => !colsOcultas.has(k);
-  const conNeg = !p.agrupaPorNegocio && mostrar('negocio');
+  const agrupaProy = p.bloques.some(b => b.g?.startsWith('proyecto:'));
+  const conNeg = !p.agrupaPorNegocio && !agrupaProy && mostrar('negocio');
   const cols = COLS.filter(([k]) => (k === 'negocio' ? conNeg : k === 'actividad' || mostrar(k)));
   const nCols = cols.length + 1 + (ed ? 2 : 0) + (!ed && p.abrir ? 1 : 0);
   const lista = p.bloques.flatMap(b => b.items);
@@ -73,15 +78,15 @@ export function Lista(p: Props) {
     const est = EST(a), color = colorEstado(est), venc = vencida(a), nov = novIds?.[a.id], fav = p.favs.has(a.id);
     const nuevasN = 0;
     return (
-      <tr key={a.id} className={`e-${color}${nov ? ' con-nov' : ''}${p.sel?.ids.has(a.id) ? ' seleccionada' : ''}`} data-id={a.id}>
+      <tr key={a.id} className={`e-${color}${colores ? ` pf-fila ${proyDe(a.negocio)}` : ''}${nov ? ' con-nov' : ''}${p.sel?.ids.has(a.id) ? ' seleccionada' : ''}`} data-id={a.id}>
         {p.sel && <td className="col-sel" data-t={t('Seleccionar')}><CajaSel id={a.id} sel={p.sel} /></td>}
         <td className="col-fav" data-t={t('Favorita')}><button className={`estrella ${fav ? 'on' : ''}`} title={fav ? t('Quitar de mis favoritas') : t('Marcar como favorita (sólo para ti)')} onClick={() => p.onFav(a.id)}><Estrella /></button></td>
-        {conNegocio && <td>{a.negocio ? <span className="tag">{a.negocio}</span> : <Nd />}</td>}
+        {conNegocio && <td>{a.negocio ? <NegocioTag negocio={a.negocio} /> : <Nd />}</td>}
         <td className="txt" data-t="Actividad">
-          <Resaltar texto={a.actividad} pals={pals} /> <MarcaNov nov={nov} />
+          {colores && !conNegocio && !tagNegocio && <EtqProyecto proyecto={partesNegocio(a.negocio).proyecto} />}<Resaltar texto={a.actividad} pals={pals} /> <MarcaNov nov={nov} />
           <BotonNotas a={a} doc={doc} nuevas={nuevasN} onClick={() => p.acc.notas(a.id)} /><BotonImgs a={a} doc={doc} onClick={() => p.acc.imgs(a.id)} />
           {!(a.subtareas?.length) && <BotonSubs a={a} onClick={el => p.acc.subs(a.id, el)} />}
-          {tagNegocio && <span className="tag tag-neg">{negocioDe(a)}</span>}
+          {tagNegocio && (colores ? <NegocioTag negocio={a.negocio} clase="tag tag-neg" vacio={t('Sin negocio')} /> : <span className="tag tag-neg">{negocioDe(a)}</span>)}
           {!!a.subtareas?.length && <BotonSubs a={a} onClick={el => p.acc.subs(a.id, el)} />}
           <ChipRepite a={a} /><ChipsDeps a={a} doc={doc} onIr={p.acc.ir} /><Etqs a={a} doc={doc} onFiltrar={p.onFiltrarEtq} onEditar={ed ? el => p.acc.etq(a.id, el) : undefined} />
         </td>
@@ -125,16 +130,20 @@ export function Lista(p: Props) {
           {!lista.length && <tr><td colSpan={nCols} className="vacio">{p.msgVacio}</td></tr>}
           {p.bloques.map(b => {
             if (b.g === null) return b.items.map(a => fila(a, conNeg));
-            const cerrado = p.colapsados.has(b.g), m = metaGrupo(b.items);
-            return [
-              <tr key={'g' + b.g} className={`grupo ${b.g === '__fav' ? 'g-fav' : ''} ${cerrado ? 'cerrado' : ''}`} data-g={b.g} onClick={() => p.onGrupo(b.g!)}><td colSpan={nCols}>
-                {p.sel && <CajaGrupo ids={b.items.map(a => a.id)} sel={p.sel} />}<span className="flecha">▾</span>{b.g === '__fav' ? <span className="ico-fav"><Estrella relleno /></span> : b.info && <IconoGrupo info={b.info} doc={doc} />}{tituloGrupo(b)}
-                {' '}{p.renombrar && b.g !== '__fav' && <button className="ico-btn g-ren" title={t('Renombrar este negocio')} aria-label={t('Renombrar negocio')} onClick={e => { e.stopPropagation(); p.renombrar!(b.g!); }}><Ico n="lapiz" t={13} /></button>}{' '}
-                <span className="meta">{t('{n} {n|actividad|actividades} · {h} {h|terminada|terminadas}', { n: m.total, h: m.hechas })}
-                  {m.venc > 0 && <> · <span className="es-rojo">{t('{n} {n|vencida|vencidas}', { n: m.venc })}</span></>}{b.g === '__fav' && t(' · sólo las ves tú')}</span>
-              </td></tr>,
-              ...(cerrado ? [] : b.items.map(a => fila(a, conNeg, b.g === '__fav' && !p.agrupaPorNegocio))),
-            ];
+            const cerrado = p.colapsados.has(b.g), proy = b.g.startsWith('proyecto:');
+            const cab = (x: Bloque, sub: boolean) => {
+              const cer = p.colapsados.has(x.g!), mm = metaGrupo(x.items), med = x.items.filter(a => medible(a)).length;
+              return (
+                <tr key={'g' + x.g} className={`grupo ${x.g === '__fav' ? 'g-fav' : ''} ${sub ? `g-sub ${claseColor(colores, partesNegocio(x.items[0]?.negocio ?? '').proyecto)}` : proy ? `g-proy ${claseColor(colores, x.info?.valor ?? '')}` : ''} ${cer ? 'cerrado' : ''}`} data-g={x.g!} onClick={() => p.onGrupo(x.g!)}><td colSpan={nCols}>
+                  {p.sel && <CajaGrupo ids={x.items.map(a => a.id)} sel={p.sel} />}<span className="flecha">▾</span>{x.g === '__fav' ? <span className="ico-fav"><Estrella relleno /></span> : x.info && (sub ? <Ico n="tienda" t={14} /> : <IconoGrupo info={x.info} doc={doc} />)}{proy && !sub ? <> <span className="g-nomp">{tituloGrupo(x)}</span></> : tituloGrupo(x)}
+                  {' '}{p.renombrar && x.g !== '__fav' && <button className="ico-btn g-ren" title={t('Renombrar este negocio')} aria-label={t('Renombrar negocio')} onClick={e => { e.stopPropagation(); p.renombrar!(x.g!); }}><Ico n="lapiz" t={13} /></button>}{' '}
+                  <span className="meta">{t('{n} {n|actividad|actividades} · {h} {h|terminada|terminadas}', { n: mm.total, h: mm.hechas })}
+                    {mm.venc > 0 && <> · <span className="es-rojo">{t('{n} {n|vencida|vencidas}', { n: mm.venc })}</span></>}{!sub && proy && med > 0 && <> · {Math.round(mm.hechas * 100 / med)}%</>}{x.g === '__fav' && t(' · sólo las ves tú')}</span>
+                </td></tr>
+              );
+            };
+            if (proy && b.sub) return [cab(b, false), ...(cerrado ? [] : b.sub.flatMap(sb => [cab(sb, true), ...(p.colapsados.has(sb.g!) ? [] : sb.items.map(a => fila(a, false)))]))];
+            return [cab(b, false), ...(cerrado ? [] : b.items.map(a => fila(a, conNeg, b.g === '__fav' && !p.agrupaPorNegocio)))];
           })}
         </tbody>
       </table>

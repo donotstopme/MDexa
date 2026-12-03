@@ -32,7 +32,7 @@ export function Flotante({ estado, cab, onNueva, visible }: { estado: EstadoProp
   }, [abierto]);
   if (!fuera) return null;
 
-  const e = describirEstado(estado), n = cab.novedades, sinProy = !!cab.portafolio?.activo;
+  const e = describirEstado(estado), n = cab.novedades;
   const globo = n > 0 && <span className={`nov-badge ${cab.menciones ? 'con-men' : ''}`}>{n > 99 ? '99+' : n}</span>;
   const hacer = (fn?: () => void) => () => { setAbierto(false); fn?.(); };
   const boton = (ico: string, txt: string, fn?: () => void, off = false, extra?: React.ReactNode) => (
@@ -53,7 +53,7 @@ export function Flotante({ estado, cab, onNueva, visible }: { estado: EstadoProp
             {boton('campana', 'Novedades', cab.onNovedades, false, globo)}
             {boton('aviso', 'Avisos', cab.onAvisos, !cab.hayArchivo, !!cab.avisos && <span className={`nov-badge ${cab.avisosMen ? 'con-men' : ''}`}>{cab.avisos > 99 ? '99+' : cab.avisos}</span>)}
             {boton('reloj', 'Bitácora', cab.onBitacora, !cab.hayArchivo)}
-            {boton('bandera', 'Hitos', cab.onHitos, !cab.hayArchivo || sinProy)}
+            {boton('bandera', 'Hitos', cab.onHitos, !cab.hayArchivo)}
             {boton('grafica', 'Reporte', cab.onReporte, !cab.hayArchivo)}
             {boton('libro', 'Manual', cab.onManual)}
             <button type="button" aria-expanded={mas} onClick={() => setMas(m => !m)}><Ico n="puntos" t={18} /><span>{t('Más')}</span></button>

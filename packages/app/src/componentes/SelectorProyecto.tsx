@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { claveGrupoRecientes, filasVisibles, teclaArbol, type ArbolSelector, type NodoPortafolio, type NodoProyecto } from '@mdexa/core';
+import { SEPARADOR_PORTAFOLIO, asignarColores, claveGrupoRecientes, filasVisibles, teclaArbol, type ArbolSelector, type NodoPortafolio, type NodoProyecto } from '@mdexa/core';
 import { t, useIdioma } from '../estado/idioma';
 import { Ico } from '../original/iconos';
+import { claseColor } from '../estado/proyectos';
 import { PopFlotante } from './PopFlotante';
 
 export interface PropsSelector {
@@ -104,9 +105,11 @@ export function SelectorProyecto(p: PropsSelector) {
       {x.avisos.length > 0 && <span className="sel-aviso" title={textoAviso(x)}><Ico n="alerta" t={13} /> {x.avisos.some(a => a.estado === 'permiso') ? t('Permiso pendiente') : t('No se encuentra')}</span>}
       {x.actual && <span className="sel-marca">{t('abierto')}</span>}
     </>, { titulo: textoAviso(x) || undefined }));
+    // cada portafolio colorea sus proyectos igual que cuando lo abres (mismos nombres, misma asignación)
+    const colores = asignarColores(x.proyectos.map(y => y.nombre.split(SEPARADOR_PORTAFOLIO).join(' - ')));
     if (!plegados.has(x.clave)) for (const y of x.proyectos) {
       filasUI.push(fila(y.id, i++, 2, false, y.actual, <>
-        <Ico n="archivo" t={14} /><span className="sel-nom">{y.nombre}</span>
+        <i className={`pf-pt ${claseColor(colores, y.nombre.split(SEPARADOR_PORTAFOLIO).join(' - '))}`} aria-hidden="true" /><Ico n="archivo" t={14} /><span className="sel-nom">{y.nombre}</span>
         {y.error ? <span className="sel-aviso"><Ico n="alerta" t={13} /> {t('no válido')}</span>
           : <span className={`sel-llave ${y.candado.estado}`}>{y.candado.estado !== 'libre' && <Ico n="candado" t={12} />}{textoCandado(y)}</span>}
         {y.actual && <span className="sel-marca">{t('abierto')}</span>}

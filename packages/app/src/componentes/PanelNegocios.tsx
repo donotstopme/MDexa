@@ -1,6 +1,7 @@
-import { abrevNeg, type StatsNegocio } from '@mdexa/core';
+import { abrevNeg, agruparPorProyecto, partesNegocio, type StatsNegocio } from '@mdexa/core';
 import { Ico, Estrella } from '../original/iconos';
 import { t } from '../estado/idioma';
+import { claseColor, useProyectos } from '../estado/proyectos';
 
 export interface Props {
   stats: StatsNegocio[]; total: number; compacto: boolean; onCompacto(c: boolean): void;
@@ -11,8 +12,9 @@ export interface Props {
 
 /** Panel de negocios de la izquierda: avance por negocio; clic filtra o salta al grupo */
 export function PanelNegocios({ stats, total, compacto, onCompacto, activo, filtra, onElegir, favs }: Props) {
+  const colores = useProyectos();
   const item = (g: string, nombre: string, icono: React.ReactNode, s: StatsNegocio | null, vis: boolean, titulo: string, corto: React.ReactNode) => (
-    <button key={g || '(todos)'} className={`nav-neg ${vis ? '' : 'apagado'} ${activo === g ? 'activo' : ''}`} title={titulo} onClick={() => onElegir(g)}>
+    <button key={g || '(todos)'} className={`nav-neg ${colores && g && g !== '__fav' ? `pf-n ${claseColor(colores, partesNegocio(g).proyecto)} ` : ''}${vis ? '' : 'apagado'} ${activo === g ? 'activo' : ''}`} title={titulo} onClick={() => onElegir(g)}>
       <span className="nn-ico">{icono}</span>
       <span className="nn-abbr">{corto}{s && s.venc > 0 && <span className="pv">{s.venc}</span>}</span>
       {s && <span className="nn-mini"><i style={{ width: `${s.pct}%` }} /></span>}
@@ -28,8 +30,14 @@ export function PanelNegocios({ stats, total, compacto, onCompacto, activo, filt
       {item('', t('Todos los negocios'), <Ico n="lista" />, null, true, filtra ? t('Ver todos los negocios') : t('Ir al inicio de la lista'), <Ico n="lista" t={18} />)}
       {favs && item('__fav', t('Mis favoritas'), <span className="estrella on" style={{ padding: 0 }}><Estrella relleno /></span>, null, favs.visible, t('Tus actividades favoritas'), <span className="estrella on" style={{ padding: 0 }}><Estrella relleno /></span>)}
       <div className="nav-sep" />
-      {stats.map(s => item(s.negocio, s.negocio, <Ico n="tienda" />, s, s.visibles > 0,
-        t('{n}: {t} de {a} terminadas', { n: s.negocio, t: s.t, a: s.act }) + (s.venc ? t(', {v} {v|vencida|vencidas}', { v: s.venc }) : '') + (s.visibles ? '' : t(' · oculto por los filtros')), abrevNeg(s.negocio)))}
+      {colores ? agruparPorProyecto(stats).map(gr => (
+        <div key={gr.proyecto} className="nav-grupo">
+          <div className={`nav-proy ${claseColor(colores, gr.proyecto)}`} title={gr.proyecto}><i className="pf-pt" /><span className="np-nom">{gr.proyecto}</span><span className="np-n">{gr.items.reduce((n, x) => n + x.total, 0)}</span></div>
+          {gr.items.map(s => { const pn = partesNegocio(s.negocio), corto = pn.negocio || t('Sin negocio'); return item(s.negocio, corto, <Ico n="tienda" />, s, s.visibles > 0,
+            `${gr.proyecto} › ${corto}: ` + t('{t} de {a} terminadas', { t: s.t, a: s.act }) + (s.venc ? t(', {v} {v|vencida|vencidas}', { v: s.venc }) : '') + (s.visibles ? '' : t(' · oculto por los filtros')), abrevNeg(pn.negocio || pn.proyecto)); })}
+        </div>))
+        : stats.map(s => item(s.negocio, s.negocio, <Ico n="tienda" />, s, s.visibles > 0,
+          t('{n}: {t} de {a} terminadas', { n: s.negocio, t: s.t, a: s.act }) + (s.venc ? t(', {v} {v|vencida|vencidas}', { v: s.venc }) : '') + (s.visibles ? '' : t(' · oculto por los filtros')), abrevNeg(s.negocio)))}
     </aside>
   );
 }

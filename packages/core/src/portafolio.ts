@@ -68,6 +68,8 @@ export interface Fusion {
   origenAviso: Map<number, { clave: string; id: number }>;
   /** Actividad ya borrada (`clave\0id` original) → número negativo con que aparece en la bitácora fusionada */
   fantasmas: Map<string, number>;
+  /** id de hito fusionado → nombre real en su proyecto (sólo los que se muestran con el proyecto entre paréntesis por repetirse) */
+  nombreHitoReal?: Map<number, string>;
   /** clave del proyecto → nombre con que se muestra (prefijo de sus negocios) */
   nombres: Map<string, string>;
 }
@@ -133,8 +135,15 @@ export function fusionar(proyectos: ProyectoEntrada[], previo?: Fusion): Fusion 
     if (d.meta.inicio && (!doc.meta.inicio || d.meta.inicio < doc.meta.inicio)) doc.meta.inicio = d.meta.inicio;
     if (d.meta.fin && (!doc.meta.fin || d.meta.fin > doc.meta.fin)) doc.meta.fin = d.meta.fin;
   }
+  // dos proyectos con un hito del mismo nombre: en la vista combinada llevan el proyecto entre paréntesis (sólo para mostrar;
+  // lo que se escribe sale siempre del documento real de cada proyecto)
+  const claveNom = (n: string) => n.trim().toLocaleLowerCase('es');
+  const dueños = new Map<string, Set<string>>();
+  for (const h of hitos) { const k = claveNom(h.nombre), c = origenHito.get(h.id)!.clave; (dueños.get(k) ?? dueños.set(k, new Set()).get(k)!).add(c); }
+  const nombreHitoReal = new Map<number, string>();
+  for (const h of hitos) if (dueños.get(claveNom(h.nombre))!.size > 1) { nombreHitoReal.set(h.id, h.nombre); h.nombre = `${h.nombre} (${nombres.get(origenHito.get(h.id)!.clave) ?? ''})`; }
   // las entradas de todos los proyectos, de la más antigua a la más reciente (el orden entre proyectos no cambia el de cada uno)
   bitacora.sort((a, b) => a.fecha.localeCompare(b.fecha));
   doc.bitacora = bitacora;
-  return { doc, origen, origenHito, origenAviso, fantasmas, nombres };
+  return { doc, origen, origenHito, origenAviso, fantasmas, nombres, nombreHitoReal };
 }

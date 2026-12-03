@@ -87,7 +87,7 @@ export function Cabecera(p: Props) {
           <Pista t={t('Avisos')} d={p.avisos ? t('{n} {n|aviso|avisos} sin ver', { n: p.avisos }) + (p.avisosMen ? t(' · te mencionan') : '') : t('Notas del equipo: vacaciones, guardias y recordatorios')} />
         </button>
         <button onClick={p.onBitacora} aria-label={t('Bitácora')} disabled={!p.hayArchivo}><Ico n="reloj" /><Pista t={t('Bitácora')} d={sinProy ? t('Quién cambió qué y cuándo, en todos los proyectos') : t('Quién cambió qué y cuándo')} /></button>
-        <button onClick={p.onHitos} aria-label={t('Hitos')} disabled={!p.hayArchivo || sinProy}><Ico n="bandera" /><Pista t={t('Hitos')} d={sinProy ? t('En el Portafolio los hitos se ven en la línea de tiempo y el calendario; para editarlos abre el proyecto') : t('Fechas, avance y estado de los hitos y fases')} /></button>
+        <button onClick={p.onHitos} aria-label={t('Hitos')} disabled={!p.hayArchivo}><Ico n="bandera" /><Pista t={t('Hitos')} d={sinProy ? t('Los hitos de todos los proyectos, por proyecto; se gestionan aquí') : t('Fechas, avance y estado de los hitos y fases')} /></button>
         <button onClick={p.onReporte} aria-label={t('Reporte')} disabled={!p.hayArchivo}><Ico n="grafica" /><Pista t={t('Reporte')} d={sinProy ? t('Avance de todos los proyectos juntos para ver, imprimir o descargar') : t('Avance del proyecto para ver, imprimir o descargar')} /></button>
         <button onClick={p.onManual} aria-label={t('Manual')}><Ico n="libro" /><Pista t={t('Manual')} d={t('Guía de uso con buscador')} /></button>
         <button className="btn-tema" aria-label={t('Tema')} onClick={() => p.onTema(SIG[p.tema])}>
