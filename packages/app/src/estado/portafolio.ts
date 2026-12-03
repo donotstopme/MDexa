@@ -88,16 +88,22 @@ export class StorePortafolios {
 
   /* ---------- derivados ---------- */
 
+  /** Orígenes y proyectos (sin repetidos) de un portafolio con lo que ya se leyó; lo que no se leyó sale sin proyectos */
+  vistaDe(p: Portafolio | undefined): { origenes: OrigenVista[]; proyectos: ProyectoVista[]; sinLeer: boolean } {
+    const origenes = (p?.origenes ?? []).map(o => this.porOrigen.get(o.id) ?? { origen: o, estado: 'ok' as EstadoOrigen, proyectos: [] });
+    const vistos = new Set<string>(), proyectos: ProyectoVista[] = [];
+    for (const o of origenes) for (const y of o.proyectos) {
+      const k = y.archivo + '\0' + y.texto;   // el mismo archivo suelto y dentro de una carpeta se muestra una vez
+      if (vistos.has(k)) continue;
+      vistos.add(k); proyectos.push(y);
+    }
+    return { origenes, proyectos, sinLeer: !!p && p.origenes.some(o => !this.porOrigen.has(o.id)) };
+  }
+
   /** Recalcula orígenes visibles, proyectos sin repetidos y el documento combinado (sólo si algo cambió) */
   private derivar(extra: Partial<EstadoPortafolios> = {}) {
     const act = extra.portafolios ? extra.portafolios.find(p => p.id === (extra.activoId ?? this.estado.activoId)) : this.activo;
-    const origenes = (act?.origenes ?? []).map(o => this.porOrigen.get(o.id) ?? { origen: o, estado: 'ok' as EstadoOrigen, proyectos: [] });
-    const vistos = new Set<string>(), proyectos: ProyectoVista[] = [];
-    for (const o of origenes) for (const p of o.proyectos) {
-      const k = p.archivo + '\0' + p.texto;   // el mismo archivo suelto y dentro de una carpeta se muestra una vez
-      if (vistos.has(k)) continue;
-      vistos.add(k); proyectos.push(p);
-    }
+    const { origenes, proyectos } = this.vistaDe(act);
     const firma = proyectos.map(p => `${p.ref}\0${idDe(p)}`).join('\n');
     let fusion = this.estado.fusion, nombres = this.estado.nombres;
     if (firma !== this.firmaFusion) {
@@ -107,6 +113,19 @@ export class StorePortafolios {
       this.firmaFusion = firma;
     }
     this.set({ ...extra, origenes, proyectos, fusion, nombres });
+  }
+
+  /**
+   * Lee los orígenes de los demás portafolios que aún no se han leído (para el selector de proyecto de la cabecera).
+   * Sólo usa la misma lectura de siempre, una vez por origen; luego el auto-refresco sigue siendo del portafolio activo.
+   */
+  cargarTodos() {
+    return this.enCola(async () => {
+      const pend = this.estado.portafolios.flatMap(p => p.origenes).filter((o, i, l) => !this.porOrigen.has(o.id) && l.findIndex(x => x.id === o.id) === i);
+      if (!pend.length) return;
+      await Promise.all(pend.map(o => this.leerOrigen(o)));
+      this.set({});   // un nuevo snapshot para quien mira
+    });
   }
 
   private async guardarLista(ps: Portafolio[]) {

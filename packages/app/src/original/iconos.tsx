@@ -61,6 +61,7 @@ export const IC: Record<string, string> = {
   sprint:   'M4 7h11l-3-3M20 17H9l3 3M15 7a5 5 0 0 1 0 10',
   nota:     'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-8l-4 3.5V16H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM8 9.5h8M8 12.5h5',
   sig:      'M9 6l6 6-6 6',
+  arbol:    'M4 4h6v5H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 9v10.5h7M7 12h7',
   der:      'M12 6l6 6-6 6M6 6l6 6-6 6',
 };
 

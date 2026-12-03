@@ -3,7 +3,7 @@ import { t } from '../estado/idioma';
 import { Dialogo } from './Dialogo';
 
 export const ATAJOS: [string, [string[], string][]][] = [
-  ['General', [[['N'], 'Nueva actividad (con el archivo tomado)'], [['/'], 'Ir al buscador de actividades'], [['?'], 'Ver esta lista de atajos'], [['F'], 'Pantalla completa (otra vez F para salir; Esc cierra primero las ventanas abiertas)'],
+  ['General', [[['N'], 'Nueva actividad (con el archivo tomado)'], [['/'], 'Ir al buscador de actividades'], [['Ctrl', 'K'], 'Cambiar de proyecto o portafolio (el árbol del título)'], [['?'], 'Ver esta lista de atajos'], [['F'], 'Pantalla completa (otra vez F para salir; Esc cierra primero las ventanas abiertas)'],
     [['P'], 'Modo presentación para juntas'], [['Ctrl', 'S'], 'Guardar ahora (con el archivo tomado)'], [['Esc'], 'Cerrar una ventana · en el buscador, borrar lo escrito']]],
   ['Vistas', [[['1'], 'Lista'], [['2'], 'Línea de tiempo'], [['3'], 'Tablero'], [['4'], 'Calendario'], [['5'], 'Mis actividades'], [['6'], 'Carga por persona']]],
   ['Editar', [[['Ctrl', 'Z'], 'Deshacer el último cambio'], [['Ctrl', 'Y'], 'Rehacer'], [['Ctrl', 'Enter'], 'Guardar la actividad o la nota en su ventana'], [['Enter'], 'En la tabla, confirmar lo que escribiste'], [['@'], 'En una nota, mencionar a alguien']]],

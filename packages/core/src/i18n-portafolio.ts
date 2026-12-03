@@ -97,4 +97,15 @@ export const EN_PORTAFOLIO: Record<string, string> = {
   'Cambiadas {n} de {m} {m|actividad|actividades}: las demás ya no existen o no se pueden cambiar desde el Portafolio (por ejemplo, pasarlas a otro proyecto).': 'Changed {n} of {m} {m|activity|activities}: the rest no longer exist or cannot be changed from the Portfolio (for example, moving them to another project).',
   'No se pudo {a} en {l}: ya lo soltaste o lo tomó otra persona.': 'Could not {a} in {l}: you already released it or someone else took it.', 'rehacer': 'redo',
   'Necesita Chrome o Edge: este navegador no permite elegir archivos ni carpetas del equipo': 'Needs Chrome or Edge: this browser cannot pick files or folders on your computer',
+  // Selector de proyecto o portafolio (título de la cabecera)
+  'Cambiar de proyecto o portafolio': 'Switch project or portfolio', 'Portafolios y proyectos': 'Portfolios and projects',
+  'Volver al Resumen de «{p}»': 'Back to the Summary of “{p}”', 'Proyecto': 'Project', 'Recientes': 'Recent', 'abierto': 'open',
+  'libre': 'free', 'lo tienes tú': 'you have it', 'lo edita {u}': '{u} is editing it', 'no válido': 'not valid',
+  'Permiso pendiente': 'Permission needed', 'No se encuentra': 'Not found',
+  'Permiso pendiente: {l}. Abre el portafolio para reconfirmarlo.': 'Permission needed: {l}. Open the portfolio to confirm it again.',
+  'No se encuentra o no se alcanza: {l}': 'Not found or not reachable: {l}',
+  'Aquí aparecerán tus portafolios y los archivos que abras.': 'Your portfolios and the files you open will show up here.',
+  'Los portafolios necesitan Chrome o Edge: este navegador no permite elegir archivos ni carpetas del equipo': 'Portfolios need Chrome or Edge: this browser cannot pick files or folders on your computer',
+  'Nuevo portafolio…': 'New portfolio…', 'Abrir .md…': 'Open .md…',
+  'Cambiar de proyecto o portafolio (el árbol del título)': 'Switch project or portfolio (the title tree)',
 };

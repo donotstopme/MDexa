@@ -21,6 +21,8 @@ export interface Props {
   onAbrir(): void; onRefrescar(): void; onNovedades(): void; onBitacora(): void; onHitos?(): void; logo?: string; onReporte(): void; onManual(): void; onTema(t: Tema): void; onUsuario(): void;
   /** Botón del Portafolio; con `activo` (abierto) se deshabilitan lo que sólo aplica a un proyecto */
   portafolio?: { activo: boolean; onClick(): void; noDisponible?: boolean };
+  /** Selector de proyecto o portafolio en el título: `migas` es el portafolio de donde abriste el proyecto (clic = su Resumen) */
+  selector?: { abierto: boolean; onAbrir(ancla: HTMLElement): void; migas?: { nombre: string; onClick(): void } };
   extras: { titulo: string; desc: string; onClick(): void }[];
   version?: string;
 }
@@ -57,7 +59,13 @@ export function Cabecera(p: Props) {
           <span className="marca-txt"><b>{NOMBRE_APP}</b><span className="marca-ver">v{p.version ?? VERSION_TXT}</span></span>
         </div>
         <div className="cabeza-proy">
-          <h1 title={p.titulo}>{p.titulo}</h1>
+          {p.selector ? (
+            <h1 className="sel-h1">
+              {p.selector.migas && <><button type="button" className="sel-miga" title={t('Volver al Resumen de «{p}»', { p: p.selector.migas.nombre })} onClick={p.selector.migas.onClick}><span className="sel-txt">{p.selector.migas.nombre}</span></button><span className="sel-sep" aria-hidden="true">›</span></>}
+              <button type="button" className="sel-btn" aria-haspopup="tree" aria-expanded={p.selector.abierto} title={p.titulo + ' · ' + t('Cambiar de proyecto o portafolio') + ' (Ctrl+K)'}
+                onClick={e => p.selector!.onAbrir(e.currentTarget)}><span className="sel-txt">{p.titulo}</span><span className="sel-chev" aria-hidden="true">▾</span></button>
+            </h1>
+          ) : <h1 title={p.titulo}>{p.titulo}</h1>}
           <div className="archivo">
             <Ico n="archivo" t={14} /> {p.hayArchivo ? <b>{p.archivo}</b> : t('Sin archivo abierto')} · <Ico n="usuario" t={14} />{' '}
             {p.usuario ? <>{p.usuario} · <a href="#" onClick={e => { e.preventDefault(); p.onUsuario(); }}>{t('cambiar')}</a></> : <a href="#" onClick={e => { e.preventDefault(); p.onUsuario(); }}>{t('indicar tu nombre')}</a>}

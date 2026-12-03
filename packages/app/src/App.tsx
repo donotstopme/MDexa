@@ -4,6 +4,7 @@ import { borrarAviso, firmaAviso, guardarAviso, marcarAviso, type Aviso, type Da
   gruposDe, NOMBRE_APP, nombreEnConfig, ponerNombreApp, hitosVisibles, moverHito, borrarEtiqueta, crearSprint, documentoNuevo, normaliza, renombrarEtiqueta, renombrarNegocio, type OpcionesSprint,
   aplicarImportacion, bloqueadasAlMover, exportarCsv, loteEliminar, loteEstado, loteFechas, loteNegocio, lotePrioridad, loteResponsable, loteTamano, rangoSeleccion, type Estado, type Prioridad, type Tamano, type FilaImp, type Mapa,
   SEPARADOR_PORTAFOLIO, VERSION_MDEXA, candadoVigente, claveFavoritas, combinarNovedades, dependenciaCruzada, exportarCsvPortafolio, generarICSPortafolio,
+  construirSelector, type OrigenGuardado, type RecienteSel,
   nomCorto, pendientesAlMover, personasConocidas, ponerEtiqueta, quitarNota, subtareasDe, negocioDe, type Nota, type Subtarea, EST, fechaISO, filtrar, statsNegocios, unicos, type Bloque, type Documento,
 } from '@mdexa/core';
 import { crearAlmacenamientoWeb } from './almacenamiento/web';
@@ -14,6 +15,8 @@ import { Sesion, type Interaccion } from './estado/sesion';
 import { EditorPortafolio, INACTIVIDAD_SUELTA, esMasNuevo } from './estado/editorPortafolio';
 import { StorePortafolios, type OrigenVista } from './estado/portafolio';
 import { NovedadesPortafolio } from './estado/novedadesPortafolio';
+import { entradaSelector, guardarOrigen, leerOrigen } from './estado/selector';
+import { SelectorProyecto } from './componentes/SelectorProyecto';
 import { crearAlmacenPortafolios } from './almacenamiento/portafolios-crear';
 import { BarraPortafolio, DialogoNombrePortafolio, VacioPortafolio } from './componentes/portafolio/BarraPortafolio';
 import { TableroProyectos, type OrdenProyectos } from './componentes/portafolio/TableroProyectos';
@@ -94,6 +97,11 @@ export function App() {
   const [enP, setEnP] = useState(false);
   const [resumen, setResumen] = useState(true);
   const [dlgPf, setDlgPf] = useState<'nuevo' | 'renombrar' | null>(null);
+  /** Selector de proyecto o portafolio del título: el botón al que está anclado (null = cerrado), los recientes y de qué portafolio abriste el proyecto actual */
+  const [selAncla, setSelAncla] = useState<HTMLElement | null>(null);
+  const [recSel, setRecSel] = useState<RecienteSel[]>([]);
+  const [leyendoSel, setLeyendoSel] = useState(false);
+  const [origenPf, setOrigenPf] = useState<OrigenGuardado | null>(leerOrigen);
   const [ordenPf, setOrdenPf] = useState<OrdenProyectos>(() => { try { const v = localStorage.getItem('mdexa.portafolioOrden'); return v === 'nombre' || v === 'avance' ? v : 'atraso'; } catch { return 'atraso'; } });
   const docSesion = e.doc;
   const doc = enP ? ep.fusion.doc : docSesion;
@@ -158,6 +166,12 @@ export function App() {
   const nombrePf = pf.portafolios.find(x => x.id === pf.activoId)?.nombre || tr('Portafolio');
   const tituloDoc = enP ? nombrePf : doc?.meta.proyecto;
   useEffect(() => { document.title = (tituloDoc ? tituloDoc + ' · ' : '') + marca.nombre; }, [tituloDoc, marca.nombre]);
+  const abiertoSel = useMemo(() => (e.nombre ? { archivo: e.nombre, proyecto: docSesion?.meta.proyecto ?? '' } : null), [e.nombre, docSesion?.meta.proyecto]);
+  /** El árbol sólo se arma si se ve (panel abierto) o hay migas que validar; el resto del tiempo no cuesta nada */
+  const arbolSel = useMemo(() => (selAncla || origenPf ? construirSelector(entradaSelector({ pf, store: portafolio, editor, usuario: e.usuario, ahora: Date.now(), recientes: recSel, abierto: abiertoSel, docAbierto: docSesion, enPortafolio: enP, origen: origenPf })) : null),
+    // el documento y el editor sólo importan mientras el panel está abierto (candados de los proyectos)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [pf, enP, abiertoSel, origenPf, recSel, e.usuario, selAncla, selAncla ? ep : null, selAncla ? docSesion : null]);
   const [renNeg, setRenNeg] = useState<string | undefined>(undefined);
   /** Negocio elegido con un clic en el panel: se mantiene marcado hasta que te desplaces tú (null = sigue el desplazamiento) */
   const [negElegido, setNegElegido] = useState<string | null>(null);
@@ -483,6 +497,16 @@ export function App() {
     const tecla = (ev: KeyboardEvent) => {
       if (ev.isComposing) return;
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's') { ev.preventDefault(); if (editando) { if (enP) editor.guardarAhora(); else sesion.guardarAhora(); sesion.avisar(tr('Guardado')); } return; }
+      // Ctrl/Cmd+K: cambiar de proyecto o portafolio (también escribiendo en un campo, como una paleta)
+      if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && ev.key.toLowerCase() === 'k') {
+        ev.preventDefault();
+        if (document.querySelector('dialog[open]') || pres) return;
+        const cab = document.querySelector<HTMLElement>('header .sel-btn'), flot = document.querySelector<HTMLElement>('#flotante .flot-btn');
+        const visible = !!cab && cab.getBoundingClientRect().bottom > 0;
+        const ancla = (visible ? cab : flot ?? cab);
+        if (ancla) alternarSelector(ancla);
+        return;
+      }
       if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
       const t = ev.target as HTMLElement;
       if (t.closest?.('input, textarea, select, [contenteditable="true"]')) {
@@ -498,7 +522,7 @@ export function App() {
         if (ev.key === '+' || ev.key === '=') { ev.preventDefault(); zoomPres(0.1); return; }
         if (ev.key === '-') { ev.preventDefault(); zoomPres(-0.1); return; }
       }
-      if (hayDialogo || subs || etq || document.querySelector('.ms-pop')) return;
+      if (hayDialogo || subs || etq || document.querySelector('.ms-pop, .sel-pop')) return;
       const k = ev.key.toLowerCase();
       if (ev.key === '/') { ev.preventDefault(); const i = document.querySelector<HTMLInputElement>('.filtros .buscar input'); i?.focus(); i?.select(); }
       else if (k === 'f') { ev.preventDefault(); if (document.fullscreenElement) void document.exitFullscreen().catch(() => {}); else void document.documentElement.requestFullscreen?.().catch(() => {}); }
@@ -619,10 +643,35 @@ export function App() {
     void (pf.listo ? portafolio.refrescar() : portafolio.iniciar());
   };
   useEffect(() => { if (!enP) return; return portafolio.iniciarAuto(AUTO_REFRESCO); }, [enP, portafolio]);
-  const abrirProyecto = async (ref: string, act?: number) => {
+  const abrirProyecto = async (ref: string, act?: number, deQue = portafolio.getSnapshot().activoId) => {
     await editor.soltar(ref);   // una sola sesión por archivo: la del Portafolio se cierra antes de abrirlo en la vista normal
-    if (await sesion.abrirRef(ref)) { cerrarPortafolio(); if (act) setIrAlAbrir(act); }
+    if (await sesion.abrirRef(ref)) {
+      // se recuerda de qué portafolio vienes para las migas de la cabecera
+      const o: OrigenGuardado = { portafolio: deQue, nombre: portafolio.getSnapshot().portafolios.find(x => x.id === deQue)?.nombre ?? '', ref, archivo: sesion.getSnapshot().nombre };
+      guardarOrigen(o); setOrigenPf(o);
+      cerrarPortafolio(); if (act) setIrAlAbrir(act);
+    }
   };
+  /** Abre el Resumen de ESE portafolio (desde el selector o las migas), venga de donde venga */
+  const irAPortafolio = async (id: string) => {
+    if (!enPRef.current && sesion.getSnapshot().modo === 'edicion') await sesion.soltar();
+    setEnP(true); setResumen(true);
+    if (!portafolio.getSnapshot().listo) await portafolio.iniciar();
+    if (portafolio.getSnapshot().activoId !== id) await portafolio.elegir(id); else void portafolio.refrescar();
+  };
+  const alternarSelector = (ancla: HTMLElement) => {
+    if (selAncla) { setSelAncla(null); return; }
+    setSelAncla(ancla);
+    void sesion.almacen.recientes?.().then(l => setRecSel(l.map((r, indice) => ({ indice, nombre: r.nombre, proyecto: r.proyecto, actual: r.actual })))).catch(() => {});
+    if (!pf.disponible) return;
+    setLeyendoSel(true);
+    void (async () => {
+      if (!portafolio.getSnapshot().listo) await portafolio.iniciar(); else void portafolio.refrescarCambios();
+      await portafolio.cargarTodos();
+    })().finally(() => setLeyendoSel(false));
+  };
+  // con migas por validar, se listan los portafolios (una lectura, la de siempre) para saber si el proyecto sigue en ese portafolio
+  useEffect(() => { if (origenPf && pf.disponible && !pf.listo) void portafolio.iniciar(); }, [origenPf, pf.disponible, pf.listo, portafolio]);
   useEffect(() => {
     if (irAlAbrir === null || enP || !docSesion) return;
     const id = irAlAbrir; setIrAlAbrir(null); irA(id);
@@ -696,6 +745,7 @@ export function App() {
         logo={marca.logo} titulo={enP ? nombrePf : doc?.meta.proyecto || (e.nombre ? e.nombre.replace(/\.md$/i, '') : tr('Sin proyecto abierto'))} archivo={enP ? tr('{n} {n|proyecto|proyectos}', { n: pf.proyectos.length }) : e.nombre} hayArchivo={!!doc} usuario={e.usuario}
         novedades={novedades.total} menciones={novedades.menciones.length} tema={ui.tema}
         portafolio={{ activo: enP, onClick: () => void abrirPortafolio(), noDisponible: !pf.disponible }}
+        selector={{ abierto: !!selAncla, onAbrir: alternarSelector, migas: arbolSel?.migas ? { nombre: arbolSel.migas.nombre, onClick: () => void irAPortafolio(arbolSel.migas!.portafolio) } : undefined }}
         onAbrir={() => { if (enP) cerrarPortafolio(); abrirArchivo(); }} onRefrescar={() => (enP ? portafolio.refrescar() : sesion.refrescar())} onNovedades={() => setDlg(dlg === 'novedades' ? null : 'novedades')} avisos={novedades.avisos.length} avisosMen={novedades.avisosMenciones.length > 0} onAvisos={abrirAvisos} onBitacora={() => { setBitAct(null); setDlg('bitacora'); }} onHitos={() => setDlg('hitos')} onManual={() => setDlg('manual')}
         onReporte={async () => { if (enP) await portafolio.refrescar(); else if (modo === 'lectura') await sesion.refrescar({ silencioso: true }); setDlg('reporte'); }}
         onTema={ui.setTema} onUsuario={() => sesion.cambiarUsuario()}
@@ -708,6 +758,9 @@ export function App() {
         negocio={ui.filtros.neg.length > 1 ? tr('{n} negocios', { n: ui.filtros.neg.length }) : ui.filtros.neg.length === 1 ? tr('{a} · {i} de {n}', { a: ui.filtros.neg[0], i: negociosPres.indexOf(ui.filtros.neg[0]), n: negociosPres.length - 1 }) : tr('Todos los negocios')}
         onNegocio={pasarNegocio} onZoom={zoomPres} onSalir={salirPres} />}
       {cabecera}
+      {selAncla && arbolSel && <SelectorProyecto arbol={arbolSel} ancla={selAncla} cargando={pf.cargando || leyendoSel} disponible={pf.disponible} onCerrar={() => setSelAncla(null)}
+        onPortafolio={id => void irAPortafolio(id)} onProyecto={(pid, ref) => void abrirProyecto(ref, undefined, pid)}
+        onReciente={i => { if (enP) cerrarPortafolio(); void sesion.abrirReciente(i); }} onNuevo={() => setDlgPf('nuevo')} onAbrir={() => { if (enP) cerrarPortafolio(); abrirArchivo(); }} />}
       <Flotante estado={banner.props} cab={cabecera.props} onNueva={editando ? () => abrirForm(null) : undefined} />
       {e.error && <div className="banner otro" role="alert"><span className="b-ico" /><div>{e.error}</div></div>}
 
@@ -802,7 +855,7 @@ export function App() {
       {docDe(cAdm) && dlg === 'renombrar' && <DialogoRenombrar doc={docDe(cAdm)!} inicial={renNeg} onRenombrar={renombrarNeg} onCerrar={() => setDlg(null)} />}
       {docDe(cAdm) && dlg === 'etqadmin' && <DialogoEtiquetasAdmin doc={docDe(cAdm)!} editando={editando} onRenombrar={renombrarEtq} onColor={(t, c) => editarEn(cAdm, d => conColorEtiqueta(d, t, c))} onBorrar={borrarEtq} onCerrar={() => setDlg(null)} />}
       {doc && dlg === 'sprint' && <DialogoSprint doc={doc} archivo={e.nombre} hoy={hoy} onCrear={o => void crearSprintDe(o)} onCerrar={() => setDlg(null)} />}
-      {dlgPf && <DialogoNombrePortafolio inicial={dlgPf === 'renombrar' ? nombrePf : ''} onCerrar={() => setDlgPf(null)} onListo={n => void (dlgPf === 'renombrar' ? portafolio.renombrar(pf.activoId, n) : portafolio.crear(n))} />}
+      {dlgPf && <DialogoNombrePortafolio inicial={dlgPf === 'renombrar' ? nombrePf : ''} onCerrar={() => setDlgPf(null)} onListo={n => void (dlgPf === 'renombrar' ? portafolio.renombrar(pf.activoId, n) : portafolio.crear(n).then(() => { if (!enPRef.current) void irAPortafolio(portafolio.getSnapshot().activoId); }))} />}
       {pideUsuario && <DialogoUsuario inicial={e.usuario} onListo={n => { pideUsuario.resolver(n); setPideUsuario(null); }} />}
       {toast && <div id="toast" className="ver" role="status">{toast}</div>}
     </div>

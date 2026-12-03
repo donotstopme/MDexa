@@ -1282,3 +1282,38 @@ header .barra>button.on{background:rgba(255,255,255,.26);border-color:rgba(255,2
 .pf-av-proy{margin-bottom:14px}
 .pf-av-proy>h2{display:flex;align-items:center;gap:7px;font-size:15px;margin:10px 0 4px;padding-bottom:4px;border-bottom:1px solid var(--line)}
 .pf-bit-proy{margin-left:4px}
+
+/* ===== Selector de proyecto o portafolio (título de la cabecera) ===== */
+header .cabeza-proy h1.sel-h1{display:flex;align-items:center;max-width:min(430px,44vw);min-width:0}
+.sel-h1 button{font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:8px;padding:2px 6px;margin:0;min-height:0;box-shadow:none;display:inline-flex;align-items:center;gap:5px;min-width:0;cursor:pointer}
+.sel-h1 button:hover,.sel-h1 button[aria-expanded=true]{background:rgba(255,255,255,.16)}
+header:has(.estado.mio) .sel-h1 button:hover,header:has(.estado.mio) .sel-h1 button[aria-expanded=true]{background:rgba(11,46,34,.12)}
+.sel-h1 button:focus-visible{outline:2px solid #9cc2ff;outline-offset:1px}
+.sel-btn{flex:0 100 auto}
+.sel-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.sel-chev{font-size:11px;opacity:.75;flex:none}
+.sel-miga{flex:0 1 auto;max-width:140px;min-width:48px;opacity:.78;font-weight:500}
+.sel-sep{opacity:.6;flex:none;padding:0 1px}
+.sel-pop{position:fixed;z-index:80;width:min(380px,calc(100vw - 16px));max-height:min(70vh,520px);display:flex;flex-direction:column;background:var(--card);color:var(--text);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 34px rgba(0,0,0,.26);padding:6px;font-size:14px}
+.sel-arbol{list-style:none;margin:0;padding:0;overflow:auto;flex:1 1 auto;min-height:0}
+.sel-fila{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:8px;cursor:pointer;min-width:0;outline:none}
+.sel-fila.n1{font-weight:600;margin-top:2px}
+.sel-fila.n2{padding-left:30px;font-weight:400}
+.sel-fila:hover,.sel-fila:focus-visible{background:var(--bg)}
+.sel-fila:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
+.sel-fila.actual{background:color-mix(in srgb,var(--accent) 14%,var(--card))}
+.sel-fila[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.sel-fila>svg{flex:none;color:var(--muted)}
+.sel-fila.n1>svg{color:var(--accent)}
+.sel-flecha{display:inline-block;width:14px;flex:none;text-align:center;font-size:11px;color:var(--muted)}
+.sel-nom{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sel-cuenta{flex:none;font-size:11.5px;font-weight:600;color:var(--muted);background:var(--bg);border-radius:99px;padding:0 7px;line-height:18px}
+.sel-llave{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:11.5px;color:var(--muted);max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sel-llave.mio{color:var(--ok);font-weight:600}
+.sel-llave.otro{color:var(--warn);font-weight:600}
+.sel-aviso{flex:none;display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--warn);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sel-aviso>svg{flex:none}
+.sel-marca{flex:none;font-size:11px;font-weight:600;color:var(--accent)}
+.sel-vacio,.sel-nota,.sel-leyendo{margin:6px 8px;font-size:12.5px}
+.sel-pie{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--line);margin-top:6px;padding-top:6px}
+.sel-pie button{flex:1 1 auto;justify-content:center;font-size:13px;padding:6px 10px;min-height:0}

@@ -13,7 +13,7 @@ export function Flotante({ estado, cab, onNueva, visible }: { estado: EstadoProp
   const idioma = useIdioma();
   const [fuera, setFuera] = useState(!!visible);
   const [abierto, setAbierto] = useState(false), [mas, setMas] = useState(false);
-  const raiz = useRef<HTMLDivElement>(null);
+  const raiz = useRef<HTMLDivElement>(null), btn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const h = document.querySelector('header');
     if (!h) return;
@@ -46,6 +46,7 @@ export function Flotante({ estado, cab, onNueva, visible }: { estado: EstadoProp
           {e.acciones && <div className="flot-acc" onClick={ev => { if ((ev.target as HTMLElement).closest('button')) setAbierto(false); }}>{e.acciones}</div>}
           {onNueva && <button type="button" className="prim flot-nueva" onClick={hacer(onNueva)}><Ico n="mas" /> {t('Nueva actividad')}</button>}
           <div className="flot-rej">
+            {cab.selector && <button type="button" onClick={() => { setAbierto(false); cab.selector!.onAbrir(btn.current!); }}><Ico n="arbol" t={18} /><span>{t('Proyecto')}</span></button>}
             {boton('carpeta', 'Abrir', cab.onAbrir)}
             {cab.portafolio && boton('portafolio', 'Portafolio', cab.portafolio.onClick, !!cab.portafolio.noDisponible && !cab.portafolio.activo)}
             {boton('refrescar', 'Refrescar', cab.onRefrescar)}
@@ -64,7 +65,7 @@ export function Flotante({ estado, cab, onNueva, visible }: { estado: EstadoProp
           <button type="button" className="flot-arriba" onClick={hacer(() => window.scrollTo({ top: 0, behavior: 'smooth' }))}><Ico n="subir" t={14} /> {t('Volver arriba')}</button>
         </div>
       )}
-      <button type="button" className="flot-btn" aria-expanded={abierto} aria-label={t('Estado y acciones') + (e.corto ? `: ${e.corto}` : '')} title={t('Estado del archivo y acciones')} onClick={() => setAbierto(a => !a)}>
+      <button type="button" ref={btn} className="flot-btn" aria-expanded={abierto} aria-label={t('Estado y acciones') + (e.corto ? `: ${e.corto}` : '')} title={t('Estado del archivo y acciones')} onClick={() => setAbierto(a => !a)}>
         <Ico n={e.icono} t={22} />{e.corto && <span className="flot-txt">{e.corto}</span>}{globo}
       </button>
     </div>
