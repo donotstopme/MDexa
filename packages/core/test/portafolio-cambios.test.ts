@@ -376,3 +376,20 @@ describe('cambios concurrentes y casos límite', () => {
 
 import { toMD } from '../src';
 const toMDSimple = (d: Documento) => toMD(d);
+
+describe('colores de negocios en el Portafolio', () => {
+  it('se muestran con el prefijo del proyecto y al cambiarlos sólo se escribe ese proyecto, con el nombre real', async () => {
+    const { conColorNegocio } = await import('../src');
+    const docs = { alfa: parseMD(ALFA), beta: parseMD(BETA), gamma: parseMD(TEXTOS.gamma) } as Record<string, Documento>;
+    docs.alfa = conColorNegocio(docs.alfa, 'Web', 'verde');
+    const f = fusionDe(docs);
+    expect(f.doc.coloresNeg).toEqual({ [`${NOMBRES.alfa} › Web`]: 'verde' });
+    const antes = restringir(f, 'beta');
+    expect(antes.coloresNeg ?? {}).toEqual({});
+    const despues = conColorNegocio(antes, `${NOMBRES.beta} › Web`, 'rojo');
+    expect(hayCambios(antes, despues)).toBe(true);
+    const r = aplicarCambioFusion(f, 'beta', antes, despues, docs.beta);
+    expect(r.coloresNeg).toEqual({ Web: 'rojo' });
+    expect(aplicarCambioFusion(f, 'alfa', restringir(f, 'alfa'), restringir(f, 'alfa'), docs.alfa)).toBe(docs.alfa);
+  });
+});

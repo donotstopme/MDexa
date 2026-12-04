@@ -34,6 +34,7 @@ export function restringir(fusion: Fusion, clave: string): Documento {
     hitos: d.hitos.filter(h => hs.has(h.id)).map(h => { const real = fusion.nombreHitoReal?.get(h.id); const x = real === undefined ? h : { ...h, nombre: real }; return x.depende ? { ...x, depende: x.depende.filter(y => hs.has(y)) } : x; }),
     notas: d.notas.filter(n => ids.has(n.act)),
     imagenes: d.imagenes.filter(n => ids.has(n.act)),
+    ...(d.coloresNeg ? { coloresNeg: Object.fromEntries(Object.entries(d.coloresNeg).filter(([k]) => sinPrefijo(fusion.nombres.get(clave) ?? '', k) !== null)) } : {}),
   };
 }
 
@@ -42,7 +43,7 @@ export function hayCambios(antes: Documento, despues: Documento): boolean {
   if (antes === despues) return false;
   const lista = <T>(a: T[], b: T[]) => a !== b && (a.length !== b.length || a.some((x, i) => x !== b[i] && J(x) !== J(b[i])));
   return lista(antes.actividades, despues.actividades) || lista(antes.hitos, despues.hitos) || lista(antes.notas, despues.notas)
-    || lista(antes.imagenes, despues.imagenes) || antes.bitacora.length !== despues.bitacora.length || !igual(antes.coloresEtq, despues.coloresEtq);
+    || lista(antes.imagenes, despues.imagenes) || antes.bitacora.length !== despues.bitacora.length || !igual(antes.coloresEtq, despues.coloresEtq) || !igual(antes.coloresNeg || {}, despues.coloresNeg || {});
 }
 
 const conteo = <T>(xs: T[]): Map<string, { n: number; x: T }> => {
@@ -79,8 +80,8 @@ export function aplicarCambioFusionDetalle(fusion: Fusion, clave: string, antes:
   const nuevas = new Map<number, number>(), hitosNuevos = new Map<number, number>();
 
   let acts = docProyecto.actividades, hitos = docProyecto.hitos, notas = docProyecto.notas, imagenes = docProyecto.imagenes;
-  let bit = docProyecto.bitacora, colores = docProyecto.coloresEtq;
-  const trabajo = (): Documento => ({ ...docProyecto, actividades: acts, hitos, notas, imagenes, bitacora: bit, coloresEtq: colores });
+  let bit = docProyecto.bitacora, colores = docProyecto.coloresEtq, coloresNeg = docProyecto.coloresNeg;
+  const trabajo = (): Documento => ({ ...docProyecto, actividades: acts, hitos, notas, imagenes, bitacora: bit, coloresEtq: colores, coloresNeg });
   let cambiado = false;
   const existeAct = (id: number | undefined): id is number => id !== undefined && acts.some(a => a.id === id);
   const existeHito = (id: number | undefined): id is number => id !== undefined && hitos.some(h => h.id === id);
@@ -218,6 +219,15 @@ export function aplicarCambioFusionDetalle(fusion: Fusion, clave: string, antes:
     for (const k of Object.keys(despues.coloresEtq)) if (antes.coloresEtq[k] !== despues.coloresEtq[k] && c[k] !== despues.coloresEtq[k]) { c[k] = despues.coloresEtq[k]; cambiado = true; }
     for (const k of Object.keys(antes.coloresEtq)) if (!(k in despues.coloresEtq) && k in c) { delete c[k]; cambiado = true; }
     colores = c;
+  }
+
+  // colores de negocios: sólo los de este proyecto (la clave fusionada «Proyecto › Negocio» vuelve a su nombre real)
+  const nA = antes.coloresNeg || {}, nD = despues.coloresNeg || {};
+  if (!igual(nA, nD)) {
+    const c = { ...(docProyecto.coloresNeg || {}) }; let ch = false;
+    for (const k of Object.keys(nD)) { const r = sinPrefijo(nombre, k); if (r && nA[k] !== nD[k] && c[r] !== nD[k]) { c[r] = nD[k]; ch = true; } }
+    for (const k of Object.keys(nA)) { const r = sinPrefijo(nombre, k); if (r && !(k in nD) && r in c) { delete c[r]; ch = true; } }
+    if (ch) { coloresNeg = Object.keys(c).length ? c : undefined; cambiado = true; }
   }
 
   return cambiado ? { doc: trabajo(), nuevas, hitosNuevos } : sinCambio;

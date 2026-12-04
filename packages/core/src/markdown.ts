@@ -44,9 +44,9 @@ export function parseMD(txt: string): Documento {
   const coloresEtq: Record<string, ColorEtiqueta> = {}, imagenes: Documento['imagenes'] = [];
   const subsPorAct: Record<number, { t: string; ok: boolean }[]> = {};
   let candado: Documento['candado'] = null, cols: string[] | null = null;
-  let enNotas = false, enBit = false, enEtq = false, enImg = false, enSub = false, enHitos = false, enColores = false, enDepH = false, enHist = false, enAvisos = false, enOtra = false;
+  let enNotas = false, enBit = false, enEtq = false, enImg = false, enSub = false, enHitos = false, enColores = false, enDepH = false, enHist = false, enAvisos = false, enColNeg = false, enOtra = false;
   const depsHito: Record<number, number[]> = {}, cambiosHito: Record<number, NonNullable<Documento['hitos'][number]['cambios']>> = {};
-  const coloresHito: Record<number, ColorEtiqueta> = {};
+  const coloresHito: Record<number, ColorEtiqueta> = {}, coloresNeg: Record<string, ColorEtiqueta> = {};
   const hitos: Documento['hitos'] = [], avisos: Documento['avisos'] = [], lineas = txt.split(/\r?\n/);
 
   for (let num = 0; num < lineas.length; num++) {
@@ -60,11 +60,17 @@ export function parseMD(txt: string): Documento {
       enDepH = /^##\s+dependencias de hitos\s*$/.test(t) && esSeccionDe(LINEA_DEP_HITO, lineas, num + 1);
       enHist = /^##\s+historial de hitos\s*$/.test(t) && esSeccionDe(LINEA_CAMBIO_HITO, lineas, num + 1);
       enAvisos = /^##\s+avisos\s*$/.test(t) && esSeccionDe(LINEA_AVISO, lineas, num + 1);
-      enOtra = /^##\s/.test(l) && !enAvisos && !enNotas && !enBit && !enEtq && !enImg && !enSub && !enHitos && !enColores && !enDepH && !enHist;
+      enColNeg = /^##\s+colores de negocios\s*$/.test(t);
+      enOtra = /^##\s/.test(l) && !enColNeg && !enAvisos && !enNotas && !enBit && !enEtq && !enImg && !enSub && !enHitos && !enColores && !enDepH && !enHist;
       if (enOtra) extra.push(linea.replace(/\s+$/, ''));
       continue;
     }
     if (enOtra) { extra.push(linea.replace(/\s+$/, '')); continue; }
+    if (enColNeg) {
+      const mn = l.match(/^[-*]\s*(.+?)\s*\|\s*(\w+)\s*$/);
+      if (mn && (COLORES_ETQ as Record<string, string>)[normaliza(mn[2])]) coloresNeg[mn[1]] = normaliza(mn[2]) as ColorEtiqueta;
+      continue;
+    }
     if (enAvisos) {
       const ma = l.match(LINEA_AVISO);
       if (ma) avisos.push({ id: +ma[1], categoria: ma[2], desde: ma[3] || '', hasta: ma[4] || '', autor: ma[5] || 'Sin nombre', fecha: ma[6], hecha: /^hecha$/i.test(ma[7]), texto: (ma[8] || '').trim().replace(/<br\s*\/?>/gi, '\n') });
@@ -165,7 +171,7 @@ export function parseMD(txt: string): Documento {
   let max = Math.max(0, ...acts.map(a => a.id));
   acts.forEach(a => { if (!a.id) a.id = ++max; });
   while (extra.length && !extra[extra.length - 1].trim()) extra.pop();
-  return { actividades: acts, meta, candado, notas, bitacora, extra, coloresEtq, imagenes, hitos, avisos };
+  return { actividades: acts, meta, candado, notas, bitacora, extra, coloresEtq, ...(Object.keys(coloresNeg).length ? { coloresNeg } : {}), imagenes, hitos, avisos };
 }
 
 export function toMD(doc: Documento, version: { num: number; txt: string } = { num: versionDe(doc), txt: VERSION_TXT }): string {
@@ -191,6 +197,10 @@ export function toMD(doc: Documento, version: { num: number; txt: string } = { n
   const todas = todasEtq(actividades), usadas = new Set(todas.map(normaliza));
   const colores = Object.entries(coloresEtq).filter(([k]) => usadas.has(k));
   if (colores.length) md += '\n## Etiquetas\n\n' + colores.map(([k, c]) => `- ${limpia(todas.find(t => normaliza(t) === k) || k)} | ${c}`).join('\n') + '\n';
+  // Aparte y sin subir la versión: las versiones que no lo conocen lo conservan como sección desconocida
+  const negUsados = new Set(actividades.map(a => limpia(a.negocio)));
+  const coloresNeg = Object.entries(doc.coloresNeg || {}).filter(([k]) => negUsados.has(limpia(k)) && limpia(k)).sort(([a], [b]) => a.localeCompare(b, 'es'));
+  if (coloresNeg.length) md += '\n## Colores de negocios\n\n' + coloresNeg.map(([k, c]) => `- ${limpia(k)} | ${c}`).join('\n') + '\n';
   if (extra.length) md += '\n' + extra.join('\n') + '\n';
   if (avisos.length) md += '\n## Avisos\n\n' + [...avisos].sort((a, b) => a.id - b.id)
     .map(a => `- A${a.id} | ${limpia(a.categoria)} | ${a.desde || ''} | ${a.hasta || ''} | ${limpia(a.autor)} | ${a.fecha} | ${a.hecha ? 'hecha' : 'pendiente'} | ${String(a.texto).trim().replace(/\r?\n/g, '<br>')}`).join('\n') + '\n';

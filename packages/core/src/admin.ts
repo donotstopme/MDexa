@@ -22,7 +22,20 @@ export function renombrarNegocio(d: Documento, viejo: string, nuevo: string): { 
   const nombre = unicos(d.actividades.map(a => a.negocio)).find(x => x && x !== viejo && normaliza(x) === normaliza(nu0)) || nu0;
   let n = 0;
   const actividades = d.actividades.map(a => { if ((a.negocio || '') !== viejo) return a; n++; return { ...a, negocio: nombre }; });
-  return { doc: { ...d, actividades, hitos: renombrarNegocioHitos(d.hitos, viejo, nombre) }, n, nombre };
+  // el color viaja con el nombre; si se junta con otro que ya tenía color, se queda el de ese
+  const colores = { ...d.coloresNeg };
+  if (viejo in colores) { if (!(nombre in colores)) colores[nombre] = colores[viejo]; delete colores[viejo]; }
+  return { doc: { ...d, actividades, hitos: renombrarNegocioHitos(d.hitos, viejo, nombre), ...(Object.keys(colores).length ? { coloresNeg: colores } : { coloresNeg: undefined }) }, n, nombre };
+}
+
+/** Color elegido para un negocio (null = sin color: se ve como siempre) */
+export const colorNegocio = (negocio: string, coloresNeg: Documento['coloresNeg']): ColorEtiqueta | null => (negocio && coloresNeg?.[negocio]) || null;
+/** Pone o quita (null) el color de un negocio */
+export function conColorNegocio(d: Documento, negocio: string, color: ColorEtiqueta | null): Documento {
+  if (!negocio) return d;
+  const c = { ...d.coloresNeg };
+  if (color) c[negocio] = color; else delete c[negocio];
+  return { ...d, coloresNeg: Object.keys(c).length ? c : undefined };
 }
 
 /* ============ Administrar etiquetas ============ */
@@ -76,7 +89,7 @@ export function crearSprint(d: Documento, o: OpcionesSprint, usuario: string, ar
   const origen = d.meta.proyecto || archivoOrigen;
   return {
     actividades, meta: { proyecto: o.nombre, inicio: o.inicio, fin: o.fin, version: VERSION_MDEXA, versionTxt: VERSION_TXT }, candado: null,
-    notas: o.notas ? d.notas.filter(n => ids.has(n.act)).map(n => ({ ...n })) : [], extra: [], coloresEtq: { ...d.coloresEtq } as Record<string, ColorEtiqueta>, imagenes: [],
+    notas: o.notas ? d.notas.filter(n => ids.has(n.act)).map(n => ({ ...n })) : [], extra: [], coloresEtq: { ...d.coloresEtq } as Record<string, ColorEtiqueta>, ...(d.coloresNeg ? { coloresNeg: { ...d.coloresNeg } } : {}), imagenes: [],
     hitos: hitosDeSprint(d.hitos, actividades),
     // los avisos del equipo (vacaciones, guardias…) que siguen vigentes pasan al archivo nuevo, si se pide
     avisos: o.avisos === false ? [] : d.avisos.filter(a => estadoAviso(a, ahora.toISOString().slice(0, 10)) === 'vigente').map(a => ({ ...a })),

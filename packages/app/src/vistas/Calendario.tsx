@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  ESTADOS, EST, proyectoDeHito, abrevNeg, claseHito, infoHito, previosDe, textoRecorrido, type Hito, cerrada, diasDelMes, mesMas, moverFin, negocioDe, nomCorto, partesNegocio, vencida, descRepite, type Actividad, type Documento, type Novedades,
+  ESTADOS, EST, colorNegocio, proyectoDeHito, abrevNeg, claseHito, infoHito, previosDe, textoRecorrido, type Hito, cerrada, diasDelMes, mesMas, moverFin, negocioDe, nomCorto, partesNegocio, vencida, descRepite, type Actividad, type Documento, type Novedades,
 } from '@mdexa/core';
 import { Ico } from '../original/iconos';
 import { PriBadge, colorEstado, fmtTxt, regional } from '../original/piezas';
@@ -61,7 +61,7 @@ export function Calendario({ doc, lista: listaTodas, hoy, edicion, novIds, favs,
         onDragStart={e => { e.dataTransfer.setData('text/plain', String(a.id)); e.dataTransfer.effectAllowed = 'move'; setArr(a.id); }} onDragEnd={() => { setArr(null); setSobre(''); }}
         onClick={e => { e.stopPropagation(); if (ed) onEditar(a.id); else onNotas(a.id); }}>
         {nov && <span className={`c-novdot ${nov.tipo}`} title={nov.tipo === 'nueva' ? t('Nueva desde tu última visita') : t('Cambió desde tu última visita')} />}
-        {favs.has(a.id) && <span className="c-fav">★</span>}{colores ? <><i className="pf-pt" /><span className="c-neg">{abrevNeg(partesNegocio(a.negocio).negocio || partesNegocio(a.negocio).proyecto)}</span></> : <span className="c-neg">{abrevNeg(negocioDe(a))}</span>}<PriBadge p={a.prioridad} corto />
+        {favs.has(a.id) && <span className="c-fav">★</span>}{colores ? <><i className="pf-pt" /><span className={`c-neg${colorNegocio(a.negocio, doc.coloresNeg) ? ` neg-pill etq-${colorNegocio(a.negocio, doc.coloresNeg)}` : ''}`}>{abrevNeg(partesNegocio(a.negocio).negocio || partesNegocio(a.negocio).proyecto)}</span></> : <span className={`c-neg${colorNegocio(a.negocio, doc.coloresNeg) ? ` neg-pill etq-${colorNegocio(a.negocio, doc.coloresNeg)}` : ''}`}>{abrevNeg(negocioDe(a))}</span>}<PriBadge p={a.prioridad} corto />
         {a.repite && <span className="c-rep" title={descRepite(a)}><Ico n="repetir" t={10} /></span>}<span className="c-txt">{nomCorto(a)}</span>
         {a.tamano && <span className="c-tam">{a.tamano}</span>}{nN > 0 && <span className="c-notas" title={t('{n} {n|nota|notas}', { n: nN })}><Ico n="nota" t={11} />{nN}</span>}
       </div>

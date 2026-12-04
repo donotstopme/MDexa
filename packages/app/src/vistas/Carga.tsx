@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EST, TAMANOS, calcularCarga, conflictosDeCarga, lunesDe, negocioDe, nivelCarga, nomCorto, partesNegocio, type Actividad, type CeldaCarga, type Documento } from '@mdexa/core';
+import { EST, TAMANOS, calcularCarga, colorNegocio, conflictosDeCarga, lunesDe, negocioDe, nivelCarga, nomCorto, partesNegocio, type Actividad, type CeldaCarga, type Documento } from '@mdexa/core';
 import { Ico } from '../original/iconos';
 import { ChipEstado, fmtCorta } from '../original/piezas';
 import { t, useIdioma } from '../estado/idioma';
@@ -78,7 +78,7 @@ export function Carga({ doc, lista, hoy, onIr, msgVacio }: { doc: Documento; lis
         <div className="cg-det"><h3><Ico n="usuario" t={15} /> {det.quien} · {det.titulo} <span className="m-n">{det.acts.length}</span></h3>
           <ul>{det.acts.map(a => (
             <li key={a.id} onClick={() => onIr(a.id)}><ChipEstado e={EST(a)} /> <b>{nomCorto(a)}</b>{' '}
-              {colores && <NegocioTag negocio={a.negocio} texto={false} />}<span className="nd">{colores ? partesNegocio(a.negocio).negocio : negocioDe(a)}{colores && !partesNegocio(a.negocio).negocio ? '' : ' · '}{a.tamano ? `${a.tamano} (${TAMANOS[a.tamano].h} h)` : t('sin tamaño')} · {fmtCorta(a.inicio) || '—'} → {fmtCorta(a.fin) || '—'}</span></li>))}</ul></div>
+              {colores && <NegocioTag negocio={a.negocio} texto={false} />}<span className="nd">{((cn, txt) => (cn && txt ? <span className={`tag tag-col etq-${cn}`}>{txt}</span> : txt))(colorNegocio(a.negocio, doc.coloresNeg), colores ? partesNegocio(a.negocio).negocio : negocioDe(a))}{colores && !partesNegocio(a.negocio).negocio ? '' : ' · '}{a.tamano ? `${a.tamano} (${TAMANOS[a.tamano].h} h)` : t('sin tamaño')} · {fmtCorta(a.inicio) || '—'} → {fmtCorta(a.fin) || '—'}</span></li>))}</ul></div>
       )}
     </div>
   );

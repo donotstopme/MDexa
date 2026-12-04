@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  ESTADOS, EST, aplicarSoltar, medible, metaGrupo, nomCorto, palabras, pendientesAlMover, valorDeGrupo, type Actividad, type Agrupar, type Bloque, type Documento, type Estado, type Novedades,
+  ESTADOS, EST, aplicarSoltar, colorNegocio, medible, metaGrupo, nomCorto, palabras, pendientesAlMover, valorDeGrupo, type Actividad, type Agrupar, type Bloque, type Documento, type Estado, type Novedades,
 } from '@mdexa/core';
 import { Estrella, Ico } from '../original/iconos';
 import { colorEstado } from '../original/piezas';
@@ -68,8 +68,8 @@ export function Tablero(p: PropsTablero) {
         return (
           <section key={b.g ?? ''} className={`k-carril ${proy ? claseColor(colores, b.info?.valor ?? '') : ''} ${cerrado ? 'cerrado' : ''}`} data-g={b.g ?? ''}>
             {b.g !== null && (
-              <div className={`k-carril-cab ${fav ? 'g-fav' : ''} ${proy ? 'g-proy' : ''} ${cerrado ? 'cerrado' : ''}`} data-g={b.g} onClick={() => p.onGrupo(b.g!)}>
-                <CajaGrupo ids={b.items.map(a => a.id)} sel={p.sel} /><span className="flecha">▾</span>{p.icono(b)}<b>{tituloGrupo(b)}</b>{p.renombrar && !fav && <button className="ico-btn g-ren" title={t('Renombrar este negocio')} aria-label={t('Renombrar negocio')} onClick={e => { e.stopPropagation(); p.renombrar!(b.g!); }}><Ico n="lapiz" t={13} /></button>}
+              <div className={`k-carril-cab ${fav ? 'g-fav' : ''} ${proy ? 'g-proy' : ''}${b.info?.icono === 'tienda' && colorNegocio(b.info.valor, doc.coloresNeg) ? ` neg-grupo etq-${colorNegocio(b.info.valor, doc.coloresNeg)}` : ''} ${cerrado ? 'cerrado' : ''}`} data-g={b.g} onClick={() => p.onGrupo(b.g!)}>
+                <CajaGrupo ids={b.items.map(a => a.id)} sel={p.sel} /><span className="flecha">▾</span>{p.icono(b)}<b>{tituloGrupo(b)}</b>{p.renombrar && !fav && <button className="ico-btn g-ren" title={t('Nombre y color del negocio')} aria-label={t('Administrar negocios')} onClick={e => { e.stopPropagation(); p.renombrar!(b.g!); }}><Ico n="lapiz" t={13} /></button>}
                 <span className="meta">{t('{n} {n|actividad|actividades} · {h} {h|terminada|terminadas}', { n: m.total, h: m.hechas })}{m.venc > 0 && <> · <span className="es-rojo">{t('{n} {n|vencida|vencidas}', { n: m.venc })}</span></>}{proy && med > 0 && <> · {Math.round(m.hechas * 100 / med)}%</>}{fav && t(' · sólo las ves tú')}</span>
               </div>
             )}

@@ -132,6 +132,7 @@ export function fusionar(proyectos: ProyectoEntrada[], previo?: Fusion): Fusion 
     for (const x of d.notas) { const k = idAct.get(x.act); if (k !== undefined) doc.notas.push({ ...x, act: k }); }
     for (const x of d.imagenes) { const k = idAct.get(x.act); if (k !== undefined) doc.imagenes.push({ ...x, act: k }); }
     for (const [k, v] of Object.entries(d.coloresEtq)) if (!(k in doc.coloresEtq)) doc.coloresEtq[k] = v;
+    for (const [k, v] of Object.entries(d.coloresNeg || {})) (doc.coloresNeg ||= {})[pref(k)] = v;
     if (d.meta.inicio && (!doc.meta.inicio || d.meta.inicio < doc.meta.inicio)) doc.meta.inicio = d.meta.inicio;
     if (d.meta.fin && (!doc.meta.fin || d.meta.fin > doc.meta.fin)) doc.meta.fin = d.meta.fin;
   }

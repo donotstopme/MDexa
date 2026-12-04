@@ -110,15 +110,15 @@ export function actividadNueva(doc: Pick<Documento, 'actividades' | 'bitacora' |
 
 /* ============ Deshacer / rehacer ============ */
 
-export interface Instantanea { actividades: Actividad[]; proyecto: string; inicio: string; fin: string; coloresEtq: Documento['coloresEtq']; hitos: Documento['hitos']; avisos: Documento['avisos'] }
+export interface Instantanea { actividades: Actividad[]; proyecto: string; inicio: string; fin: string; coloresEtq: Documento['coloresEtq']; coloresNeg?: Documento['coloresNeg']; hitos: Documento['hitos']; avisos: Documento['avisos'] }
 export interface Historial { pasadas: { s: Instantanea; d: string }[]; futuras: { s: Instantanea; d: string }[]; previa: Instantanea | null }
 export const MAX_DESHACER = 50;
 export const historialVacio = (): Historial => ({ pasadas: [], futuras: [], previa: null });
 
 export const instantanea = (d: Documento): Instantanea =>
-  ({ actividades: d.actividades, proyecto: d.meta.proyecto, inicio: d.meta.inicio, fin: d.meta.fin, coloresEtq: d.coloresEtq, hitos: d.hitos, avisos: d.avisos });
+  ({ actividades: d.actividades, proyecto: d.meta.proyecto, inicio: d.meta.inicio, fin: d.meta.fin, coloresEtq: d.coloresEtq, coloresNeg: d.coloresNeg, hitos: d.hitos, avisos: d.avisos });
 export const aplicarInstantanea = (d: Documento, s: Instantanea): Documento =>
-  ({ ...d, actividades: s.actividades, coloresEtq: s.coloresEtq, hitos: s.hitos, avisos: s.avisos, meta: { ...d.meta, proyecto: s.proyecto, inicio: s.inicio, fin: s.fin } });
+  ({ ...d, actividades: s.actividades, coloresEtq: s.coloresEtq, coloresNeg: s.coloresNeg, hitos: s.hitos, avisos: s.avisos, meta: { ...d.meta, proyecto: s.proyecto, inicio: s.inicio, fin: s.fin } });
 const igual = (a: Instantanea, b: Instantanea) => JSON.stringify(a) === JSON.stringify(b);
 
 export function describirCambio(antes: Instantanea, despues: Instantanea): string {

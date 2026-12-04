@@ -68,6 +68,8 @@ export interface Documento {
   extra: string[];
   /** nombre normalizado de etiqueta → color elegido a mano */
   coloresEtq: Record<string, ColorEtiqueta>;
+  /** nombre del negocio (tal cual) → color elegido; sección `## Colores de negocios` (sin color elegido = sin color) */
+  coloresNeg?: Record<string, ColorEtiqueta>;
   imagenes: Imagen[];
   hitos: Hito[];
   avisos: Aviso[];

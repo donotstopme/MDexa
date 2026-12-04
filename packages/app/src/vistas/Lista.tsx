@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  ESTADOS, EST, PRIORIDADES, alternarOrden, colorEtq, TAMANOS, cerrada, conEstado, medible, metaGrupo, negocioDe, partesNegocio, pendientesAlMover, nomCorto, palabras, vencida,
+  ESTADOS, EST, PRIORIDADES, alternarOrden, colorEtq, colorNegocio, TAMANOS, cerrada, conEstado, medible, metaGrupo, negocioDe, partesNegocio, pendientesAlMover, nomCorto, palabras, vencida,
   type Actividad, type Bloque, type Documento, type Estado, type Novedades, type Orden, type Prioridad, type Tamano, type ClaveOrden, type InfoGrupo,
 } from '@mdexa/core';
 import { Ico, Estrella } from '../original/iconos';
@@ -78,15 +78,15 @@ export function Lista(p: Props) {
     const est = EST(a), color = colorEstado(est), venc = vencida(a), nov = novIds?.[a.id], fav = p.favs.has(a.id);
     const nuevasN = 0;
     return (
-      <tr key={a.id} className={`e-${color}${colores ? ` pf-fila ${proyDe(a.negocio)}` : ''}${nov ? ' con-nov' : ''}${p.sel?.ids.has(a.id) ? ' seleccionada' : ''}`} data-id={a.id}>
+      <tr key={a.id} className={`e-${color}${colores ? ` pf-fila ${proyDe(a.negocio)}` : ''}${colorNegocio(a.negocio, doc.coloresNeg) ? ` neg-fila etq-${colorNegocio(a.negocio, doc.coloresNeg)}` : ''}${nov ? ' con-nov' : ''}${p.sel?.ids.has(a.id) ? ' seleccionada' : ''}`} data-id={a.id}>
         {p.sel && <td className="col-sel" data-t={t('Seleccionar')}><CajaSel id={a.id} sel={p.sel} /></td>}
         <td className="col-fav" data-t={t('Favorita')}><button className={`estrella ${fav ? 'on' : ''}`} title={fav ? t('Quitar de mis favoritas') : t('Marcar como favorita (sólo para ti)')} onClick={() => p.onFav(a.id)}><Estrella /></button></td>
-        {conNegocio && <td>{a.negocio ? <NegocioTag negocio={a.negocio} /> : <Nd />}</td>}
+        {conNegocio && <td>{a.negocio ? <NegocioTag negocio={a.negocio} color={colorNegocio(a.negocio, doc.coloresNeg)} /> : <Nd />}</td>}
         <td className="txt" data-t="Actividad">
           {colores && !conNegocio && !tagNegocio && <EtqProyecto proyecto={partesNegocio(a.negocio).proyecto} />}<Resaltar texto={a.actividad} pals={pals} /> <MarcaNov nov={nov} />
           <BotonNotas a={a} doc={doc} nuevas={nuevasN} onClick={() => p.acc.notas(a.id)} /><BotonImgs a={a} doc={doc} onClick={() => p.acc.imgs(a.id)} />
           {!(a.subtareas?.length) && <BotonSubs a={a} onClick={el => p.acc.subs(a.id, el)} />}
-          {tagNegocio && (colores ? <NegocioTag negocio={a.negocio} clase="tag tag-neg" vacio={t('Sin negocio')} /> : <span className="tag tag-neg">{negocioDe(a)}</span>)}
+          {tagNegocio && (colores ? <NegocioTag negocio={a.negocio} clase="tag tag-neg" vacio={t('Sin negocio')} color={colorNegocio(a.negocio, doc.coloresNeg)} /> : <span className={`tag tag-neg${colorNegocio(a.negocio, doc.coloresNeg) ? ` tag-col etq-${colorNegocio(a.negocio, doc.coloresNeg)}` : ''}`}>{negocioDe(a)}</span>)}
           {!!a.subtareas?.length && <BotonSubs a={a} onClick={el => p.acc.subs(a.id, el)} />}
           <ChipRepite a={a} /><ChipsDeps a={a} doc={doc} onIr={p.acc.ir} /><Etqs a={a} doc={doc} onFiltrar={p.onFiltrarEtq} onEditar={ed ? el => p.acc.etq(a.id, el) : undefined} />
         </td>
@@ -131,12 +131,13 @@ export function Lista(p: Props) {
           {p.bloques.map(b => {
             if (b.g === null) return b.items.map(a => fila(a, conNeg));
             const cerrado = p.colapsados.has(b.g), proy = b.g.startsWith('proyecto:');
+            const colorDeGrupo = (x: Bloque, sb: boolean) => (sb ? colorNegocio(x.items[0]?.negocio ?? '', doc.coloresNeg) : x.info?.icono === 'tienda' ? colorNegocio(x.info.valor, doc.coloresNeg) : null);
             const cab = (x: Bloque, sub: boolean) => {
               const cer = p.colapsados.has(x.g!), mm = metaGrupo(x.items), med = x.items.filter(a => medible(a)).length;
               return (
-                <tr key={'g' + x.g} className={`grupo ${x.g === '__fav' ? 'g-fav' : ''} ${sub ? `g-sub ${claseColor(colores, partesNegocio(x.items[0]?.negocio ?? '').proyecto)}` : proy ? `g-proy ${claseColor(colores, x.info?.valor ?? '')}` : ''} ${cer ? 'cerrado' : ''}`} data-g={x.g!} onClick={() => p.onGrupo(x.g!)}><td colSpan={nCols}>
+                <tr key={'g' + x.g} className={`grupo ${x.g === '__fav' ? 'g-fav' : ''}${colorDeGrupo(x, sub) ? ` neg-grupo etq-${colorDeGrupo(x, sub)}` : ''} ${sub ? `g-sub ${claseColor(colores, partesNegocio(x.items[0]?.negocio ?? '').proyecto)}` : proy ? `g-proy ${claseColor(colores, x.info?.valor ?? '')}` : ''} ${cer ? 'cerrado' : ''}`} data-g={x.g!} onClick={() => p.onGrupo(x.g!)}><td colSpan={nCols}>
                   {p.sel && <CajaGrupo ids={x.items.map(a => a.id)} sel={p.sel} />}<span className="flecha">▾</span>{x.g === '__fav' ? <span className="ico-fav"><Estrella relleno /></span> : x.info && (sub ? <Ico n="tienda" t={14} /> : <IconoGrupo info={x.info} doc={doc} />)}{proy && !sub ? <> <span className="g-nomp">{tituloGrupo(x)}</span></> : tituloGrupo(x)}
-                  {' '}{p.renombrar && x.g !== '__fav' && <button className="ico-btn g-ren" title={t('Renombrar este negocio')} aria-label={t('Renombrar negocio')} onClick={e => { e.stopPropagation(); p.renombrar!(x.g!); }}><Ico n="lapiz" t={13} /></button>}{' '}
+                  {' '}{p.renombrar && x.g !== '__fav' && <button className="ico-btn g-ren" title={t('Nombre y color del negocio')} aria-label={t('Administrar negocios')} onClick={e => { e.stopPropagation(); p.renombrar!(x.g!); }}><Ico n="lapiz" t={13} /></button>}{' '}
                   <span className="meta">{t('{n} {n|actividad|actividades} · {h} {h|terminada|terminadas}', { n: mm.total, h: mm.hechas })}
                     {mm.venc > 0 && <> · <span className="es-rojo">{t('{n} {n|vencida|vencidas}', { n: mm.venc })}</span></>}{!sub && proy && med > 0 && <> · {Math.round(mm.hechas * 100 / med)}%</>}{x.g === '__fav' && t(' · sólo las ves tú')}</span>
                 </td></tr>

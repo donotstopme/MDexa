@@ -447,7 +447,8 @@ export const MANUAL_PLANTILLA_EN = `<div class="manual">
   <h2 id="man-37">Columns and businesses</h2>
   <ul>
     <li><b>Columns:</b> in the list view, the {{ico:columnas:14}} <b>Columns</b> button (icon only, next to the search box) shows or hides Priority, Size, Owner, Start, End, Status and Business. It is just for you and is remembered in your browser.</li>
-    <li><b>Renaming a business:</b> with the file taken, hover over a business header in the list or the board and use {{ico:lapiz:13}}, or go to <b>More → Rename business</b>. It changes the name in all its activities. If you type the name of another business that already exists, they are merged.</li>
+    <li><b>Managing businesses:</b> with the file taken, go to <b>More → Manage businesses</b>, use {{ico:lapiz:13}} in the business panel, or hover over a business header (list, board or timeline) and use {{ico:lapiz:13}}. The window lists every business with its activities and overdue count. Type a <b>new name</b> and press Enter to rename it in all its activities; if another business already has that name you are asked to confirm and they are merged. The <b>color dot</b> picks a color for the business, or <b>∅ No color</b>.</li>
+    <li><b>Business color:</b> with a color, the business stands out in the <b>List</b> (its tag, a stripe on the row and the group header line painted) and in the other views: the <b>Board</b> lanes and cards, the <b>Timeline</b>, the <b>Calendar</b> (the business abbreviation), <b>Workload</b>, the business panel and the business filter. The color is stored in the file (the <code>## Colores de negocios</code> section), so the whole team sees it, it follows the business when renamed and it can be undone with Ctrl+Z.</li>
   </ul>
   <h2 id="man-38">Weekly report</h2>
   <ul>

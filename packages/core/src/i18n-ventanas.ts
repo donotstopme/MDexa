@@ -1,5 +1,17 @@
 /** Traducciones al inglés (ventanas); la clave es el texto en español. Ver i18n.ts */
 export const EN_VENTANAS: Record<string, string> = {
+  "Color del negocio": "Business color",
+  "Administrar negocios": "Manage businesses",
+  "Nombre y color del negocio": "Business name and color",
+  "Nombre del negocio": "Business name",
+  "{n} {n|negocio|negocios}. Los cambios se aplican en todas sus actividades.": "{n} {n|business|businesses}. Changes apply to all their activities.",
+  "Aún no hay negocios.": "There are no businesses yet.",
+  "Toma el archivo para editar los negocios.": "Take the file to edit the businesses.",
+  "Toma el archivo para administrar negocios": "Take the file to manage businesses",
+  "Nombre y color de los negocios": "Name and color of the businesses",
+  "Nombre y color de los negocios de un proyecto": "Name and color of the businesses of a project",
+  "El negocio «{e}» ya existe. ¿Juntar «{v}» con él?": "The business “{e}” already exists. Merge “{v}” into it?",
+  "Sin color": "No color",
   "Eliminar mi nota": "Delete my note",
   "Aún no hay notas en esta actividad.": "There are no notes on this activity yet.",
   "Agregar nota": "Add note",

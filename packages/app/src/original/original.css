@@ -1027,6 +1027,28 @@
   tr.grupo.g-fav td{background:color-mix(in srgb,#f0b400 18%,var(--card))}
   tr.grupo.g-fav .ico-fav{color:#f0b400;vertical-align:-3px;margin-right:4px}
   .tag-neg{display:block;width:max-content;margin-top:3px}
+  /* Negocio con color elegido (--e sale de la clase etq-<color>) */
+  .tag.tag-col{background:color-mix(in srgb,var(--e) 16%,var(--card));color:var(--e);font-weight:600;border:1px solid color-mix(in srgb,var(--e) 45%,transparent)}
+  .neg-color{margin:6px 0 2px;display:flex;flex-direction:column;gap:4px}
+  .etq-adm-fila.neg-resalta{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+  .etq-adm-fila .neg-sin{width:16px;height:16px}
+  .neg-sin{width:16px;height:16px;padding:0;border-radius:99px;border:2px solid var(--card);box-shadow:0 0 0 1px var(--line2);background:var(--card);color:var(--muted);font-size:10px;line-height:1;cursor:pointer}
+  .neg-sin.on{box-shadow:0 0 0 2px var(--text)}
+  /* Encabezado de un negocio con color: la línea del grupo se pinta; las actividades conservan el color de su estado */
+  #tabla tr.grupo.neg-grupo td{background:color-mix(in srgb,var(--e) 22%,var(--card));box-shadow:inset 4px 0 0 var(--e)}
+  .k-carril-cab.neg-grupo{background:color-mix(in srgb,var(--e) 22%,var(--card));box-shadow:inset 4px 0 0 var(--e)}
+  .g-grupo.neg-grupo{background:color-mix(in srgb,var(--e) 22%,var(--card))}
+  .g-grupo.neg-grupo .g-lbl{box-shadow:inset 4px 0 0 var(--e)}
+  .g-grupo.neg-grupo.g-sub .g-lbl{background:color-mix(in srgb,var(--e) 22%,var(--card))}
+  .g-grupo.neg-grupo.g-sub .g-lbl,.g-grupo.neg-grupo.g-proy .g-lbl{border-left:0;box-shadow:inset 4px 0 0 var(--pf),inset 8px 0 0 var(--e)}
+  .g-fila.neg-fila .g-lbl{box-shadow:inset 4px 0 0 var(--e)}
+  .g-fila.neg-fila[class*=" pfc"] .g-lbl{box-shadow:inset 4px 0 0 var(--pf),inset 8px 0 0 var(--e)}
+  .c-chip .c-neg.neg-pill{background:var(--e);color:#fff;border-radius:4px;padding:0 4px}
+  .nav-neg.neg-nav{background:color-mix(in srgb,var(--e) 16%,transparent);box-shadow:inset 4px 0 0 var(--e)}
+  #tabla tr.grupo.neg-grupo[class*=" pfc"] td{box-shadow:inset 4px 0 0 var(--pf),inset 8px 0 0 var(--e)}
+  /* Franjas de la fila, de izquierda a derecha: proyecto (Portafolio), negocio y estado */
+  #tabla tr.neg-fila td:first-child{box-shadow:inset 4px 0 0 var(--e),inset 8px 0 0 var(--fila,transparent)}
+  #tabla tr.neg-fila[class*=" pfc"] td:first-child{box-shadow:inset 4px 0 0 var(--pf),inset 8px 0 0 var(--e),inset 12px 0 0 var(--fila,transparent)}
   .chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600;border:1px solid currentColor;white-space:nowrap}
   .chip.venc{color:var(--danger);background:var(--card)}
   .vacio{color:var(--muted);text-align:center;padding:30px}
@@ -1334,11 +1356,11 @@ header:has(.estado.mio) .sel-h1 button:hover,header:has(.estado.mio) .sel-h1 but
 .pf-pt{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--pf);flex:none}
 .pf-etq{display:inline-flex;align-items:center;gap:5px;max-width:190px;padding:1px 9px 1px 7px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:1.5;background:var(--pf-bg);color:var(--pf-fg);border:1px solid color-mix(in srgb,var(--pf) 45%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;margin-right:4px}
 .pf-etq .pf-pt{width:8px;height:8px}
-tr.grupo.g-proy td{border-left:5px solid var(--pf);background:color-mix(in srgb,var(--pf) 11%,var(--grupo))}
+tr.grupo.g-proy td{box-shadow:inset 4px 0 0 var(--pf);background:color-mix(in srgb,var(--pf) 11%,var(--grupo))}
 tr.grupo.g-proy .g-nomp{color:var(--pf-fg);font-size:15px}
-tr.grupo.g-sub td{position:static;font-weight:600;font-size:13px;padding-left:26px;background:color-mix(in srgb,var(--pf) 5%,var(--card));border-left:5px solid color-mix(in srgb,var(--pf) 40%,transparent)}
+tr.grupo.g-sub td{position:static;font-weight:600;font-size:13px;padding-left:26px;background:color-mix(in srgb,var(--pf) 5%,var(--card));box-shadow:inset 4px 0 0 var(--pf)}
 tr.grupo.g-sub td .meta{font-size:12px}
-#tabla tr.pf-fila td:first-child{box-shadow:inset 4px 0 0 var(--pf)}
+#tabla tr.pf-fila td:first-child{box-shadow:inset 4px 0 0 var(--pf),inset 8px 0 0 var(--fila,transparent)}
 .k-carril-cab.g-proy{border-left:5px solid var(--pf);background:color-mix(in srgb,var(--pf) 11%,var(--grupo))}
 .k-carril-cab.g-proy b{color:var(--pf-fg);font-size:15px}
 .k-tarjeta.pf-t{border-left-color:var(--k);box-shadow:inset 0 3px 0 var(--pf),0 1px 2px rgba(0,0,0,.06)}

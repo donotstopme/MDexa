@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ESTADOS, PRIORIDADES, SIN_ETQ, SIN_HITO, SIN_NEGOCIO, hitosOrdenados, SIN_PRI, SIN_RESP, SIN_TAM, TAMANOS, colorEtq, etqs, negocioDe, todasEtq, unicos, type Agrupar, type Documento } from '@mdexa/core';
+import { ESTADOS, PRIORIDADES, colorNegocio, SIN_ETQ, SIN_HITO, SIN_NEGOCIO, hitosOrdenados, SIN_PRI, SIN_RESP, SIN_TAM, TAMANOS, colorEtq, etqs, negocioDe, todasEtq, unicos, type Agrupar, type Documento } from '@mdexa/core';
 import { Ico } from '../original/iconos';
 import { COLS_OPC, VISTAS, type UI, type Vista } from '../estado/ui';
 import { Msel } from './Msel';
@@ -87,7 +87,7 @@ export function BarraFiltros({ doc, ui, personas, persona, editando, nBacklog, o
         </div>
       </div>
       {!resumen?.activo && <div className="f-sec">
-        <Msel etiqueta={sinT} todos="Todos los negocios" varios="negocios" sel={f.neg} onChange={neg => ui.setFiltros({ neg })} opciones={acts.some(a => !a.negocio) ? [...negs, SIN_NEGOCIO] : negs} />
+        <Msel etiqueta={sinT} todos="Todos los negocios" varios="negocios" sel={f.neg} onChange={neg => ui.setFiltros({ neg })} opciones={[...negs.map(n => (colorNegocio(n, doc.coloresNeg) ? { v: n, cls: `etq-punto etq-${colorNegocio(n, doc.coloresNeg)}` } : n)), ...(acts.some(a => !a.negocio) ? [SIN_NEGOCIO] : [])]} />
         {!enM && <Msel etiqueta={sinT} todos="Todos los responsables" varios="responsables" sel={f.resp} onChange={r => ui.setFiltros({ resp: r })} opciones={acts.some(a => !a.responsable) ? [...resp, SIN_RESP] : resp} />}
         <Msel etiqueta={fijoT} todos="Todos los estados" varios="estados" sel={f.est} onChange={est => ui.setFiltros({ est })}
           opciones={[...ESTADOS.map(e => ({ v: e, c: ({ Backlog: 'gris', Planeado: 'azul', 'En progreso': 'amar', Terminado: 'verde', Cancelado: 'rojo' } as Record<string, string>)[e] })),

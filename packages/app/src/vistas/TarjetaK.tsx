@@ -1,4 +1,4 @@
-import { EST, cerrada, nomCorto, negocioDe, partesNegocio, vencida, type Actividad, type Documento, type Estado, type Novedades } from '@mdexa/core';
+import { EST, cerrada, colorNegocio, nomCorto, negocioDe, partesNegocio, vencida, type Actividad, type Documento, type Estado, type Novedades } from '@mdexa/core';
 import { Estrella, Ico } from '../original/iconos';
 import { BotonImgs, BotonNotas, BotonSubs, ChipEstado, ChipRepite, ChipsDeps, Etqs, MarcaNov, PriBadge, Resaltar, TamBadge, colorEstado, fmtCorta } from '../original/piezas';
 import { CAMPOS_NOV } from '@mdexa/core';
@@ -31,7 +31,7 @@ export function TarjetaK({ a, doc, tagNeg = false, mostrarEstado = false, rapida
         {!a.subtareas?.length && <BotonSubs a={a} onClick={el => acc.subs(a.id, el)} />}
         <button className={`estrella ${fav ? 'on' : ''}`} title={fav ? t('Quitar de mis favoritas') : t('Marcar como favorita (sólo para ti)')} draggable={false} onClick={onFav}><Estrella /></button>
       </div>
-      {(tagNeg || mostrarEstado || colores) && <div className="k-inf">{colores ? <NegocioTag negocio={a.negocio} texto={tagNeg} /> : tagNeg && <span className="tag">{negocioDe(a)}</span>}{mostrarEstado && <ChipEstado e={est} />}</div>}
+      {(tagNeg || mostrarEstado || colores) && <div className="k-inf">{colores ? <NegocioTag negocio={a.negocio} texto={tagNeg} color={colorNegocio(a.negocio, doc.coloresNeg)} /> : tagNeg && <span className={`tag${colorNegocio(a.negocio, doc.coloresNeg) ? ` tag-col etq-${colorNegocio(a.negocio, doc.coloresNeg)}` : ''}`}>{negocioDe(a)}</span>}{mostrarEstado && <ChipEstado e={est} />}</div>}
       {(a.etiquetas.length > 0 || a.depende.length > 0 || !!a.subtareas?.length || !!a.repite) && (
         <div className="k-etqs">{!!a.subtareas?.length && <BotonSubs a={a} onClick={el => acc.subs(a.id, el)} />}<ChipRepite a={a} /><ChipsDeps a={a} doc={doc} onIr={acc.ir} /><Etqs a={a} doc={doc} /></div>
       )}

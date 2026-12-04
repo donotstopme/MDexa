@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { datosAvance, analizarMeta, armarBloques, filtrar, filtrosVacios, parseMD, statsNegocios, type Agrupar } from '@mdexa/core';
+import { conColorNegocio, datosAvance, analizarMeta, armarBloques, filtrar, filtrosVacios, parseMD, statsNegocios, type Agrupar } from '@mdexa/core';
 import { Lista } from '../src/vistas/Lista';
 import { Banner } from '../src/componentes/Banner';
 import { PanelNegocios } from '../src/componentes/PanelNegocios';
@@ -24,6 +24,13 @@ describe('Lista (diseño original)', () => {
   // «vencidas» depende del día: se fija para que la prueba no cambie con el calendario
   beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(HOY + 'T12:00:00')); });
   afterAll(() => { vi.useRealTimers(); });
+  it('un negocio con color se distingue: la línea del grupo pintada, tag y punto; las filas conservan el color del estado; sin color todo queda igual', () => {
+    expect(lista(demo)).not.toContain('neg-grupo'); expect(lista(demo)).not.toContain('tag-col');
+    const c = conColorNegocio(demo, 'Desarrollo', 'rojo');
+    const sinGrupo = lista(c, '' as Agrupar);
+    expect(sinGrupo).toContain('tag-col etq-rojo'); expect(sinGrupo).toContain('neg-fila etq-rojo');
+    expect(lista(c)).toContain('neg-grupo etq-rojo'); expect(lista(c)).not.toContain('g-punto-est etq-rojo');
+  });
   it('agrupa por negocio con encabezados y resumen del grupo', () => {
     const h = lista(demo).replaceAll('<!-- -->', '');
     expect(h).toContain('class="grupo');

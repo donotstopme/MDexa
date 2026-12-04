@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import { PALETA_PROYECTOS, colorProyecto, partesNegocio, type Actividad } from '@mdexa/core';
+import { PALETA_PROYECTOS, colorProyecto, partesNegocio, type Actividad, type ColorEtiqueta } from '@mdexa/core';
 import { t } from './idioma';
 
 /** Colores de los proyectos del Portafolio abierto (nombre → índice de la paleta); null fuera del Portafolio: ahí nada cambia */
@@ -25,11 +25,11 @@ export function EtqProyecto({ proyecto, corta = false }: { proyecto: string; cor
 }
 
 /** El negocio de una actividad para mostrarlo: en el Portafolio, la etiqueta del proyecto y el negocio sin «Proyecto ›»; fuera, el negocio tal cual (`vacio`: lo que se muestra si no hay negocio propio) */
-export function NegocioTag({ negocio, clase = 'tag', etiqueta = true, texto = true, vacio }: { negocio: string; clase?: string; etiqueta?: boolean; /** Mostrar también el negocio propio (false: sólo la etiqueta del proyecto) */ texto?: boolean; vacio?: string }) {
-  const c = useProyectos();
-  if (!c) return negocio && texto ? <span className={clase}>{negocio}</span> : null;
+export function NegocioTag({ negocio, clase = 'tag', etiqueta = true, texto = true, vacio, color }: { negocio: string; /** Color elegido para el negocio (`colorNegocio`); sin él, el tag se ve como siempre */ color?: ColorEtiqueta | null; clase?: string; etiqueta?: boolean; /** Mostrar también el negocio propio (false: sólo la etiqueta del proyecto) */ texto?: boolean; vacio?: string }) {
+  const c = useProyectos(), cl = color ? `${clase} tag-col etq-${color}` : clase;
+  if (!c) return negocio && texto ? <span className={cl}>{negocio}</span> : null;
   const p = partesNegocio(negocio);
-  return <>{etiqueta && <EtqProyecto proyecto={p.proyecto} />}{texto && (p.negocio || vacio) && <span className={clase}>{p.negocio || vacio}</span>}</>;
+  return <>{etiqueta && <EtqProyecto proyecto={p.proyecto} />}{texto && (p.negocio || vacio) && <span className={cl}>{p.negocio || vacio}</span>}</>;
 }
 
 /** Texto del negocio sin repetir el proyecto cuando éste ya se ve en una etiqueta (para títulos y descripciones) */

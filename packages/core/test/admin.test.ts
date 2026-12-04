@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  borrarEtiqueta, crearSprint, documentoNuevo, fechasSprintSugeridas, infoRenombrarNegocio, nombreSprintSugerido, parseMD, renombrarEtiqueta, renombrarNegocio, seleccionSprint, toMD,
+  aplicarInstantanea, borrarEtiqueta, colorNegocio, conColorNegocio, crearSprint, instantanea, documentoNuevo, fechasSprintSugeridas, infoRenombrarNegocio, nombreSprintSugerido, parseMD, renombrarEtiqueta, renombrarNegocio, seleccionSprint, toMD,
 } from '../src';
 
 const doc = parseMD(readFileSync(new URL('./fixtures/demo.md', import.meta.url), 'utf8'));
@@ -22,6 +22,31 @@ describe('renombrar negocio', () => {
     expect(renombrarNegocio(doc, '', 'General').n).toBe(0);                  // el ejemplo no tiene actividades sin negocio
     expect(renombrarNegocio(doc, 'Calidad', 'Calidad').doc).toBe(doc);
     expect(renombrarNegocio(doc, 'Calidad', 'A|B').nombre).toBe('A/B');
+  });
+});
+
+describe('color de negocio', () => {
+  it('se guarda en el .md (sección aparte, sin subir la versión) y se lee de vuelta', () => {
+    const d = conColorNegocio(doc, 'Calidad', 'rojo');
+    expect(colorNegocio('Calidad', d.coloresNeg)).toBe('rojo'); expect(colorNegocio('Producto', d.coloresNeg)).toBeNull();
+    const md = toMD(d); expect(md).toContain('## Colores de negocios\n\n- Calidad | rojo');
+    const d2 = parseMD(md); expect(d2.coloresNeg).toEqual({ Calidad: 'rojo' }); expect(d2.extra.join('\n')).not.toContain('Colores de negocios');
+    expect(toMD(d2)).toBe(md);
+  });
+  it('sin colores no aparece la sección; quitar el color la borra; un negocio sin actividades no la deja sucia', () => {
+    expect(toMD(doc)).not.toContain('Colores de negocios');
+    expect(toMD(conColorNegocio(conColorNegocio(doc, 'Calidad', 'rojo'), 'Calidad', null))).not.toContain('Colores de negocios');
+    expect(toMD(conColorNegocio(doc, 'Fantasma', 'rojo'))).not.toContain('Colores de negocios');
+  });
+  it('renombrar lleva el color; al juntar con otro negocio con color se queda el de ese', () => {
+    const d = conColorNegocio(doc, 'Calidad', 'rojo');
+    expect(renombrarNegocio(d, 'Calidad', 'Aseguramiento').doc.coloresNeg).toEqual({ Aseguramiento: 'rojo' });
+    const dos = conColorNegocio(d, 'Producto', 'azul');
+    expect(renombrarNegocio(dos, 'Calidad', 'producto').doc.coloresNeg).toEqual({ Producto: 'azul' });
+  });
+  it('deshacer: el color va en la instantánea', () => {
+    const d = conColorNegocio(doc, 'Calidad', 'rojo');
+    expect(aplicarInstantanea(doc, instantanea(d)).coloresNeg).toEqual({ Calidad: 'rojo' });
   });
 });
 

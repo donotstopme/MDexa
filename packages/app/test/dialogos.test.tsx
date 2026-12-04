@@ -127,14 +127,16 @@ describe('CSV y selección múltiple', () => {
 });
 
 import { DialogoEtiquetasAdmin } from '../src/componentes/DialogoEtiquetasAdmin';
-import { DialogoRenombrar } from '../src/componentes/DialogoRenombrar';
+import { DialogoNegocios } from '../src/componentes/DialogoNegocios';
 import { DialogoSprint } from '../src/componentes/DialogoSprint';
 
 describe('Renombrar negocio, administrar etiquetas y nuevo sprint', () => {
   const nada = () => {};
-  it('renombrar: lista de negocios, el elegido y el aviso de a cuántas actividades afecta', () => {
-    const h = sin(renderToStaticMarkup(<DialogoRenombrar doc={doc} inicial="Calidad" onRenombrar={nada} onCerrar={nada} />));
-    expect(h).toContain('Renombrar negocio'); expect(h).toContain('<option value="Calidad"'); expect(h).toContain('Es el mismo nombre.'); expect(h).toContain('Se puede deshacer con Ctrl+Z');
+  it('negocios: cada uno con color, nombre editable y conteo; el elegido se resalta; sólo lectura si no se edita', () => {
+    const h = (ed: boolean) => sin(renderToStaticMarkup(<DialogoNegocios doc={doc} editando={ed} inicial="Calidad" onRenombrar={nada} onColor={nada} onCerrar={nada} />));
+    expect(h(true)).toContain('Administrar negocios'); expect(h(true)).toContain('value="Calidad"'); expect(h(true)).toContain('neg-resalta'); expect(h(true)).toContain('Cambiar color');
+    expect(h(true)).toContain('Se puede deshacer con Ctrl+Z'); expect(h(true)).not.toContain('disabled=""');
+    expect(h(false)).toContain('disabled=""'); expect(h(false)).toContain('Toma el archivo para editar los negocios.');
   });
   it('etiquetas: cada una con su color, nombre editable, conteo y borrar; sólo lectura si no se edita', () => {
     const h = (ed: boolean) => sin(renderToStaticMarkup(<DialogoEtiquetasAdmin doc={doc} editando={ed} onRenombrar={nada} onColor={nada} onBorrar={nada} onCerrar={nada} />));
