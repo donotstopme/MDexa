@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cargarRegistro, fechasModificacion, guardarRegistro, leerOrigen, leerRef, escribirRef, listarMd, publico, registrar, rutaDeRef, escrituraAtomica, guardarDato, leerDato, leerMarca, nombreSeguro, rutaImagenSegura, pareceArchivoMDexa, rutaImagenDeRef, guardarImagenRef, leerImagenRef, borrarImagenRef, MAX_IMAGEN, pistasDe, pistaValida, nombreCoincide, pedidoReconexion, nombreMdNuevo, rutaNuevaEnCarpeta, crearNuevo, ArchivoExistente } from '../src/archivos';
+import { cargarRegistro, fechasModificacion, guardarRegistro, leerOrigen, leerRef, escribirRef, listarMd, publico, registrar, rutaDeRef, escrituraAtomica, guardarDato, leerDato, leerMarca, nombreSeguro, rutaImagenSegura, pareceArchivoMDexa, rutaImagenDeRef, guardarImagenRef, leerImagenRef, borrarImagenRef, MAX_IMAGEN, pistasDe, pistaValida, nombreCoincide, pedidoReconexion, nombreMdNuevo, rutaNuevaEnCarpeta, crearNuevo, ArchivoExistente, segmentosRelativos, resolverDentro, rutaRelativaDe, listarDefiniciones, leerDefinicionArchivo, fechaDefinicion, escribirDefinicionArchivo, puedeEscribirCarpeta, nombreDefinicionValido, huellaDe, SUFIJO_DEFINICION } from '../src/archivos';
 import { symlinkSync, lstatSync } from 'node:fs';
 
 let dir = '';
@@ -290,5 +290,105 @@ describe('compartir un portafolio y crear proyectos (Portafolio)', () => {
     expect(rutaNuevaEnCarpeta(r, 'c1', '')).toBeNull();
     const peligro = rutaNuevaEnCarpeta(r, 'c1', '../../fuera');
     expect(path.relative(path.join(dir, 'equipo'), peligro!).startsWith('..')).toBe(false);
+  });
+});
+
+describe('portafolio compartido: rutas relativas seguras', () => {
+  it('segmentosRelativos acepta relativas simples y rechaza absolutas, `..`, `\\`, `:`, vacíos y control', () => {
+    expect(segmentosRelativos('.')).toEqual([]);
+    expect(segmentosRelativos('Ventas/alfa.md')).toEqual(['Ventas', 'alfa.md']);
+    for (const mala of ['', '/etc/passwd', '../x', 'a/../b', 'a/./b', 'a//b', 'a/', 'C:/x', 'C:\\x', 'a\\b', 'a/\0b', ' a', 'a/ b', 'a/b\n', 1, null, undefined, 'a/'.repeat(13) + 'b', 'x'.repeat(2000)]) expect(segmentosRelativos(mala as never)).toBeNull();
+  });
+
+  it('resolverDentro devuelve la ruta sólo si existe, es del tipo pedido y no sale de la carpeta', async () => {
+    mkdirSync(path.join(dir, 'Equipo', 'Ops'), { recursive: true });
+    writeFileSync(path.join(dir, 'Equipo', 'Ops', 'a.md'), 'x'); writeFileSync(path.join(dir, 'Equipo', 'nota.txt'), 'x');
+    const base = path.join(dir, 'Equipo');
+    expect(await resolverDentro(base, 'archivo', 'Ops/a.md')).toBe(path.join(base, 'Ops', 'a.md'));
+    expect(await resolverDentro(base, 'carpeta', 'Ops')).toBe(path.join(base, 'Ops'));
+    expect(await resolverDentro(base, 'carpeta', '.')).toBe(base);
+    expect(await resolverDentro(base, 'archivo', 'Ops')).toBeNull();          // es carpeta
+    expect(await resolverDentro(base, 'carpeta', 'Ops/a.md')).toBeNull();      // es archivo
+    expect(await resolverDentro(base, 'archivo', 'nota.txt')).toBeNull();      // no es .md
+    expect(await resolverDentro(base, 'archivo', 'Ops/no-existe.md')).toBeNull();
+    expect(await resolverDentro(base, 'archivo', '../Equipo/Ops/a.md')).toBeNull();
+    expect(await resolverDentro(base, 'archivo', path.join(base, 'Ops', 'a.md'))).toBeNull();   // absoluta
+  });
+
+  it('un enlace simbólico que escapa de la carpeta compartida se rechaza; uno que se queda dentro, no', async () => {
+    mkdirSync(path.join(dir, 'Equipo', 'Real'), { recursive: true }); mkdirSync(path.join(dir, 'Secreto'), { recursive: true });
+    writeFileSync(path.join(dir, 'Secreto', 's.md'), 'x'); writeFileSync(path.join(dir, 'Equipo', 'Real', 'r.md'), 'x');
+    try {
+      symlinkSync(path.join(dir, 'Secreto'), path.join(dir, 'Equipo', 'Fuga'), 'dir');
+      symlinkSync(path.join(dir, 'Secreto', 's.md'), path.join(dir, 'Equipo', 'fuga.md'));
+      symlinkSync(path.join(dir, 'Equipo', 'Real'), path.join(dir, 'Equipo', 'Alias'), 'dir');
+    } catch { return; }   // sin permiso para enlaces (Windows sin modo desarrollador): no se puede probar aquí
+    const base = path.join(dir, 'Equipo');
+    expect(await resolverDentro(base, 'carpeta', 'Fuga')).toBeNull();
+    expect(await resolverDentro(base, 'archivo', 'Fuga/s.md')).toBeNull();
+    expect(await resolverDentro(base, 'archivo', 'fuga.md')).toBeNull();
+    expect(await resolverDentro(base, 'archivo', 'Alias/r.md')).toBe(path.join(base, 'Alias', 'r.md'));
+  });
+
+  it('rutaRelativaDe: relativa con `/`, `.` para la propia carpeta y null si queda fuera', async () => {
+    mkdirSync(path.join(dir, 'Equipo', 'Ops'), { recursive: true }); mkdirSync(path.join(dir, 'Otro'), { recursive: true });
+    writeFileSync(path.join(dir, 'Equipo', 'Ops', 'a.md'), 'x'); writeFileSync(path.join(dir, 'Otro', 'b.md'), 'x');
+    const base = path.join(dir, 'Equipo');
+    expect(await rutaRelativaDe(base, path.join(base, 'Ops', 'a.md'))).toBe('Ops/a.md');
+    expect(await rutaRelativaDe(base, base)).toBe('.');
+    expect(await rutaRelativaDe(base, path.join(dir, 'Otro', 'b.md'))).toBeNull();
+    expect(await rutaRelativaDe(base, path.join(dir, 'Equipo-hermana'))).toBeNull();   // no existe
+  });
+});
+
+describe('portafolio compartido: definición', () => {
+  const nombre = 'Proyectos' + SUFIJO_DEFINICION;
+  it('nombreDefinicionValido sólo acepta nombres simples con el sufijo', () => {
+    expect(nombreDefinicionValido(nombre)).toBe(true);
+    for (const n of ['x.json', '../' + nombre, 'a/' + nombre, 'a\\' + nombre, SUFIJO_DEFINICION, '.' + nombre, 'a:' + nombre, 7]) expect(nombreDefinicionValido(n)).toBe(false);
+  });
+
+  it('crear no pisa; reemplazar exige la huella vigente; no deja temporales', async () => {
+    const r1 = await escribirDefinicionArchivo(dir, nombre, 'uno', null);
+    expect(r1).toMatchObject({ ok: true, hash: huellaDe('uno') });
+    expect(await escribirDefinicionArchivo(dir, nombre, 'otro', null)).toMatchObject({ ok: false, motivo: 'existe' });
+    expect(readFileSync(path.join(dir, nombre), 'utf8')).toBe('uno');
+    expect(await escribirDefinicionArchivo(dir, nombre, 'dos', huellaDe('viejo'))).toMatchObject({ ok: false, motivo: 'cambio' });
+    expect(readFileSync(path.join(dir, nombre), 'utf8')).toBe('uno');
+    expect(await escribirDefinicionArchivo(dir, nombre, 'dos', huellaDe('uno'))).toMatchObject({ ok: true });
+    expect(readFileSync(path.join(dir, nombre), 'utf8')).toBe('dos');
+    expect(readdirSync(dir)).toEqual([nombre]);
+  });
+
+  it('dos escrituras con la misma huella: sólo una gana', async () => {
+    await escribirDefinicionArchivo(dir, nombre, 'base', null);
+    const h = huellaDe('base');
+    const [a, b] = [await escribirDefinicionArchivo(dir, nombre, 'A', h), await escribirDefinicionArchivo(dir, nombre, 'B', h)];
+    expect(a.ok).toBe(true); expect(b).toMatchObject({ ok: false, motivo: 'cambio' });
+    expect(readFileSync(path.join(dir, nombre), 'utf8')).toBe('A');
+  });
+
+  it('rechaza nombres con carpetas, textos que no son cadena y definiciones gigantes; no sigue enlaces simbólicos', async () => {
+    expect(await escribirDefinicionArchivo(dir, '../' + nombre, 'x', null)).toMatchObject({ ok: false, motivo: 'error' });
+    expect(await escribirDefinicionArchivo(dir, nombre, 5, null)).toMatchObject({ ok: false, motivo: 'error' });
+    expect(await escribirDefinicionArchivo(dir, nombre, 'x'.repeat(2 * 1024 * 1024), null)).toMatchObject({ ok: false, motivo: 'error' });
+    writeFileSync(path.join(dir, 'real.txt'), 'real');
+    try { symlinkSync(path.join(dir, 'real.txt'), path.join(dir, nombre)); } catch { return; }
+    expect(await escribirDefinicionArchivo(dir, nombre, 'x', huellaDe('real'))).toMatchObject({ ok: false, motivo: 'error' });
+    expect(readFileSync(path.join(dir, 'real.txt'), 'utf8')).toBe('real');
+  });
+
+  it('leer, sondear y listar: sólo definiciones, nunca los .md de los proyectos', async () => {
+    writeFileSync(path.join(dir, 'p.md'), '# x'); writeFileSync(path.join(dir, 'nota.json'), '{}');
+    await escribirDefinicionArchivo(dir, nombre, 'hola', null);
+    expect(await listarDefiniciones(dir)).toEqual([nombre]);
+    expect(await leerDefinicionArchivo(dir, nombre)).toMatchObject({ estado: 'ok', texto: 'hola', hash: huellaDe('hola') });
+    expect(await leerDefinicionArchivo(dir, 'Otro' + SUFIJO_DEFINICION)).toEqual({ estado: 'falta' });
+    expect(await leerDefinicionArchivo(dir, '../x' + SUFIJO_DEFINICION)).toEqual({ estado: 'falta' });
+    expect(typeof (await fechaDefinicion(dir, nombre))).toBe('number');
+    expect(await fechaDefinicion(dir, 'Otro' + SUFIJO_DEFINICION)).toBeNull();
+    expect(await listarDefiniciones(path.join(dir, 'no-existe'))).toEqual([]);
+    expect(await puedeEscribirCarpeta(dir)).toBe(true);
+    expect(await puedeEscribirCarpeta(path.join(dir, 'no-existe'))).toBe(false);
   });
 });

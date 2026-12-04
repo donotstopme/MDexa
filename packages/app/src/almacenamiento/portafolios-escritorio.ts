@@ -1,6 +1,6 @@
 import { tr, type ApiEscritorio } from '@mdexa/core';
 import type { Local } from './local';
-import { CLAVE_PORTAFOLIOS, type AlmacenPortafolios, type Portafolio } from './portafolios';
+import { CLAVE_PORTAFOLIOS, type AlmacenCompartido, type AlmacenPortafolios, type Portafolio } from './portafolios';
 import { esArchivoMDexa } from './portafolios-validar';
 
 /** Mensaje limpio de un error de IPC ("Error invoking remote method 'x': Error: texto") */
@@ -10,7 +10,20 @@ const mensajeDe = (e: unknown) => (e instanceof Error ? e.message : String(e)).r
 export function crearPortafoliosEscritorio(api: ApiEscritorio, local: Local): AlmacenPortafolios {
   const urls = new Map<string, string | null>();
   const liberar = (ref?: string) => { for (const [k, u] of urls) if (!ref || k.startsWith(ref + '\0')) { if (u) URL.revokeObjectURL(u); urls.delete(k); } };
+  const cs = api.portafolio.compartido;
+  const compartido: AlmacenCompartido | undefined = cs ? {
+    async elegirCarpeta() { try { return await cs.elegirCarpeta(); } catch { return null; } },
+    async definiciones(dir) { try { return await cs.definiciones(dir); } catch { return []; } },
+    async leerDefinicion(dir, archivo) { try { return await cs.leer(dir, archivo); } catch { return { estado: 'falta' }; } },
+    async sondear(dir, archivo) { try { return await cs.sondear(dir, archivo); } catch { return null; } },
+    async resolver(dir, tipo, ruta) { try { return await cs.resolver(dir, tipo, ruta); } catch { return null; } },
+    async rutaRelativa(dir, origen) { try { return await cs.rutaRelativa(dir, origen); } catch { return null; } },
+    async escribirDefinicion(dir, archivo, texto, esperado) { try { return await cs.escribir(dir, archivo, texto, esperado); } catch (e) { return { ok: false, motivo: 'error', aviso: mensajeDe(e) }; } },
+    async puedeEscribir(dir) { try { return await cs.puedeEscribir(dir); } catch { return false; } },
+    async pedirPermiso(dir) { try { await cs.definiciones(dir); return true; } catch { return false; } },
+  } : undefined;
   return {
+    ...(compartido ? { compartido } : {}),
     imagenes: {
       disponible: () => !!api.portafolio?.imagen,
       acceso: async () => true,

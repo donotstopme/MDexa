@@ -1,6 +1,6 @@
 import type { Local } from './local';
-import { esRutaImagen, tr } from '@mdexa/core';
-import { CLAVE_PORTAFOLIOS, type AlmacenPortafolios, type ImagenesPortafolio, type EstadoOrigen, type Origen, type Portafolio, type ProyectoLeido } from './portafolios';
+import { SUFIJO_DEFINICION, esRutaImagen, huellaTexto, rutaRelativaValida, tr, unirRuta } from '@mdexa/core';
+import { CLAVE_PORTAFOLIOS, type AlmacenCompartido, type AlmacenPortafolios, type ImagenesPortafolio, type EstadoOrigen, type Origen, type Portafolio, type ProyectoLeido } from './portafolios';
 import { esArchivoMDexa } from './portafolios-validar';
 
 // Tipado mínimo de la File System Access API
@@ -20,7 +20,7 @@ export type HDir = {
   isSameEntry?(o: unknown): Promise<boolean>;
   queryPermission?(o: Modo): Promise<string>; requestPermission?(o: Modo): Promise<string>;
 };
-type Entrada = { tipo: 'archivo' | 'carpeta'; nombre: string; handle: HFile | HDir };
+type Entrada = { tipo: 'archivo' | 'carpeta'; nombre: string; handle: HFile | HDir; /** Id de la carpeta compartida de la que se derivó (su permiso cubre lo que contiene) */ padre?: string };
 type Registro = Record<string, Entrada>;
 type VentanaFS = { showOpenFilePicker?: (o: unknown) => Promise<HFile[]>; showDirectoryPicker?: (o: unknown) => Promise<HDir>; showSaveFilePicker?: (o: unknown) => Promise<HFile> };
 /** Carpeta de imágenes recordada por archivo: misma clave y forma que la vista de un solo proyecto (`carpetas` en IndexedDB) */
@@ -40,14 +40,20 @@ async function permiso(h: HFile | HDir, pedir: boolean, mode: Modo['mode'] = 're
   } catch { return false; }
 }
 
+/** Permiso de un origen: si viene de una carpeta compartida, el de ESA carpeta (un solo diálogo para todo lo que contiene) o el propio */
+async function permisoE(local: Local, e: Entrada, pedir: boolean, mode: Modo['mode'] = 'read'): Promise<boolean> {
+  if (e.padre) { const p = (await registro(local))[e.padre]; if (p && (await permiso(p.handle, pedir, mode))) return true; }
+  return permiso(e.handle, pedir, mode);
+}
+
 /** Handle del archivo de un ref (id, o id/nombre si es carpeta); pide permiso si `pedir`. null si no se puede. */
 export async function manejadorDeRef(local: Local, ref: string, pedir = false): Promise<HFile | null> {
   const i = ref.indexOf('/'), id = i < 0 ? ref : ref.slice(0, i), e = (await registro(local))[id];
   if (!e) return null;
   try {
-    if (e.tipo === 'archivo') return i < 0 && (await permiso(e.handle, pedir)) ? (e.handle as HFile) : null;
+    if (e.tipo === 'archivo') return i < 0 && (await permisoE(local, e, pedir)) ? (e.handle as HFile) : null;
     const n = ref.slice(i + 1);
-    if (i < 0 || !n || /[\\/]/.test(n) || !esMd(n) || !(await permiso(e.handle, pedir))) return null;
+    if (i < 0 || !n || /[\\/]/.test(n) || !esMd(n) || !(await permisoE(local, e, pedir))) return null;
     return await (e.handle as HDir).getFileHandle(n);
   } catch { return null; }
 }
@@ -68,12 +74,12 @@ async function manejadorEscritura(local: Local, ref: string, pedir: boolean): Pr
   } else {
     const n = ref.slice(i + 1);
     if (i < 0 || !n || /[\\/]/.test(n) || !esMd(n)) throw new Error('Proyecto no válido');
-    if (!(await permiso(e.handle, pedir))) throw errorPermiso();
+    if (!(await permisoE(local, e, pedir))) throw errorPermiso();
     try { h = await (e.handle as HDir).getFileHandle(n); }   // sin { create }: nunca crea archivos
     catch (er) { throw (er as { name?: string })?.name === 'NotAllowedError' ? errorPermiso() : new Error('El archivo del proyecto ya no existe'); }
   }
   if (!h.createWritable) throw new Error('Este navegador no permite escribir el archivo');
-  if (!(await permiso(h, pedir, 'readwrite'))) throw errorPermiso();
+  if (!(await permisoE(local, e, pedir, 'readwrite')) && !(await permiso(h, pedir, 'readwrite'))) throw errorPermiso();
   return h;
 }
 
@@ -142,14 +148,100 @@ function imagenesWeb(local: Local, w: () => VentanaFS): ImagenesPortafolio {
   };
 }
 
+/** Portafolio compartido (web): UNA carpeta con permiso; los orígenes son rutas relativas que se resuelven con sus handles, que heredan ese permiso */
+function compartidoWeb(local: Local, w: () => VentanaFS, alta: (t: 'archivo' | 'carpeta', h: HFile | HDir, padre?: string) => Promise<Origen>): AlmacenCompartido {
+  const carpeta = async (id: string): Promise<(Entrada & { handle: HDir }) | null> => { const e = (await registro(local))[id]; return e && e.tipo === 'carpeta' ? (e as Entrada & { handle: HDir }) : null; };
+  const esDef = (n: string) => n.toLowerCase().endsWith(SUFIJO_DEFINICION) && !/[\\/]/.test(n) && n.length <= 255;
+  const lista = async (d: HDir) => { const r: string[] = []; try { for await (const h of d.values()) if (h.kind === 'file' && esDef(h.name)) r.push(h.name); } catch { /* sin lista */ } return r.sort((a, b) => a.localeCompare(b)); };
+  const archivoDef = async (d: HDir, n: string, crear = false): Promise<HFile | null> => { try { return await d.getFileHandle(n, crear ? { create: true } : undefined); } catch { return null; } };
+  return {
+    async elegirCarpeta() {
+      const v = w();
+      if (!v.showDirectoryPicker) return null;
+      try {
+        const d = await v.showDirectoryPicker({ id: 'mdexa-compartido', mode: 'readwrite' });
+        const o = await alta('carpeta', d);
+        return { dir: o.id, nombre: d.name, definiciones: await lista(d) };
+      } catch (e) { if (!aborto(e)) console.warn(e); return null; }
+    },
+    async definiciones(dir) { const e = await carpeta(dir); return e && (await permisoE(local, e, false)) ? lista(e.handle) : []; },
+    async leerDefinicion(dir, archivo) {
+      const e = await carpeta(dir);
+      if (!e || !esDef(archivo)) return { estado: 'falta' };
+      try {
+        if (!(await permisoE(local, e, false))) return { estado: 'permiso' };
+        const h = await archivoDef(e.handle, archivo); if (!h) return { estado: 'falta' };
+        const f = await h.getFile(), texto = await f.text();
+        return { estado: 'ok', texto, hash: huellaTexto(texto), modificado: f.lastModified, tamano: f.size };
+      } catch (er) { return { estado: (er as { name?: string })?.name === 'NotAllowedError' ? 'permiso' : 'falta' }; }
+    },
+    async sondear(dir, archivo) {
+      try { const e = await carpeta(dir); if (!e || !esDef(archivo)) return null; const h = await archivoDef(e.handle, archivo); return h ? (await h.getFile()).lastModified : null; } catch { return null; }
+    },
+    async resolver(dir, tipo, ruta) {
+      if (!rutaRelativaValida(ruta)) return null;
+      const e = await carpeta(dir); if (!e) return null;
+      try {
+        if (ruta === '.') return tipo === 'carpeta' ? { ...(await alta('carpeta', e.handle, dir)), rutaRel: '.' } : null;
+        const partes = ruta.split('/'), ultimo = partes.pop()!;
+        let d: HDir = e.handle;
+        for (const p of partes) { if (!d.getDirectoryHandle) return null; d = await d.getDirectoryHandle(p); }
+        if (tipo === 'archivo') {
+          if (!/\.md$/i.test(ultimo)) return null;
+          return { ...(await alta('archivo', await d.getFileHandle(ultimo), dir)), rutaRel: ruta };
+        }
+        if (!d.getDirectoryHandle) return null;
+        return { ...(await alta('carpeta', await d.getDirectoryHandle(ultimo), dir)), rutaRel: ruta };
+      } catch { return null; }   // no existe (o es de otro tipo): el origen queda «falta»
+    },
+    async rutaRelativa(dir, origenId) {
+      try {
+        const e = await carpeta(dir), o = (await registro(local))[origenId];
+        if (!e || !o) return null;
+        if (origenId === dir || (await e.handle.isSameEntry?.(o.handle))) return o.tipo === 'carpeta' ? '.' : null;
+        const r = await e.handle.resolve?.(o.handle);
+        return r && r.length ? unirRuta(r) : null;
+      } catch { return null; }
+    },
+    async escribirDefinicion(dir, archivo, texto, hashEsperado) {
+      const e = await carpeta(dir);
+      if (!e || !esDef(archivo)) return { ok: false, motivo: 'error', aviso: tr('La carpeta compartida ya no está disponible') };
+      if (!(await permiso(e.handle, false, 'readwrite'))) return { ok: false, motivo: 'permiso' };
+      let escritor: Awaited<ReturnType<NonNullable<HFile['createWritable']>>> | undefined;
+      try {
+        let h = await archivoDef(e.handle, archivo);
+        if (hashEsperado === null) { if (h) return { ok: false, motivo: 'existe' }; h = await archivoDef(e.handle, archivo, true); }
+        else {
+          if (!h) return { ok: false, motivo: 'cambio' };
+          if (huellaTexto(await (await h.getFile()).text()) !== hashEsperado) return { ok: false, motivo: 'cambio' };
+        }
+        if (!h || !h.createWritable) return { ok: false, motivo: 'error', aviso: tr('Este navegador no permite escribir el archivo') };
+        escritor = await h.createWritable();
+        await escritor.write(texto); await escritor.close(); escritor = undefined;   // el navegador escribe en un archivo temporal y lo confirma al cerrar: atómico
+        return { ok: true, hash: huellaTexto(texto), modificado: (await h.getFile()).lastModified };
+      } catch (er) {
+        await escritor?.abort?.().catch(() => {});
+        return (er as { name?: string })?.name === 'NotAllowedError' ? { ok: false, motivo: 'permiso' } : { ok: false, motivo: 'error', aviso: (er as Error)?.message };
+      }
+    },
+    async puedeEscribir(dir, _archivo, pedir) { try { const e = await carpeta(dir); return !!e && (await permiso(e.handle, pedir, 'readwrite')); } catch { return false; } },
+    async pedirPermiso(dir) { try { const e = await carpeta(dir); return !!e && (await permiso(e.handle, true)); } catch { return false; } },
+  };
+}
+
 export function crearPortafoliosWeb(local: Local): AlmacenPortafolios {
   const w = () => globalThis as unknown as VentanaFS;
-  const alta = async (tipo: 'archivo' | 'carpeta', handle: HFile | HDir): Promise<Origen> => {
+  const alta = async (tipo: 'archivo' | 'carpeta', handle: HFile | HDir, padre?: string): Promise<Origen> => {
     const r = await registro(local);
     for (const [id, e] of Object.entries(r)) {   // mismo archivo/carpeta: se reutiliza
-      try { if (e.tipo === tipo && await (e.handle as { isSameEntry?(o: unknown): Promise<boolean> }).isSameEntry?.(handle)) return { id, tipo, nombre: e.nombre }; } catch { /* siguiente */ }
+      try {
+        if (e.tipo === tipo && await (e.handle as { isSameEntry?(o: unknown): Promise<boolean> }).isSameEntry?.(handle)) {
+          if (padre && !e.padre && id !== padre) { e.padre = padre; await local.set(CLAVE_HANDLES, r); }
+          return { id, tipo, nombre: e.nombre };
+        }
+      } catch { /* siguiente */ }
     }
-    const id = nuevoId(); r[id] = { tipo, nombre: handle.name, handle };
+    const id = nuevoId(); r[id] = { tipo, nombre: handle.name, handle, ...(padre ? { padre } : {}) };
     await local.set(CLAVE_HANDLES, r);
     return { id, tipo, nombre: handle.name };
   };
@@ -179,7 +271,7 @@ export function crearPortafoliosWeb(local: Local): AlmacenPortafolios {
       try {
         const e = (await registro(local))[origen];
         if (!e) return vacio('falta');
-        if (!(await permiso(e.handle, false))) return vacio('permiso');
+        if (!(await permisoE(local, e, false))) return vacio('permiso');
         if (e.tipo === 'archivo') return { estado: 'ok' as const, proyectos: [await proyecto(origen, origen, e.handle as HFile)] };
         const proyectos: ProyectoLeido[] = [];
         for await (const h of (e.handle as HDir).values()) {
@@ -256,6 +348,7 @@ export function crearPortafoliosWeb(local: Local): AlmacenPortafolios {
       }
     },
     async permisoEscritura(ref) { try { await manejadorEscritura(local, ref, true); return true; } catch { return false; } },
-    async pedirPermiso(origen) { try { const e = (await registro(local))[origen]; return !!e && (await permiso(e.handle, true)); } catch { return false; } },
+    async pedirPermiso(origen) { try { const e = (await registro(local))[origen]; return !!e && (await permisoE(local, e, true)); } catch { return false; } },
+    compartido: compartidoWeb(local, w, alta),
   };
 }

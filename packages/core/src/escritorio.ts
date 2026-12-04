@@ -54,6 +54,22 @@ export interface ApiEscritorio {
      * donde la persona elija en el diálogo de guardar (y entonces se registra como origen archivo). `existe`: ya había un archivo así.
      */
     crear(nombreSugerido: string, texto: string, carpeta: string | null): Promise<{ origen?: OrigenEscritorio; nombre?: string; existe?: boolean } | null>;
+    /**
+     * Portafolio compartido (definición viva `<nombre>.mdexa-portafolio.json` en la carpeta compartida). La carpeta se elige en un diálogo del
+     * sistema y se maneja por id opaco; las rutas de los orígenes son SIEMPRE relativas a ella y el proceso principal rechaza absolutas, `..`
+     * y enlaces simbólicos que escapen. La página nunca manda ni recibe rutas del sistema.
+     */
+    compartido?: {
+      elegirCarpeta(): Promise<{ dir: string; nombre: string; definiciones: string[] } | null>;
+      definiciones(dir: string): Promise<string[]>;
+      leer(dir: string, archivo: string): Promise<{ estado: 'ok'; texto: string; hash: string; modificado: number; tamano: number } | { estado: 'permiso' | 'falta' }>;
+      sondear(dir: string, archivo: string): Promise<number | null>;
+      resolver(dir: string, tipo: 'archivo' | 'carpeta', ruta: string): Promise<OrigenEscritorio | null>;
+      rutaRelativa(dir: string, origen: string): Promise<string | null>;
+      /** Escritura atómica condicionada: `esperado` null = sólo crear; si no, sólo si la huella actual coincide */
+      escribir(dir: string, archivo: string, texto: string, esperado: string | null): Promise<{ ok: true; hash: string; modificado: number } | { ok: false; motivo: 'cambio' | 'existe' | 'permiso' | 'error'; aviso?: string }>;
+      puedeEscribir(dir: string): Promise<boolean>;
+    };
     /** Imágenes de ESE proyecto: sólo `<carpeta>-imagenes/<archivo>` junto a su .md (la ruta es relativa; nunca se manda una absoluta) */
     imagen: {
       guardar(ref: string, ruta: string, datos: ArrayBuffer): Promise<void>;

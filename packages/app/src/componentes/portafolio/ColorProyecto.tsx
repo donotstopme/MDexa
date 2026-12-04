@@ -8,7 +8,7 @@ import { PopFlotante } from '../PopFlotante';
  * Es un grupo de radios con teclado (flechas mueven y marcan, Inicio/Fin, Espacio o Intro eligen y Esc cierra).
  * La elección se guarda sólo en este equipo.
  */
-export function ColorProyecto({ proyecto, actual, elegido, onElegir }: { proyecto: string; /** Índice con que se ve ahora */ actual: number; /** Índice elegido por la persona (undefined: automático) */ elegido: number | undefined; onElegir(c: number | null): void }) {
+export function ColorProyecto({ proyecto, actual, elegido, onElegir, onEquipo }: { proyecto: string; /** Índice con que se ve ahora */ actual: number; /** Índice elegido por la persona (undefined: automático) */ elegido: number | undefined; onElegir(c: number | null): void; /** Portafolio compartido: permite sugerir el color a todo el equipo (viaja en la definición compartida) */ onEquipo?(c: number | null): void }) {
   useIdioma();
   const [ancla, setAncla] = useState<HTMLButtonElement | null>(null);
   const boton = useRef<HTMLButtonElement>(null);
@@ -19,12 +19,13 @@ export function ColorProyecto({ proyecto, actual, elegido, onElegir }: { proyect
       <button type="button" ref={boton} className={`pf-colorbtn pfc${actual}`} aria-haspopup="dialog" aria-expanded={!!ancla}
         aria-label={t('Color de {p}: {c}{a}', { p: proyecto, c: nombre(actual), a: elegido === undefined ? t(' (automático)') : '' })} title={t('Cambiar el color del proyecto')}
         onClick={() => setAncla(a => (a ? null : boton.current))}><i className="pf-pt" aria-hidden="true" /></button>
-      {ancla && <PopFlotante ancla={ancla} className="pf-colorpop" onCerrar={cerrar} etiqueta="Color del proyecto"><Paleta proyecto={proyecto} actual={actual} elegido={elegido} onElegir={c => { onElegir(c); cerrar(); }} /></PopFlotante>}
+      {ancla && <PopFlotante ancla={ancla} className="pf-colorpop" onCerrar={cerrar} etiqueta="Color del proyecto"><Paleta proyecto={proyecto} actual={actual} elegido={elegido} onElegir={(c, equipo) => { (equipo && onEquipo ? onEquipo : onElegir)(c); cerrar(); }} sugerible={!!onEquipo} /></PopFlotante>}
     </>
   );
 }
 
-function Paleta({ proyecto, actual, elegido, onElegir }: { proyecto: string; actual: number; elegido: number | undefined; onElegir(c: number | null): void }) {
+function Paleta({ proyecto, actual, elegido, onElegir, sugerible }: { proyecto: string; actual: number; elegido: number | undefined; onElegir(c: number | null, equipo: boolean): void; sugerible: boolean }) {
+  const [equipo, setEquipo] = useState(false);
   // opciones: «Automático» primero y luego los 10 colores; el foco empieza en la elegida
   const opciones: (number | null)[] = [null, ...PALETA_PROYECTOS.map((_, i) => i)];
   const marcada = elegido === undefined ? null : elegido;
@@ -46,12 +47,13 @@ function Paleta({ proyecto, actual, elegido, onElegir }: { proyecto: string; act
           <button key={c ?? 'auto'} type="button" role="radio" aria-checked={on} tabIndex={foco === i ? 0 : -1} ref={el => { refs.current[i] = el; }} autoFocus={i === foco}
             className={c === null ? `pf-sw auto${on ? ' on' : ''}` : `pf-sw pfc${c}${on ? ' on' : ''}`} data-color={c ?? 'auto'}
             title={c === null ? t('Automático (según el nombre)') : t(PALETA_PROYECTOS[c]!.nombre)} aria-label={c === null ? t('Automático (según el nombre)') : t(PALETA_PROYECTOS[c]!.nombre)}
-            onFocus={() => setFoco(i)} onClick={() => onElegir(c)}>
+            onFocus={() => setFoco(i)} onClick={() => onElegir(c, equipo)}>
             {c === null ? <span aria-hidden="true">A</span> : <i aria-hidden="true">{on ? '✓' : ''}</i>}
           </button>
         );
       })}
-      <div className="pf-paleta-pie nd" aria-live="polite">{t('Se guarda sólo en este equipo.')}{elegido === undefined ? ' ' + t('Ahora: automático ({c}).', { c: t(PALETA_PROYECTOS[actual]!.nombre) }) : ''}</div>
+      {sugerible && <label className="pf-check pf-paleta-eq"><input type="checkbox" checked={equipo} onChange={e => setEquipo(e.target.checked)} /><span>{t('Sugerir este color a todo el equipo')}</span></label>}
+      <div className="pf-paleta-pie nd" aria-live="polite">{equipo ? t('Lo verá todo el equipo; cada persona puede cambiarlo en su equipo.') : t('Se guarda sólo en este equipo.')}{elegido === undefined ? ' ' + t('Ahora: automático ({c}).', { c: t(PALETA_PROYECTOS[actual]!.nombre) }) : ''}</div>
     </div>
   );
 }

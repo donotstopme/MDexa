@@ -107,12 +107,13 @@ export interface ArchivoReporte { titulo: string; md: string; html: string }
  * Los nombres no dependen del idioma ni del contenido (sólo del nombre del proyecto, sin acentos ni caracteres raros, únicos y con
  * un número de orden): `resumen-global`, `01-alfa`, `02-beta`, `indice.md`.
  */
-export function entradasZipReporte(global: ArchivoReporte, proyectos: ArchivoReporte[], tituloIndice: string, fecha: Date = new Date()): EntradaZip[] {
-  const bases = nombresUnicos(proyectos.map((p, i) => `${String(i + 1).padStart(2, '0')}-${nombreArchivoSeguro(p.titulo, 'proyecto')}`), ['resumen-global', 'indice']);
+export function entradasZipReporte(global: ArchivoReporte, proyectos: ArchivoReporte[], tituloIndice: string, fecha: Date = new Date(), ejecutivo?: ArchivoReporte): EntradaZip[] {
+  const bases = nombresUnicos(proyectos.map((p, i) => `${String(i + 1).padStart(2, '0')}-${nombreArchivoSeguro(p.titulo, 'proyecto')}`), ['resumen-global', 'indice', 'reporte-ejecutivo']);
   const e: EntradaZip[] = [{ nombre: 'resumen-global.md', datos: global.md, fecha }, { nombre: 'resumen-global.html', datos: global.html, fecha }];
   proyectos.forEach((p, i) => { e.push({ nombre: `${bases[i]}.md`, datos: p.md, fecha }, { nombre: `${bases[i]}.html`, datos: p.html, fecha }); });
+  if (ejecutivo) e.push({ nombre: 'reporte-ejecutivo.md', datos: ejecutivo.md, fecha }, { nombre: 'reporte-ejecutivo.html', datos: ejecutivo.html, fecha });
   const enlace = (t: string, base: string) => `- ${celda(t)}: [.html](${base}.html) · [.md](${base}.md)`;
-  const indice = `# ${tituloIndice}\n\n${[enlace(global.titulo, 'resumen-global'), ...proyectos.map((p, i) => enlace(p.titulo, bases[i]!))].join('\n')}\n`;
+  const indice = `# ${tituloIndice}\n\n${[enlace(global.titulo, 'resumen-global'), ...(ejecutivo ? [enlace(ejecutivo.titulo, 'reporte-ejecutivo')] : []), ...proyectos.map((p, i) => enlace(p.titulo, bases[i]!))].join('\n')}\n`;
   e.push({ nombre: 'indice.md', datos: indice, fecha });
   return e;
 }

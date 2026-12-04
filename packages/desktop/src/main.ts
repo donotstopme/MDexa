@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstruc
 import { watch, promises as fs, type FSWatcher } from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { cargarRegistro, escrituraAtomica, fechasModificacion, guardarDato, guardarRegistro, leerDato, leerMarca, leerOrigen, leerRef, escribirRef, pistasDe, pedidoReconexion, nombreCoincide, nombreMdNuevo, rutaNuevaEnCarpeta, crearNuevo, ArchivoExistente, guardarImagenRef, leerImagenRef, borrarImagenRef, nombreSeguro, publico, registrar, rutaImagenSegura, rutaDeRef, type OrigenRegistro } from './archivos';
+import { cargarRegistro, escrituraAtomica, fechasModificacion, guardarDato, guardarRegistro, leerDato, leerMarca, leerOrigen, leerRef, escribirRef, pistasDe, pedidoReconexion, nombreCoincide, nombreMdNuevo, rutaNuevaEnCarpeta, crearNuevo, ArchivoExistente, guardarImagenRef, leerImagenRef, borrarImagenRef, nombreSeguro, publico, registrar, rutaImagenSegura, rutaDeRef, resolverDentro, rutaRelativaDe, listarDefiniciones, leerDefinicionArchivo, fechaDefinicion, escribirDefinicionArchivo, puedeEscribirCarpeta, type OrigenRegistro } from './archivos';
 
 const esMac = process.platform === 'darwin', esDev = !app.isPackaged && !!process.env.MDEXA_DEV_URL;
 const carpetaDatos = () => path.join(app.getPath('userData'), 'datos');
@@ -137,6 +137,32 @@ function registrarIpc() {
     catch (e) { if (e instanceof ArchivoExistente) return { existe: true, nombre: e.nombre }; throw e; }
     return carpeta === null || carpeta === undefined ? { origen: await nuevoOrigen('archivo', ruta), nombre: path.basename(ruta) } : { nombre: path.basename(ruta) };
   });
+  // Portafolio compartido: `dir` es el id de una CARPETA que la persona eligió; cada ruta relativa se valida y se resuelve dentro de ella
+  const carpetaCompartida = async (dir: unknown) => (await origenes()).find(o => o.id === dir && o.tipo === 'carpeta')?.ruta ?? null;
+  ipcMain.handle('compartido:elegir', async () => {
+    const r = await dialog.showOpenDialog(ventana!, { title: 'Elegir la carpeta compartida de los proyectos', properties: ['openDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const o = await nuevoOrigen('carpeta', r.filePaths[0]);
+    return { dir: o.id, nombre: o.nombre, definiciones: await listarDefiniciones(r.filePaths[0]) };
+  });
+  ipcMain.handle('compartido:definiciones', async (_e, dir: unknown) => { const c = await carpetaCompartida(dir); return c ? listarDefiniciones(c) : []; });
+  ipcMain.handle('compartido:leer', async (_e, dir: unknown, archivo: unknown) => { const c = await carpetaCompartida(dir); return c ? leerDefinicionArchivo(c, archivo) : { estado: 'falta' }; });
+  ipcMain.handle('compartido:sondear', async (_e, dir: unknown, archivo: unknown) => { const c = await carpetaCompartida(dir); return c ? fechaDefinicion(c, archivo) : null; });
+  ipcMain.handle('compartido:resolver', async (_e, dir: unknown, tipo: unknown, ruta: unknown) => {
+    const c = await carpetaCompartida(dir);
+    if (!c || (tipo !== 'archivo' && tipo !== 'carpeta')) return null;
+    const abs = await resolverDentro(c, tipo, ruta);
+    return abs ? nuevoOrigen(tipo, abs) : null;
+  });
+  ipcMain.handle('compartido:ruta-relativa', async (_e, dir: unknown, origen: unknown) => {
+    const c = await carpetaCompartida(dir), o = (await origenes()).find(x => x.id === origen);
+    return c && o ? rutaRelativaDe(c, o.ruta) : null;
+  });
+  ipcMain.handle('compartido:escribir', async (_e, dir: unknown, archivo: unknown, texto: unknown, esperado: unknown) => {
+    const c = await carpetaCompartida(dir);
+    return c ? escribirDefinicionArchivo(c, archivo, texto, esperado) : { ok: false, motivo: 'error', aviso: 'Carpeta desconocida' };
+  });
+  ipcMain.handle('compartido:puede-escribir', async (_e, dir: unknown) => { const c = await carpetaCompartida(dir); return c ? puedeEscribirCarpeta(c) : false; });
   ipcMain.handle('portafolio:imagen-guardar', async (_e, ref: unknown, ruta: unknown, datos: unknown) => guardarImagenRef(await origenes(), ref, ruta, datos));
   ipcMain.handle('portafolio:imagen-leer', async (_e, ref: unknown, ruta: unknown) => leerImagenRef(await origenes(), ref, ruta));
   ipcMain.handle('portafolio:imagen-borrar', async (_e, ref: unknown, ruta: unknown) => borrarImagenRef(await origenes(), ref, ruta));

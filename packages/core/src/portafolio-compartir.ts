@@ -22,6 +22,8 @@ export interface OrigenCompartido {
   pista?: string;
   /** Color (índice de la paleta) por nombre de archivo .md (en un archivo suelto, sólo el suyo) */
   colores?: Record<string, number>;
+  /** Nombres de archivo .md archivados en este origen (en un archivo suelto, sólo el suyo) */
+  archivados?: string[];
 }
 export interface PortafolioCompartido { nombre: string; origenes: OrigenCompartido[] }
 
@@ -31,6 +33,8 @@ export interface PortafolioLocal {
   origenes: { id: string; tipo: 'archivo' | 'carpeta'; nombre: string }[];
   /** ref -> color: el ref es `id` (archivo) o `id/archivo.md` (dentro de una carpeta) */
   colores?: Record<string, number>;
+  /** refs archivados (mismo criterio que `colores`) */
+  archivados?: string[];
 }
 
 /** Nombre del archivo que se descarga; no depende del idioma */
@@ -45,7 +49,13 @@ export function exportarPortafolio(p: PortafolioLocal, pistas: Record<string, st
       if (o.tipo === 'archivo' && ref === o.id) colores[o.nombre] = c;
       else if (o.tipo === 'carpeta' && ref.startsWith(o.id + '/')) colores[ref.slice(o.id.length + 1)] = c;
     }
+    const archivados: string[] = [];
+    for (const ref of p.archivados ?? []) {
+      if (o.tipo === 'archivo' && ref === o.id) archivados.push(o.nombre);
+      else if (o.tipo === 'carpeta' && ref.startsWith(o.id + '/')) archivados.push(ref.slice(o.id.length + 1));
+    }
     const r: OrigenCompartido = { tipo: o.tipo, nombre: o.nombre };
+    if (archivados.length) r.archivados = archivados.sort();
     const pista = pistas[o.id];
     if (typeof pista === 'string' && pista && pista.length <= MAX_PISTA && !/[\0\r\n]/.test(pista)) r.pista = pista;
     if (Object.keys(colores).length) r.colores = colores;
@@ -57,15 +67,15 @@ export function exportarPortafolio(p: PortafolioLocal, pistas: Record<string, st
 export type ResultadoImportar = { ok: true; portafolio: PortafolioCompartido } | { ok: false; error: string };
 const mal = (error: string): ResultadoImportar => ({ ok: false, error });
 const simple = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
-const PELIGROSAS = ['__proto__', 'constructor', 'prototype'];
+export const PELIGROSAS = ['__proto__', 'constructor', 'prototype'];
 /** Busca claves peligrosas en todo el árbol (sin recorrer más de lo razonable) */
-function hayClavePeligrosa(x: unknown, prof = 0): boolean {
+export function hayClavePeligrosa(x: unknown, prof = 0): boolean {
   if (prof > 6 || !x || typeof x !== 'object') return false;
   for (const k of Object.keys(x)) if (PELIGROSAS.includes(k) || hayClavePeligrosa((x as Record<string, unknown>)[k], prof + 1)) return true;
   return false;
 }
-const sinControl = (s: string) => !/[\u0000-\u001f\u007f]/.test(s);
-const nombreSimple = (s: unknown): s is string => typeof s === 'string' && !!s.trim() && s.length <= MAX_NOMBRE && !/[\\/]/.test(s) && s !== '.' && s !== '..' && sinControl(s);
+export const sinControl = (s: string) => !/[\u0000-\u001f\u007f]/.test(s);
+export const nombreSimple = (s: unknown): s is string => typeof s === 'string' && !!s.trim() && s.length <= MAX_NOMBRE && !/[\\/]/.test(s) && s !== '.' && s !== '..' && sinControl(s);
 
 /** Valida con rigor el texto de un archivo de portafolio (versión, tipos, tamaños, claves peligrosas) y devuelve datos nuevos y limpios */
 export function leerPortafolioCompartido(texto: string): ResultadoImportar {
@@ -103,6 +113,15 @@ export function leerPortafolioCompartido(texto: string): ResultadoImportar {
         colores[k] = c;
       }
       if (ks.length) r.colores = colores;
+    }
+    if (o.archivados !== undefined && o.archivados !== null) {
+      if (!Array.isArray(o.archivados) || o.archivados.length > MAX_COLORES) return mal(tr('Los proyectos archivados del origen {n} no son válidos.', { n: i + 1 }));
+      const arch: string[] = [];
+      for (const k of o.archivados) {
+        if (!nombreSimple(k) || !/\.md$/i.test(k)) return mal(tr('Los proyectos archivados del origen {n} no son válidos.', { n: i + 1 }));
+        if (!arch.includes(k)) arch.push(k);
+      }
+      if (arch.length) r.archivados = arch;
     }
     const clave = r.tipo + '\0' + r.nombre.toLowerCase() + '\0' + (r.pista ?? '');
     if (vistos.has(clave)) continue;   // repetido: se ignora

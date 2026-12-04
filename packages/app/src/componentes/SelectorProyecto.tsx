@@ -21,6 +21,7 @@ export interface PropsSelector {
   onReciente(indice: number): void;
   onNuevo(): void;
   onImportar?(): void;
+  onAbrirCompartido?(): void;
   onAbrir(): void;
 }
 
@@ -135,6 +136,7 @@ export function SelectorProyecto(p: PropsSelector) {
       <div className="sel-pie">
         <button type="button" disabled={!p.disponible} onClick={() => { p.onCerrar(); p.onNuevo(); }}><Ico n="mas" t={15} /> {t('Nuevo portafolio…')}</button>
         {p.onImportar && <button type="button" onClick={() => { p.onCerrar(); p.onImportar!(); }}><Ico n="subir" t={15} /> {t('Importar portafolio…')}</button>}
+        {p.onAbrirCompartido && <button type="button" onClick={() => { p.onCerrar(); p.onAbrirCompartido!(); }}><Ico n="cadena" t={15} /> {t('Abrir portafolio compartido…')}</button>}
         <button type="button" onClick={() => { p.onCerrar(); p.onAbrir(); }}><Ico n="carpeta" t={15} /> {t('Abrir .md…')}</button>
       </div>
     </PopFlotante>

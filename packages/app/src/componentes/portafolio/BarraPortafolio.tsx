@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Portafolio } from '../../almacenamiento/portafolios';
+import type { InfoCompartido } from '../../estado/portafolio';
 import { t, useIdioma } from '../../estado/idioma';
 import { Ico } from '../../original/iconos';
 import { regional } from '../../original/piezas';
@@ -27,6 +28,9 @@ export interface PropsBarra {
   onArchivos(): void; onCarpeta(): void; onRefrescar(): void;
   /** Compartir (importar y exportar), crear un proyecto nuevo */
   onImportar(): void; onExportar(): void; onNuevoProyecto(): void; puedeCrear: boolean;
+  /** Portafolio compartido (definición viva en la carpeta del equipo): publicar, abrir, desvincular; `info` sólo si el activo es compartido */
+  puedeCompartir?: boolean; info?: InfoCompartido | null;
+  onPublicar?(): void; onAbrirCompartido?(): void; onDesvincular?(): void; onReconfirmarCompartido?(): void;
 }
 
 export function BarraPortafolio(p: PropsBarra) {
@@ -43,8 +47,16 @@ export function BarraPortafolio(p: PropsBarra) {
         {hay && <button type="button" className="ico-btn" title={t('Renombrar portafolio')} aria-label={t('Renombrar portafolio')} onClick={p.onRenombrar}><Ico n="lapiz" t={15} /></button>}
         <button type="button" className="ico-btn" title={t('Importar portafolio')} aria-label={t('Importar portafolio')} onClick={p.onImportar}><Ico n="subir" t={15} /></button>
         {hay && <button type="button" className="ico-btn" title={t('Exportar portafolio')} aria-label={t('Exportar portafolio')} onClick={p.onExportar}><Ico n="descargar" t={15} /></button>}
+        {p.puedeCompartir && <button type="button" className="ico-btn" title={t('Abrir portafolio compartido…')} aria-label={t('Abrir portafolio compartido…')} onClick={p.onAbrirCompartido}><Ico n="cadena" t={15} /></button>}
+        {p.puedeCompartir && hay && !p.info && <button type="button" className="ico-btn" title={t('Publicar en carpeta compartida…')} aria-label={t('Publicar en carpeta compartida…')} onClick={p.onPublicar}><Ico n="carpeta" t={15} /></button>}
         {hay && <button type="button" className="ico-btn peligro" title={t('Eliminar portafolio')} aria-label={t('Eliminar portafolio')} onClick={p.onEliminar}><Ico n="basura" t={15} /></button>}
       </div>
+      {p.info && (
+        <div className="pf-comp" data-estado={p.info.estado}>
+          <span className="pf-comp-ins" title={t('Es un portafolio compartido: el equipo lo mantiene en una carpeta compartida y se actualiza solo.')}><Ico n="cadena" t={13} /> {t('Compartido')}</span>
+          <button type="button" title={t('Deja de seguir la definición compartida: queda como portafolio sólo de este equipo, tal como está ahora.')} onClick={p.onDesvincular}>{t('Desvincular')}</button>
+        </div>
+      )}
       <div className="pf-acc">
         <button type="button" disabled={!p.disponible} onClick={p.onArchivos}><Ico n="archivo" /> {t('Agregar archivos')}</button>
         <button type="button" disabled={!p.disponible} onClick={p.onCarpeta}><Ico n="carpeta" /> {t('Agregar carpeta')}</button>
@@ -52,12 +64,19 @@ export function BarraPortafolio(p: PropsBarra) {
         <button type="button" disabled={!hay || p.cargando} onClick={p.onRefrescar}><Ico n="refrescar" /> {t('Refrescar')}</button>
         {p.ultimaLectura !== null && <span className="nd pf-hora" title={t('Última lectura de los archivos')}>{p.cargando ? t('Leyendo…') : t('Leído {h}', { h: new Date(p.ultimaLectura).toLocaleTimeString(regional(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) })}</span>}
       </div>
+      {p.info && (p.info.estado !== 'ok' || p.info.soloLectura) && (
+        <div className="pf-aviso pf-comp-aviso" role="status">
+          <Ico n="alerta" t={15} />
+          <span>{p.info.estado !== 'ok' ? p.info.aviso : t('Sólo lectura: no tienes permiso para escribir en la carpeta compartida. Puedes ver el portafolio, pero no cambiarlo.')}</span>
+          {p.info.estado === 'permiso' && <button type="button" onClick={p.onReconfirmarCompartido}>{t('Confirmar acceso')}</button>}
+        </div>
+      )}
     </div>
   );
 }
 
 /** Portafolio sin proyectos todavía: explica qué es y ofrece los dos botones */
-export function VacioPortafolio({ disponible, onArchivos, onCarpeta, onNuevoProyecto, onImportar }: { disponible: boolean; onArchivos(): void; onCarpeta(): void; onNuevoProyecto(): void; onImportar(): void }) {
+export function VacioPortafolio({ disponible, onArchivos, onCarpeta, onNuevoProyecto, onImportar, onAbrirCompartido }: { disponible: boolean; onArchivos(): void; onCarpeta(): void; onNuevoProyecto(): void; onImportar(): void; onAbrirCompartido?(): void }) {
   useIdioma();
   return (
     <div className="vacio pf-vacio">
@@ -69,7 +88,8 @@ export function VacioPortafolio({ disponible, onArchivos, onCarpeta, onNuevoProy
       <div className="barra"><button type="button" className="prim" disabled={!disponible} onClick={onArchivos}><Ico n="archivo" /> {t('Agregar archivos')}</button>
         <button type="button" disabled={!disponible} onClick={onCarpeta}><Ico n="carpeta" /> {t('Agregar carpeta')}</button>
         <button type="button" disabled={!disponible} onClick={onNuevoProyecto}><Ico n="mas" /> {t('Nuevo proyecto')}</button>
-        <button type="button" onClick={onImportar}><Ico n="subir" /> {t('Importar portafolio')}</button></div>
+        <button type="button" onClick={onImportar}><Ico n="subir" /> {t('Importar portafolio')}</button>
+        {onAbrirCompartido && <button type="button" onClick={onAbrirCompartido}><Ico n="cadena" /> {t('Abrir portafolio compartido…')}</button>}</div>
     </div>
   );
 }

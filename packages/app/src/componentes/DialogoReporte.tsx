@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { NOMBRE_APP, PALETA_PROYECTOS, VERSION_TXT, analizarReporte, crearZip, entradasZipReporte, nombreArchivoSeguro, reporteMd, hoy, cssPaletaProyectos, type BloqueProyecto, type Documento } from '@mdexa/core';
+import { NOMBRE_APP, PALETA_PROYECTOS, VERSION_TXT, analizarReporte, crearZip, entradasZipReporte, nombreArchivoSeguro, reporteMd, hoy, cssPaletaProyectos, type ArchivoReporte, type BloqueProyecto, type Documento } from '@mdexa/core';
 import { t, idiomaActual } from '../estado/idioma';
 import { Ico } from '../original/iconos';
 import { CSS_REPORTE as cssReporte } from '../original/reporteCss';
@@ -29,14 +29,14 @@ export function documentoReporte(doc: Documento, usuario: string, archivo: strin
 }
 
 /** Portafolio: el .zip «Un archivo por proyecto» del reporte (resumen global + un .md y un .html por proyecto + índice) */
-export function zipReporte(doc: Documento, usuario: string, archivo: string, proyectos: BloqueProyecto[]): Uint8Array {
+export function zipReporte(doc: Documento, usuario: string, archivo: string, proyectos: BloqueProyecto[], ejecutivo?: ArchivoReporte): Uint8Array {
   const opc = { usuario, nombreApp: NOMBRE_APP, version: VERSION_TXT };
   const global = { titulo: doc.meta.proyecto || archivo, md: reporteMd(doc, analizarReporte(doc), { ...opc, proyectos }), html: documentoReporte(doc, usuario, archivo, proyectos) };
   const por = proyectos.map(b => ({ titulo: b.nombre, md: reporteMd(b.doc, b.x, opc), html: documentoReporte(b.doc, usuario, b.nombre, undefined, PALETA_PROYECTOS[b.color % PALETA_PROYECTOS.length]!.claro.pt) }));
-  return crearZip(entradasZipReporte(global, por, t('Índice del reporte')));
+  return crearZip(entradasZipReporte(global, por, t('Índice del reporte'), undefined, ejecutivo));
 }
 
-export function DialogoReporte({ doc, usuario, archivo, proyectos, onSemanal, onCerrar }: { doc: Documento; usuario: string; archivo: string; proyectos?: BloqueProyecto[]; onSemanal(): void; onCerrar(): void }) {
+export function DialogoReporte({ doc, usuario, archivo, proyectos, ejecutivo, onEjecutivo, onSemanal, onCerrar }: { doc: Documento; usuario: string; archivo: string; proyectos?: BloqueProyecto[]; /** Portafolio: la hoja ejecutiva (se incluye en el .zip) y cómo abrirla */ ejecutivo?: () => ArchivoReporte; onEjecutivo?(): void; onSemanal(): void; onCerrar(): void }) {
   const x = analizarReporte(doc);
   const imprimir = () => {
     const w = window.open('', '_blank');
@@ -49,11 +49,12 @@ export function DialogoReporte({ doc, usuario, archivo, proyectos, onSemanal, on
       <div className="rep-barra">
         <strong><Ico n="grafica" t={18} /> {t('Reporte')}</strong>
         <div className="barra">
+          {onEjecutivo && <button onClick={onEjecutivo} title={t('Una sola hoja para dirección: semáforo por proyecto, hitos, riesgos y carga')}><Ico n="grafica" /> {t('Reporte ejecutivo')}</button>}
           <button onClick={onSemanal}><Ico n="correo" /> {t('Reporte semanal')}</button>
           <button onClick={imprimir}><Ico n="impresora" /> {t('Imprimir / PDF')}</button>
           <button onClick={() => descargar(nombreReporte(doc, 'html'), documentoReporte(doc, usuario, archivo, proyectos), 'text/html')}><Ico n="descargar" /> {t('Descargar .html')}</button>
           <button onClick={() => descargar(nombreReporte(doc, 'md'), reporteMd(doc, x, { usuario, nombreApp: NOMBRE_APP, version: VERSION_TXT, proyectos }), 'text/markdown')}><Ico n="descargar" /> {t('Descargar .md')}</button>
-          {!!proyectos?.length && <button onClick={() => descargar(`reporte-${nombreArchivoSeguro(doc.meta.proyecto, 'portafolio')}-${hoy()}.zip`, zipReporte(doc, usuario, archivo, proyectos), 'application/zip')} title={t('Un solo .zip con el resumen global y, por cada proyecto, su reporte en .md y en .html')}><Ico n="descargar" /> {t('Un archivo por proyecto (.zip)')}</button>}
+          {!!proyectos?.length && <button onClick={() => descargar(`reporte-${nombreArchivoSeguro(doc.meta.proyecto, 'portafolio')}-${hoy()}.zip`, zipReporte(doc, usuario, archivo, proyectos, ejecutivo?.()), 'application/zip')} title={t('Un solo .zip con el resumen global y, por cada proyecto, su reporte en .md y en .html')}><Ico n="descargar" /> {t('Un archivo por proyecto (.zip)')}</button>}
           <button className="prim" onClick={onCerrar}><Ico n="x" /> {t('Cerrar')}</button>
         </div>
       </div>

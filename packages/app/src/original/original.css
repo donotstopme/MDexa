@@ -1449,3 +1449,37 @@ td.cg.pf-multi{box-shadow:inset 0 0 0 2px var(--c-rojo,#d92d20)}
 .pf-avance-it .av-res{margin:0 0 4px;font-size:12px}
 @media (max-width:700px){.pf-avance-proy{grid-template-columns:minmax(0,1fr)}}
 body.presentando button.pf-colorbtn{display:none !important}
+
+/* Archivar proyectos del Portafolio */
+.pf-ver-arch{display:inline-flex;flex-direction:row;align-items:center;gap:7px;font-size:13px;color:var(--text);cursor:pointer;margin:0 0 10px;padding:4px 2px}
+.pf-ver-arch input{width:18px;height:18px;flex:none;margin:0;padding:0;accent-color:var(--accent);cursor:pointer}
+.rep-barra .pf-ver-arch{margin:0}
+.pf-ver-arch input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.pf-archivada{opacity:.82;border-style:dashed}
+.pf-sello{background:var(--soft,#eef0f4);color:var(--text);border:1px solid var(--line2);font-weight:600}
+.pf-vacio-arch{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:14px 0;padding:14px;border:1px dashed var(--line2);border-radius:11px;background:var(--card)}
+.pf-vacio-arch>div{flex:1;min-width:200px}
+.pf-archivados{margin:14px 0 0;border:1px solid var(--line);border-radius:11px;background:var(--card)}
+.pf-archivados>details>summary{display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;list-style:none;font-size:13.5px;flex-wrap:wrap}
+.pf-archivados>details>summary::-webkit-details-marker{display:none}
+.pf-archivados>details>summary:focus-visible{outline:3px solid var(--accent);outline-offset:-2px;border-radius:10px}
+.pf-archivados>details>summary::after{content:"▾";margin-left:auto;color:var(--muted)}
+.pf-archivados>details:not([open])>summary::after{content:"▸"}
+.pf-ar-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;padding:4px 12px 12px}
+.pf-ar-item{border:1px solid var(--line);border-left:4px solid var(--pf,var(--line2));border-radius:9px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.pf-ar-item h4{margin:0;font-size:13.5px;display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-ar-av{display:flex;align-items:center;gap:7px;font-size:12px}
+.pf-ar-av .bar{flex:1;min-width:50px}
+.pf-ar-bot{display:flex;gap:6px;flex-wrap:wrap}
+.pf-ar-bot button{font-size:12.5px}
+.pf-ejec-vista{padding:0}
+.pf-ejec-marco{display:block;width:100%;height:min(78vh,1000px);border:0;background:#fff}
+.pf-comp{display:inline-flex;align-items:center;gap:6px;font-size:12.5px}
+.pf-comp-ins{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-weight:600;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--accent) 12%,var(--card));color:var(--accent)}
+.pf-comp[data-estado="falta"] .pf-comp-ins,.pf-comp[data-estado="invalido"] .pf-comp-ins,.pf-comp[data-estado="permiso"] .pf-comp-ins{border-color:color-mix(in srgb,var(--warn) 55%,var(--line));background:color-mix(in srgb,var(--warn) 12%,var(--card));color:var(--warn)}
+.pf-comp button{font-size:12px;padding:2px 8px}
+.pf-comp-aviso{flex:1 1 100%}
+.pf-comp-aviso button{font-size:12.5px;padding:3px 10px}
+.pf-fuera{margin:6px 0 10px;padding-left:20px;font-size:13.5px}
+.pf-fuera li{margin:2px 0;overflow-wrap:anywhere}
+.pf-paleta-eq{grid-column:1/-1;margin:6px 0 0;font-size:12.5px;max-width:240px}

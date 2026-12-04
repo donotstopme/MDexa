@@ -26,6 +26,16 @@ const api: ApiEscritorio = {
     pistas: ids => ipcRenderer.invoke('portafolio:pistas', ids),
     reconectar: o => ipcRenderer.invoke('portafolio:reconectar', o),
     crear: (nombre, texto, carpeta) => ipcRenderer.invoke('portafolio:crear', nombre, texto, carpeta),
+    compartido: {
+      elegirCarpeta: () => ipcRenderer.invoke('compartido:elegir'),
+      definiciones: dir => ipcRenderer.invoke('compartido:definiciones', dir),
+      leer: (dir, archivo) => ipcRenderer.invoke('compartido:leer', dir, archivo),
+      sondear: (dir, archivo) => ipcRenderer.invoke('compartido:sondear', dir, archivo),
+      resolver: (dir, tipo, ruta) => ipcRenderer.invoke('compartido:resolver', dir, tipo, ruta),
+      rutaRelativa: (dir, origen) => ipcRenderer.invoke('compartido:ruta-relativa', dir, origen),
+      escribir: (dir, archivo, texto, esperado) => ipcRenderer.invoke('compartido:escribir', dir, archivo, texto, esperado),
+      puedeEscribir: dir => ipcRenderer.invoke('compartido:puede-escribir', dir),
+    },
     imagen: {
       guardar: (ref, ruta, datos) => ipcRenderer.invoke('portafolio:imagen-guardar', ref, ruta, datos),
       leer: (ref, ruta) => ipcRenderer.invoke('portafolio:imagen-leer', ref, ruta),

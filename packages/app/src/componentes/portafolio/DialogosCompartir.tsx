@@ -101,3 +101,22 @@ export function DialogoDestinoProyecto({ carpetas, onElegir, onCerrar }: { carpe
     </Dialogo>
   );
 }
+
+/** Al publicar: hay proyectos que están fuera de la carpeta elegida y no se pueden compartir con rutas relativas */
+export function DialogoFueraDeCarpeta({ fuera, carpeta, onOtra, onDejar, onCerrar }: { fuera: string[]; carpeta: string; onOtra(): void; onDejar(): void; onCerrar(): void }) {
+  useIdioma();
+  return (
+    <Dialogo onCerrar={onCerrar}>
+      <h2><Ico n="alerta" t={20} /> {t('Hay proyectos fuera de la carpeta')}</h2>
+      <p>{t('Un portafolio compartido sólo puede incluir proyectos que estén dentro de la carpeta compartida «{c}»: las rutas se guardan relativas a ella y así funcionan en la computadora de cada persona.', { c: carpeta })}</p>
+      <p>{t('{n|Este proyecto está|Estos proyectos están} fuera:', { n: fuera.length })}</p>
+      <ul className="pf-fuera">{fuera.map(f => <li key={f}>{f}</li>)}</ul>
+      <p className="nd">{t('Puedes elegir una carpeta que contenga a todos, o publicar sin ellos: seguirán en tu portafolio, pero sólo los verás tú.')}</p>
+      <div className="pie"><span /><div className="barra">
+        <button type="button" onClick={onCerrar}>{t('Cancelar')}</button>
+        <button type="button" onClick={onDejar}>{t('Publicar sin ellos')}</button>
+        <button type="button" className="prim" onClick={onOtra}><Ico n="carpeta" /> {t('Elegir otra carpeta…')}</button>
+      </div></div>
+    </Dialogo>
+  );
+}

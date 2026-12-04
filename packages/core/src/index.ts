@@ -35,3 +35,6 @@ export * from './ics';
 export * from './imagenes';
 export * from './escritorio';
 export * from './i18n';
+export * from './portafolio-archivo';
+export * from './reporte-ejecutivo';
+export * from './portafolio-vivo';

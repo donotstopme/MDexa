@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { promises as fs } from 'node:fs';
+import { constants as fsConstants, promises as fs } from 'node:fs';
 import * as path from 'node:path';
 
 /**
@@ -292,4 +292,118 @@ export function registrar(registro: OrigenRegistro[], tipo: 'archivo' | 'carpeta
   const ya = registro.find(o => o.tipo === tipo && o.ruta === ruta);
   if (ya) return ya;
   const o = { id: nuevoId(), tipo, ruta }; registro.push(o); return o;
+}
+
+/* ---------- Portafolio compartido: la definición viva `<nombre>.mdexa-portafolio.json` en la carpeta compartida ---------- */
+
+export const SUFIJO_DEFINICION = '.mdexa-portafolio.json';
+export const MAX_DEFINICION = 1024 * 1024;
+const MAX_RUTA = 1024, MAX_PROFUNDIDAD = 12;
+export const huellaDe = (texto: string) => createHash('sha256').update(texto, 'utf8').digest('hex');
+
+/** Nombre simple de un archivo de definición (sin carpetas, termina en el sufijo) */
+export const nombreDefinicionValido = (n: unknown): n is string => typeof n === 'string' && n.length > SUFIJO_DEFINICION.length && n.length <= 255 && n.toLowerCase().endsWith(SUFIJO_DEFINICION) && !/[\\/:*?"<>|\0]/.test(n) && n !== '.' && n !== '..' && !n.startsWith('.');
+
+/** Segmentos de una ruta RELATIVA válida (con `/`); `.` sola significa la propia carpeta. Rechaza absolutas, `..`, `\`, `:`, vacíos y control. null si no es válida. */
+export function segmentosRelativos(ruta: unknown): string[] | null {
+  if (typeof ruta !== 'string' || !ruta || ruta.length > MAX_RUTA) return null;
+  if (ruta === '.') return [];
+  if (/[\\:*?"<>|\0\x01-\x1f]/.test(ruta) || ruta.startsWith('/')) return null;
+  const s = ruta.split('/');
+  if (s.length > MAX_PROFUNDIDAD || s.some(x => !x || x === '.' || x === '..' || x !== x.trim())) return null;
+  return s;
+}
+
+const dentroDe = (base: string, destino: string) => { const r = path.relative(base, destino); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); };
+
+/**
+ * Resuelve una ruta relativa dentro de la carpeta compartida. Devuelve la ruta (la de la carpeta elegida más los segmentos) sólo si:
+ * la ruta relativa es válida, el destino existe y es del tipo pedido (un archivo debe ser .md), y su ruta REAL (sin enlaces simbólicos)
+ * sigue dentro de la carpeta compartida. Un enlace que escapa de la carpeta se rechaza. null en cualquier otro caso.
+ */
+export async function resolverDentro(base: string, tipo: 'archivo' | 'carpeta', rel: unknown): Promise<string | null> {
+  const seg = segmentosRelativos(rel); if (!seg) return null;
+  try {
+    const realBase = await fs.realpath(base);
+    const destino = path.join(base, ...seg);
+    const real = await fs.realpath(destino);
+    if (!dentroDe(realBase, real)) return null;
+    const s = await fs.stat(real);
+    if (tipo === 'archivo' ? !s.isFile() || !/\.md$/i.test(destino) : !s.isDirectory()) return null;
+    return destino;
+  } catch { return null; }
+}
+
+/** Ruta relativa (con `/`) de un origen respecto de la carpeta compartida, comparando rutas reales; null si queda fuera; `.` si es la propia carpeta */
+export async function rutaRelativaDe(base: string, ruta: string): Promise<string | null> {
+  try {
+    const r = path.relative(await fs.realpath(base), await fs.realpath(ruta));
+    if (r === '') return '.';
+    if (r.startsWith('..') || path.isAbsolute(r)) return null;
+    const seg = r.split(path.sep);
+    return segmentosRelativos(seg.join('/')) ? seg.join('/') : null;
+  } catch { return null; }
+}
+
+export async function listarDefiniciones(dir: string): Promise<string[]> {
+  try {
+    const es = await fs.readdir(dir, { withFileTypes: true });
+    return es.filter(e => e.isFile() && nombreDefinicionValido(e.name)).map(e => e.name).sort((a, b) => a.localeCompare(b));
+  } catch { return []; }
+}
+
+export type LecturaDefinicion = { estado: 'ok'; texto: string; hash: string; modificado: number; tamano: number } | { estado: 'permiso' | 'falta' };
+export async function leerDefinicionArchivo(dir: string, nombre: unknown): Promise<LecturaDefinicion> {
+  if (!nombreDefinicionValido(nombre)) return { estado: 'falta' };
+  try {
+    const ruta = path.join(dir, nombre), s = await fs.stat(ruta);
+    if (!s.isFile()) return { estado: 'falta' };
+    if (s.size > MAX_DEFINICION) return { estado: 'ok', texto: '', hash: 'grande', modificado: Math.floor(s.mtimeMs), tamano: s.size };   // el validador del core la rechazará por tamaño
+    const texto = await fs.readFile(ruta, 'utf8');
+    return { estado: 'ok', texto, hash: huellaDe(texto), modificado: Math.floor(s.mtimeMs), tamano: s.size };
+  } catch (e) { return { estado: estadoDeError(e) as 'permiso' | 'falta' }; }
+}
+export async function fechaDefinicion(dir: string, nombre: unknown): Promise<number | null> {
+  if (!nombreDefinicionValido(nombre)) return null;
+  try { const s = await fs.stat(path.join(dir, nombre)); return s.isFile() ? Math.floor(s.mtimeMs) : null; } catch { return null; }
+}
+
+export type EscrituraDefinicion = { ok: true; hash: string; modificado: number } | { ok: false; motivo: 'cambio' | 'existe' | 'permiso' | 'error'; aviso?: string };
+/**
+ * Escribe la definición de forma atómica y condicionada. `esperado` null: sólo crea (un archivo temporal se enlaza con `link`, que nunca pisa;
+ * si el sistema no lo permite, se usa `wx`). Con `esperado`: sólo reemplaza si el contenido actual sigue teniendo esa huella (si no, 'cambio').
+ * Entre la comprobación y el renombrado queda una ventana mínima (no hay candado entre procesos): se documenta como límite. Nunca sigue un enlace simbólico.
+ */
+export async function escribirDefinicionArchivo(dir: string, nombre: unknown, texto: unknown, esperado: unknown): Promise<EscrituraDefinicion> {
+  if (!nombreDefinicionValido(nombre) || typeof texto !== 'string' || texto.length > MAX_DEFINICION || (esperado !== null && typeof esperado !== 'string')) return { ok: false, motivo: 'error', aviso: 'Datos no válidos' };
+  const ruta = path.join(dir, nombre);
+  try {
+    const l = await fs.lstat(ruta).catch(() => null);
+    if (l?.isSymbolicLink()) return { ok: false, motivo: 'error', aviso: 'La definición es un enlace simbólico: no se escribe' };
+    if (esperado === null) {
+      if (l) return { ok: false, motivo: 'existe' };
+      const tmp = `${ruta}.${process.pid}.${Date.now()}.tmp`;
+      try {
+        await fs.writeFile(tmp, texto, { encoding: 'utf8', flag: 'wx' });
+        try { await fs.link(tmp, ruta); }
+        catch (e) {
+          if (codigo(e) === 'EEXIST') return { ok: false, motivo: 'existe' };
+          await fs.writeFile(ruta, texto, { encoding: 'utf8', flag: 'wx' });   // sin enlaces duros (algunas unidades): creación exclusiva directa
+        }
+      } finally { await fs.rm(tmp, { force: true }).catch(() => {}); }
+    } else {
+      if (!l || !l.isFile()) return { ok: false, motivo: 'cambio' };
+      if (huellaDe(await fs.readFile(ruta, 'utf8')) !== esperado) return { ok: false, motivo: 'cambio' };
+      await escrituraAtomica(ruta, texto);
+    }
+    return { ok: true, hash: huellaDe(texto), modificado: Math.floor((await fs.stat(ruta)).mtimeMs) };
+  } catch (e) {
+    if (codigo(e) === 'EACCES' || codigo(e) === 'EPERM' || codigo(e) === 'EROFS') return { ok: false, motivo: 'permiso' };
+    if (codigo(e) === 'EEXIST') return { ok: false, motivo: 'existe' };
+    return { ok: false, motivo: 'error', aviso: (e as Error).message };
+  }
+}
+
+export async function puedeEscribirCarpeta(dir: string): Promise<boolean> {
+  try { await fs.access(dir, fsConstants.W_OK); return (await fs.stat(dir)).isDirectory(); } catch { return false; }
 }

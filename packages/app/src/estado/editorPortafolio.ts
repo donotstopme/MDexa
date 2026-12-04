@@ -161,6 +161,7 @@ export class EditorPortafolio {
   private async sesionDe(ref: string): Promise<Sesion | null> {
     let s = this.sesiones.get(ref);
     if (s) return s;
+    if (this.op.store.esArchivado(ref)) { this.op.ui.avisar(tr('«{p}» está archivado: desarchívalo para editarlo.', { p: this.nombreDe(ref) })); return null; }   // un archivado no se edita ni toma candado por el Portafolio
     const p = this.proyectos().find(x => x.ref === ref);
     s = new Sesion({
       almacen: this.almacenDe(ref), ui: this.ui(() => this.nombreDe(ref)), usuario: this.op.usuario(),
@@ -206,6 +207,7 @@ export class EditorPortafolio {
   /** Toma el proyecto si hace falta. Devuelve null si quedó tomado, o el motivo por el que no. */
   private async asegurarTomado(ref: string): Promise<string | null> {
     if (this.enEdicion(ref)) return null;
+    if (this.op.store.esArchivado(ref)) return tr('está archivado');
     if (!this.op.almacen.disponible()) return tr('este navegador no permite escribir archivos');
     if (!(await this.asegurarUsuario())) return tr('falta tu nombre');
     const s = await this.sesionDe(ref);
