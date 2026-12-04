@@ -18,9 +18,9 @@ export const ponerNombreApp = (v: unknown): void => { NOMBRE_APP = limpiaMarca(v
 export const VERSION_MDEXA = 19;
 /** Con la que se guardan los archivos sin hitos, para que las versiones anteriores puedan seguir editándolos */
 export const VERSION_SIN_HITOS = 18;
-export const VERSION_TXT = '1.44.0';
+export const VERSION_TXT = '1.44.1';
 /** Fecha de esta versión («d mmm aaaa» en español), la que se ve junto a la versión en el menú Más y en el manual */
-export const VERSION_FECHA = '2 dic 2026';
+export const VERSION_FECHA = '4 dic 2026';
 /** La fecha de la versión en el idioma pedido (en inglés, «Dec 1, 2026») */
 export function versionFecha(idioma: 'es' | 'en'): string {
   if (idioma !== 'en') return VERSION_FECHA;

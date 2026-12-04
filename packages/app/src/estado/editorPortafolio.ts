@@ -65,6 +65,7 @@ export class EditorPortafolio {
   private modoPrevio = new Map<string, string>();
   private epoca = new Map<string, number>();
   private timers = new Map<string, ReturnType<typeof setTimeout>>();
+  private errorPrevio = new Map<string, { err: string; t: number }>();
   private ultimo = new Map<string, number>();
   private sinPermiso = new Set<string>();
   private pila: Grupo[] = [];
@@ -175,6 +176,11 @@ export class EditorPortafolio {
 
   /** Una sesión que dejó de estar en edición sin que la soltaras (alguien tomó el archivo, versión nueva…) */
   private alCambiarSesion(ref: string) {
+    // Un error de guardado de un proyecto (archivo que ya no existe, volumen desmontado, sin permiso) no tiene banner propio en el Portafolio: se avisa aquí
+    const err = this.sesiones.get(ref)?.getSnapshot().error ?? null;
+    const previo = this.errorPrevio.get(ref), ahora = Date.now();
+    if (err && (err !== previo?.err || ahora - previo.t > 5000)) { this.op.ui.avisar(`«${this.nombreDe(ref)}»: ${err}`); this.errorPrevio.set(ref, { err, t: ahora }); }   // el mismo error se repite si pasaron >5 s (otro intento fallido)
+    else if (!err) this.errorPrevio.delete(ref);
     const modo = this.sesiones.get(ref)?.getSnapshot().modo, antes = this.modoPrevio.get(ref);
     if (modo && modo !== antes) {
       this.modoPrevio.set(ref, modo);

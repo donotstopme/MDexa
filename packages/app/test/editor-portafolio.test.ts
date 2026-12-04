@@ -62,6 +62,17 @@ describe('EditorPortafolio', () => {
     expect(editor.getSnapshot().fusion.doc.actividades.find(a => a.id === id)!.estado).toBe('Backlog');
   });
 
+  it('si falla el guardado de un proyecto (archivo borrado, volumen desmontado) se avisa con su nombre', async () => {
+    const { alm, editor, avisos } = await armar();
+    const [id] = ids(editor, 'a');
+    editor.editar(cambiarEstados([id!], 'Backlog'));
+    await editor.esperar();
+    alm.escribir = async () => { throw new Error('El archivo del proyecto ya no existe'); };
+    editor.editar(cambiarEstados([id!], 'Terminado'));
+    await editor.esperar();
+    expect(avisos.some(m => m.startsWith('«Alfa»: No se pudo guardar') && m.includes('ya no existe'))).toBe(true);
+  });
+
   it('un cambio que no cambia nada no toma ni escribe', async () => {
     const { alm, editor } = await armar();
     editor.editar(d => d); editor.editar(d => ({ ...d, actividades: [...d.actividades] }));

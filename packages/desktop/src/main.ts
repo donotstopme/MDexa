@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, shell, type MenuItemConstruc
 import { watch, promises as fs, type FSWatcher } from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { cargarRegistro, escrituraAtomica, fechasModificacion, guardarDato, guardarRegistro, leerDato, leerMarca, leerOrigen, leerRef, escribirRef, pistasDe, pedidoReconexion, nombreCoincide, nombreMdNuevo, rutaNuevaEnCarpeta, crearNuevo, ArchivoExistente, guardarImagenRef, leerImagenRef, borrarImagenRef, nombreSeguro, publico, registrar, rutaImagenSegura, rutaDeRef, resolverDentro, rutaRelativaDe, listarDefiniciones, leerDefinicionArchivo, fechaDefinicion, escribirDefinicionArchivo, puedeEscribirCarpeta, type OrigenRegistro } from './archivos';
+import { cargarRegistro, escrituraAtomica, fechasModificacion, guardarDato, guardarRegistro, leerDato, leerMarca, leerOrigen, leerRef, escribirRef, pistasDe, pedidoReconexion, nombreCoincide, nombreMdNuevo, rutaNuevaEnCarpeta, crearNuevo, ArchivoExistente, guardarImagenRef, leerImagenRef, borrarImagenRef, guardarImagenAbs, leerImagenAbs, borrarImagenAbs, nombreSeguro, publico, registrar, rutaImagenSegura, rutaDeRef, resolverDentro, rutaRelativaDe, listarDefiniciones, leerDefinicionArchivo, fechaDefinicion, escribirDefinicionArchivo, puedeEscribirCarpeta, type OrigenRegistro } from './archivos';
 
 const esMac = process.platform === 'darwin', esDev = !app.isPackaged && !!process.env.MDEXA_DEV_URL;
 const carpetaDatos = () => path.join(app.getPath('userData'), 'datos');
@@ -13,6 +13,7 @@ const rutaVentana = () => path.join(app.getPath('userData'), 'ventana.json');
 let archivoActual: string | null = null;
 let ventana: BrowserWindow | null = null;
 let vigilante: FSWatcher | null = null, temporizador: NodeJS.Timeout | null = null;
+let saliendo = false;   // true cuando la app se cierra entera (Cmd+Q): tras soltar los candados se continúa la salida
 
 // Portafolio: id opaco -> ruta, sólo en este proceso (la página nunca ve rutas)
 const rutaRegistro = () => path.join(app.getPath('userData'), 'portafolio-origenes.json');
@@ -72,18 +73,16 @@ function registrarIpc() {
   });
   ipcMain.handle('imagen:guardar', async (_e, ruta: unknown, datos: unknown) => {
     const abs = archivoActual && typeof ruta === 'string' ? rutaImagenSegura(archivoActual, ruta) : null;
-    if (!abs || !(datos instanceof ArrayBuffer || ArrayBuffer.isView(datos))) throw new Error('Ruta de imagen no válida');
-    await fs.mkdir(path.dirname(abs), { recursive: true });
-    await fs.writeFile(abs, ArrayBuffer.isView(datos) ? Buffer.from(datos.buffer, datos.byteOffset, datos.byteLength) : Buffer.from(datos));
+    if (!abs) throw new Error('Ruta de imagen no válida');
+    await guardarImagenAbs(abs, datos);
   });
   ipcMain.handle('imagen:leer', async (_e, ruta: unknown) => {
     const abs = archivoActual && typeof ruta === 'string' ? rutaImagenSegura(archivoActual, ruta) : null;
-    if (!abs) return null;
-    try { const b = await fs.readFile(abs); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); } catch { return null; }
+    return abs ? leerImagenAbs(abs) : null;
   });
   ipcMain.handle('imagen:borrar', async (_e, ruta: unknown) => {
     const abs = archivoActual && typeof ruta === 'string' ? rutaImagenSegura(archivoActual, ruta) : null;
-    if (abs) await fs.rm(abs, { force: true });
+    if (abs) await borrarImagenAbs(abs);
   });
   ipcMain.handle('portafolio:archivos', async () => {
     const r = await dialog.showOpenDialog(ventana!, { title: 'Agregar archivos al portafolio', properties: ['openFile', 'multiSelections'], filters: filtros });
@@ -194,6 +193,18 @@ async function crearVentana() {
   const w = ventana;
   w.once('ready-to-show', () => w.show());
   w.on('close', () => { if (!w.isMinimized() && !w.isFullScreen()) void fs.writeFile(rutaVentana(), JSON.stringify(w.getBounds())).catch(() => {}); });
+  // Antes de cerrar, la página suelta los candados que tenga (archivo y Portafolio); se espera a que avise (con tope) para no dejarlos tomados 5 min
+  let soltando = false, listo = false;
+  const terminar = () => { if (listo) return; listo = true; if (!w.isDestroyed()) w.close(); if (saliendo) app.quit(); };
+  w.on('close', e => {
+    if (listo || w.webContents.isCrashed() || w.webContents.isLoading()) return;
+    e.preventDefault();
+    if (soltando) return;
+    soltando = true;
+    ipcMain.once('ventana:lista', terminar);
+    w.webContents.send('ventana:cerrar');
+    setTimeout(terminar, 4000);
+  });
   w.on('closed', () => { ventana = null; vigilante?.close(); });
 
   // Enlaces: los de internet y el correo se abren fuera; sólo se permiten ventanas en blanco (el reporte que se imprime)
@@ -209,6 +220,7 @@ async function crearVentana() {
   else await w.loadFile(app.isPackaged ? path.join(process.resourcesPath, 'app', 'index.html') : path.join(__dirname, '..', '..', 'app', 'dist', 'index.html'));
 }
 
+app.on('before-quit', () => { saliendo = true; });
 if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (ventana) { if (ventana.isMinimized()) ventana.restore(); ventana.focus(); } });

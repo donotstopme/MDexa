@@ -1,6 +1,6 @@
 {
   "name": "@mdexa/desktop",
-  "version": "1.44.0",
+  "version": "1.44.1",
   "private": true,
   "description": "MDexa: actividades de equipo en un archivo .md compartido",
   "author": {
@@ -17,12 +17,14 @@
     "dist:mac": "npm run build && electron-builder --mac --x64 --arm64",
     "dist:win": "npm run build && electron-builder --win --x64",
     "dist:linux": "npm run build && electron-builder --linux --x64",
-    "dist:dir": "npm run build && electron-builder --dir"
+    "dist:dir": "npm run build && electron-builder --dir",
+    "e2e": "node test-e2e/portafolio.e2e.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "electron": "41.10.7",
     "electron-builder": "^26.0.0",
+    "playwright-core": "^1.65.2",
     "typescript": "^5.6.0",
     "vitest": "^2.1.0"
   },

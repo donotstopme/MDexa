@@ -199,33 +199,49 @@ async function carpetaSinEnlace(abs: string): Promise<void> {
   try { if ((await fs.lstat(dir)).isSymbolicLink()) throw new Error('La carpeta de imágenes no puede ser un enlace'); }
   catch (e) { if (codigo(e) !== 'ENOENT') throw e; }
 }
+/** Ni la imagen: un enlace simbólico a un archivo ajeno haría que escribir (o leer) tocara algo fuera de la carpeta de imágenes */
+async function imagenSinEnlace(abs: string): Promise<void> {
+  try { if ((await fs.lstat(abs)).isSymbolicLink()) throw new Error('La imagen no puede ser un enlace'); }
+  catch (e) { if (codigo(e) !== 'ENOENT') throw e; }
+}
 
-export async function guardarImagenRef(registro: OrigenRegistro[], ref: unknown, ruta: unknown, datos: unknown): Promise<void> {
-  const abs = rutaImagenDeRef(registro, ref, ruta);
-  if (!abs) throw new Error('Ruta de imagen no válida');
+/** Operaciones sobre una imagen ya resuelta con `rutaImagenSegura` (las usan el archivo abierto y los proyectos del Portafolio) */
+export async function guardarImagenAbs(abs: string, datos: unknown): Promise<void> {
   if (!(datos instanceof ArrayBuffer || ArrayBuffer.isView(datos))) throw new Error('Datos de imagen no válidos');
   const buf = ArrayBuffer.isView(datos) ? Buffer.from(datos.buffer, datos.byteOffset, datos.byteLength) : Buffer.from(datos);
   if (buf.length > MAX_IMAGEN) throw new Error('La imagen es demasiado grande');
   await carpetaSinEnlace(abs);
   await fs.mkdir(path.dirname(abs), { recursive: true });
   await carpetaSinEnlace(abs);
+  await imagenSinEnlace(abs);
   await fs.writeFile(abs, buf);
 }
-export async function leerImagenRef(registro: OrigenRegistro[], ref: unknown, ruta: unknown): Promise<ArrayBuffer | null> {
-  const abs = rutaImagenDeRef(registro, ref, ruta);
-  if (!abs) return null;
+export async function leerImagenAbs(abs: string): Promise<ArrayBuffer | null> {
   try {
-    await carpetaSinEnlace(abs);
+    await carpetaSinEnlace(abs); await imagenSinEnlace(abs);
     const b = await fs.readFile(abs);
     return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
   } catch { return null; }
 }
-export async function borrarImagenRef(registro: OrigenRegistro[], ref: unknown, ruta: unknown): Promise<void> {
+export async function borrarImagenAbs(abs: string): Promise<void> {
+  await carpetaSinEnlace(abs);
+  await fs.rm(abs, { force: true });   // si fuera un enlace se quita el enlace, nunca su destino
+}
+
+export const guardarImagenRef = async (registro: OrigenRegistro[], ref: unknown, ruta: unknown, datos: unknown): Promise<void> => {
   const abs = rutaImagenDeRef(registro, ref, ruta);
   if (!abs) throw new Error('Ruta de imagen no válida');
-  await carpetaSinEnlace(abs);
-  await fs.rm(abs, { force: true });
-}
+  await guardarImagenAbs(abs, datos);
+};
+export const leerImagenRef = async (registro: OrigenRegistro[], ref: unknown, ruta: unknown): Promise<ArrayBuffer | null> => {
+  const abs = rutaImagenDeRef(registro, ref, ruta);
+  return abs ? leerImagenAbs(abs) : null;
+};
+export const borrarImagenRef = async (registro: OrigenRegistro[], ref: unknown, ruta: unknown): Promise<void> => {
+  const abs = rutaImagenDeRef(registro, ref, ruta);
+  if (!abs) throw new Error('Ruta de imagen no válida');
+  await borrarImagenAbs(abs);
+};
 
 /* ---- Compartir y crear (Portafolio) ---- */
 

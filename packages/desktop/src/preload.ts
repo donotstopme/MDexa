@@ -47,6 +47,10 @@ const api: ApiEscritorio = {
     guardar: (clave, valor) => ipcRenderer.invoke('dato:guardar', clave, valor),
   },
   marca: () => ipcRenderer.invoke('marca:leer'),
+  alCerrar: cb => {
+    ipcRenderer.removeAllListeners('ventana:cerrar');
+    ipcRenderer.on('ventana:cerrar', () => { void Promise.resolve().then(cb).catch(() => {}).finally(() => ipcRenderer.send('ventana:lista')); });
+  },
   alCambiarArchivo: cb => {
     const f = () => cb();
     ipcRenderer.on('archivo:cambio', f);

@@ -230,6 +230,8 @@ export function App() {
       const q = enPRef.current ? editor : sesion;
       if (k === 'y' || ev.shiftKey) q.rehacer(); else q.deshacer();
     };
+    // Escritorio: al cerrar la ventana el proceso principal espera a que se suelten los candados (pagehide ya no alcanza a terminar sus lecturas y escrituras)
+    window.mdexaEscritorio?.alCerrar?.(async () => { await sesion.cerrarVisita(); if (!sesion.getSnapshot().copiaLocal) await sesion.soltar(); await editor.soltarTodos(); });
     window.addEventListener('pagehide', salir); window.addEventListener('keydown', tecla); window.addEventListener('beforeunload', antes);
     return () => { window.removeEventListener('pagehide', salir); window.removeEventListener('beforeunload', antes); window.removeEventListener('keydown', tecla); };
   }, [sesion, editor]);

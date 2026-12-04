@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cargarRegistro, fechasModificacion, guardarRegistro, leerOrigen, leerRef, escribirRef, listarMd, publico, registrar, rutaDeRef, escrituraAtomica, guardarDato, leerDato, leerMarca, nombreSeguro, rutaImagenSegura, pareceArchivoMDexa, rutaImagenDeRef, guardarImagenRef, leerImagenRef, borrarImagenRef, MAX_IMAGEN, pistasDe, pistaValida, nombreCoincide, pedidoReconexion, nombreMdNuevo, rutaNuevaEnCarpeta, crearNuevo, ArchivoExistente, segmentosRelativos, resolverDentro, rutaRelativaDe, listarDefiniciones, leerDefinicionArchivo, fechaDefinicion, escribirDefinicionArchivo, puedeEscribirCarpeta, nombreDefinicionValido, huellaDe, SUFIJO_DEFINICION } from '../src/archivos';
+import { guardarImagenAbs, leerImagenAbs, borrarImagenAbs, cargarRegistro, fechasModificacion, guardarRegistro, leerOrigen, leerRef, escribirRef, listarMd, publico, registrar, rutaDeRef, escrituraAtomica, guardarDato, leerDato, leerMarca, nombreSeguro, rutaImagenSegura, pareceArchivoMDexa, rutaImagenDeRef, guardarImagenRef, leerImagenRef, borrarImagenRef, MAX_IMAGEN, pistasDe, pistaValida, nombreCoincide, pedidoReconexion, nombreMdNuevo, rutaNuevaEnCarpeta, crearNuevo, ArchivoExistente, segmentosRelativos, resolverDentro, rutaRelativaDe, listarDefiniciones, leerDefinicionArchivo, fechaDefinicion, escribirDefinicionArchivo, puedeEscribirCarpeta, nombreDefinicionValido, huellaDe, SUFIJO_DEFINICION } from '../src/archivos';
 import { symlinkSync, lstatSync } from 'node:fs';
 
 let dir = '';
@@ -390,5 +390,35 @@ describe('portafolio compartido: definición', () => {
     expect(await listarDefiniciones(path.join(dir, 'no-existe'))).toEqual([]);
     expect(await puedeEscribirCarpeta(dir)).toBe(true);
     expect(await puedeEscribirCarpeta(path.join(dir, 'no-existe'))).toBe(false);
+  });
+});
+
+describe('imágenes del archivo abierto (guardarImagenAbs, leerImagenAbs, borrarImagenAbs)', () => {
+  const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]).buffer;
+  it('guarda, lee y borra dentro de la carpeta de imágenes', async () => {
+    const abs = path.join(dir, 'p-imagenes', 'a.png');
+    await guardarImagenAbs(abs, png);
+    expect(new Uint8Array((await leerImagenAbs(abs))!)).toEqual(new Uint8Array(png));
+    await borrarImagenAbs(abs);
+    expect(await leerImagenAbs(abs)).toBeNull();
+  });
+  it('rechaza datos no binarios y de más de 20 MB sin escribir nada', async () => {
+    const abs = path.join(dir, 'p-imagenes', 'g.png');
+    await expect(guardarImagenAbs(abs, 'texto')).rejects.toThrow();
+    await expect(guardarImagenAbs(abs, new Uint8Array(MAX_IMAGEN + 1).buffer)).rejects.toThrow(/grande/);
+    expect(readdirSync(dir)).toEqual([]);
+  });
+  it('no escribe ni lee a través de enlaces simbólicos (carpeta ni imagen)', async () => {
+    const fuera = path.join(dir, 'fuera'); mkdirSync(fuera); writeFileSync(path.join(fuera, 'secreto.txt'), 'NO TOCAR');
+    symlinkSync(fuera, path.join(dir, 'a-imagenes'), 'dir');
+    await expect(guardarImagenAbs(path.join(dir, 'a-imagenes', 'x.png'), png)).rejects.toThrow(/enlace/);
+    expect(readdirSync(fuera)).toEqual(['secreto.txt']);
+    mkdirSync(path.join(dir, 'b-imagenes'));
+    symlinkSync(path.join(fuera, 'secreto.txt'), path.join(dir, 'b-imagenes', 'e.png'));
+    await expect(guardarImagenAbs(path.join(dir, 'b-imagenes', 'e.png'), png)).rejects.toThrow(/enlace/);
+    expect(await leerImagenAbs(path.join(dir, 'b-imagenes', 'e.png'))).toBeNull();
+    expect(readFileSync(path.join(fuera, 'secreto.txt'), 'utf8')).toBe('NO TOCAR');
+    await borrarImagenAbs(path.join(dir, 'b-imagenes', 'e.png'));   // quita el enlace, nunca el destino
+    expect(readFileSync(path.join(fuera, 'secreto.txt'), 'utf8')).toBe('NO TOCAR');
   });
 });

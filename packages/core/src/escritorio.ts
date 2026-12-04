@@ -81,6 +81,11 @@ export interface ApiEscritorio {
   dato: { leer(clave: string): Promise<unknown>; guardar(clave: string, valor: unknown): Promise<void> };
   /** Personalización junto al .md abierto: el texto de mdexa-config.js y logo.png como data URL (null si no están) */
   marca(): Promise<{ config: string | null; logo: string | null }>;
+  /**
+   * La ventana se va a cerrar: el proceso principal espera (hasta unos segundos) a que la página termine de soltar los candados que tenga
+   * (archivo abierto y proyectos del Portafolio). `cb` debe devolver una promesa que se cumple al terminar.
+   */
+  alCerrar?(cb: () => Promise<void>): void;
   /** Avisa cuando el archivo abierto cambió en disco (otra persona lo guardó). Devuelve la función para dejar de escuchar. */
   alCambiarArchivo(cb: () => void): () => void;
 }
