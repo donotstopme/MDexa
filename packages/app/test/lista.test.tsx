@@ -46,10 +46,10 @@ describe('Lista (diseño original)', () => {
   });
   it('en edición hay campos con lista de responsables (combo con alta libre) y botones de editar/eliminar', () => {
     const h = lista(demo, 'negocio', true);
-    expect(h).toContain('list="listaResp"');
+    expect(h).toContain('role="combobox"');
     expect(h).toContain('aria-label="Eliminar"');
     expect(h).toContain('class="ed est es-');
-    expect(lista(demo)).not.toContain('list="listaResp"');
+    expect(lista(demo)).not.toContain('role="combobox"');
   });
   it('muestra marcas de bloqueada por dependencias, repetición y subtareas', () => {
     const h = lista(demo, '');

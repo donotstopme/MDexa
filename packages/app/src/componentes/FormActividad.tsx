@@ -5,6 +5,7 @@ import {
 } from '@mdexa/core';
 import { Ico } from '../original/iconos';
 import { CampoTit, Opciones } from './Campos';
+import { CampoCombo } from './CampoCombo';
 import { IcoPri, IcoTam, colorEstado } from '../original/piezas';
 import { t as tr, tx, useIdioma } from '../estado/idioma';
 
@@ -125,8 +126,8 @@ export function FormActividad({ doc, id, preset = {}, nNotas = 0, onCerrar, onGu
           <div className="grid">
             <label className="todo"><CampoTit ico="lista" req>{tr('Actividad')}</CampoTit>
               <textarea rows={3} placeholder={tr('Escribe una actividad, o pega varias, una por línea')} value={f.actividad} onChange={e => set('actividad', e.target.value)} autoFocus /></label>
-            <label><CampoTit ico="tienda" req>{tr('Negocio')}</CampoTit><input list="listaNeg" placeholder={tr('Ej. Tienda Centro')} value={f.negocio} onChange={e => set('negocio', e.target.value)} /></label>
-            <label><CampoTit ico="usuario">{tr('Responsable')}</CampoTit><input list="listaResp" placeholder={tr('Elige uno o escribe uno nuevo')} value={f.responsable} onChange={e => set('responsable', e.target.value)} />
+            <label><CampoTit ico="tienda" req>{tr('Negocio')}</CampoTit><CampoCombo campo="negocio" valor={f.negocio} opciones={negocios} placeholder={tr('Ej. Tienda Centro')} onChange={v => set('negocio', v)} /></label>
+            <label><CampoTit ico="usuario">{tr('Responsable')}</CampoTit><CampoCombo campo="responsable" valor={f.responsable} opciones={responsables} placeholder={tr('Elige uno o escribe uno nuevo')} onChange={v => set('responsable', v)} />
               {nuevoResp && <span className="nota-dep">{tr('Se creará «{n}» como responsable nuevo.', { n: f.responsable.trim() })}</span>}</label>
             <div className="campo todo"><CampoTit ico="tablero">{tr('Estado')}</CampoTit>
               <Opciones nombre="fEst" etiqueta="Estado" valor={f.estado} onChange={v => setF(x => ({ ...x, estado: v, terminada: v === 'Terminado' && !x.terminada ? hoy() : x.terminada }))}
@@ -186,8 +187,6 @@ export function FormActividad({ doc, id, preset = {}, nNotas = 0, onCerrar, onGu
             </div>
           </div>
         </form>
-        <datalist id="listaNeg">{negocios.map(n => <option key={n} value={n} />)}</datalist>
-        <datalist id="listaResp">{responsables.map(r => <option key={r} value={r} />)}</datalist>
         <datalist id="listaEtq">{todasE.map(t => <option key={t} value={t} />)}</datalist>
         <datalist id="listaActs">{otras.map(x => <option key={x.id} value={`#${x.id} ${nomCorto(x).slice(0, 60)}`} />)}</datalist>
       </dialog>

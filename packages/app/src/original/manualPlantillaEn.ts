@@ -68,7 +68,7 @@ export const MANUAL_PLANTILLA_EN = `<div class="manual">
   <p class="nota">The <code>.md</code> file always stores the statuses in Spanish (<code>Backlog</code>, <code>Planeado</code>, <code>En progreso</code>, <code>Terminado</code>, <code>Cancelado</code>), whatever language the interface is in.</p>
 
   <h2 id="man-6">Editing in the table</h2>
-  <p>With the file taken you can change the <b>size</b>, <b>owner</b>, <b>dates</b> and <b>status</b> directly in the table. The change is saved immediately and the cell lights up in green. In the owner field, <kbd>Enter</kbd> confirms and <kbd>Esc</kbd> undoes. The activity text and the business are changed with <b>Edit</b>.</p>
+  <p>With the file taken you can change the <b>size</b>, <b>owner</b>, <b>dates</b> and <b>status</b> directly in the table. The change is saved immediately and the cell lights up in green. Clicking the owner field opens the list of people: pick one, or type to filter it or enter a new name (<kbd>↑</kbd> <kbd>↓</kbd> move through the list, <kbd>Enter</kbd> confirms and <kbd>Esc</kbd> undoes). The activity text and the business are changed with <b>Edit</b>.</p>
 
   <h2 id="man-7">Project goal</h2>
   <p>It is the period in which development must be completed. It is set when the file is created and can be changed with <b>Edit goal</b> (with the file taken). Above the table, the <b>elapsed time</b> is compared against the <b>finished activities</b> and the pace is shown: <span class="es-verde">On track</span>, <span class="es-amar">Slightly behind</span> or <span class="es-rojo">Behind</span>.</p>

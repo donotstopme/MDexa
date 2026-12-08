@@ -11,6 +11,7 @@ import type { Acciones, Seleccion } from './acciones';
 import { CajaGrupo, CajaSel } from './Cajas';
 import { textoDeps } from './mover';
 import { BotonImgs, BotonNotas, BotonSubs, ChipEstado, ChipRepite, ChipsDeps, Etqs, Fecha, IcoTam, MarcaNov, Nd, PriBadge, Resaltar, TamBadge, colorEstado, fmtTxt } from '../original/piezas';
+import { CampoCombo } from '../componentes/CampoCombo';
 
 export interface Edicion { editar(fn: (d: Documento) => Documento): void }
 
@@ -37,12 +38,12 @@ export function IconoGrupo({ info, doc }: { info: InfoGrupo; doc: Documento }) {
   return <Ico n={info.icono} t={15} />;
 }
 
-/** Campo de texto que guarda al salir o con Enter; Escape lo deja como estaba. `list` = combo con opciones y alta libre. */
-function CampoEd({ a, campo, tipo = 'text', lista, onGuardar }: { a: Actividad; campo: 'responsable' | 'inicio' | 'fin'; tipo?: string; lista?: string; onGuardar(v: string): void }) {
+/** Campo de texto que guarda al salir o con Enter; Escape lo deja como estaba. */
+function CampoEd({ a, campo, tipo = 'text', onGuardar }: { a: Actividad; campo: 'inicio' | 'fin'; tipo?: string; onGuardar(v: string): void }) {
   const v = a[campo] || '';
   const [txt, setT] = useState(v), [ant, setAnt] = useState(v);
   if (v !== ant) { setAnt(v); setT(v); }
-  return <input className={`ed${v ? '' : ' sinvalor'}`} type={tipo} list={lista} value={txt} placeholder="—" data-id={a.id} data-campo={campo}
+  return <input className={`ed${v ? '' : ' sinvalor'}`} type={tipo} value={txt} placeholder="—" data-id={a.id} data-campo={campo}
     onChange={e => { setT(e.target.value); if (tipo === 'date') onGuardar(e.target.value); }}
     onBlur={() => { if (tipo !== 'date' && txt.trim() !== v) onGuardar(txt.trim()); }}
     onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setT(v); (e.target as HTMLInputElement).blur(); } }} />;
@@ -60,6 +61,7 @@ export function Lista(p: Props) {
   const cols = COLS.filter(([k]) => (k === 'negocio' ? conNeg : k === 'actividad' || mostrar(k)));
   const nCols = cols.length + 1 + (ed ? 2 : 0) + (!ed && p.abrir ? 1 : 0);
   const lista = p.bloques.flatMap(b => b.items);
+  const personas = [...new Set(doc.actividades.map(a => a.responsable).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
 
   const cambiar = (a: Actividad, parche: Partial<Actividad>) => edicion?.editar(d => ({ ...d, actividades: d.actividades.map(x => (x.id === a.id ? { ...x, ...parche } : x)) }));
   const guardarCampo = (a: Actividad, campo: 'responsable' | 'inicio' | 'fin', v: string) => {
@@ -99,7 +101,7 @@ export function Lista(p: Props) {
             <select className="ed" title={a.tamano ? t(TAMANOS[a.tamano].txt) : t('Sin tamaño')} value={a.tamano} onChange={e => cambiar(a, { tamano: e.target.value as Tamano | '' })}>
               <option value="">—</option>{Object.keys(TAMANOS).map(x => <option key={x}>{x}</option>)}</select>{a.tamano === 'XL' && <span className="tam tam-XL" title={t('Debería partirse')}>⚠</span>}</div>
           : <TamBadge t={a.tamano} />}</td>}
-        {mostrar('responsable') && <td data-t={t('Responsable')}>{ed ? <CampoEd a={a} campo="responsable" lista="listaResp" onGuardar={v => guardarCampo(a, 'responsable', v)} /> : a.responsable || <Nd />}</td>}
+        {mostrar('responsable') && <td data-t={t('Responsable')}>{ed ? <CampoCombo campo="responsable" id={a.id} valor={a.responsable} opciones={personas} onGuardar={v => guardarCampo(a, 'responsable', v)} /> : a.responsable || <Nd />}</td>}
         {mostrar('inicio') && <td data-t={t('Inicio')}>{ed ? <CampoEd a={a} campo="inicio" tipo="date" onGuardar={v => guardarCampo(a, 'inicio', v)} /> : <Fecha d={a.inicio} />}</td>}
         {mostrar('fin') && <td data-t={t('Fin')}>{ed ? <CampoEd a={a} campo="fin" tipo="date" onGuardar={v => guardarCampo(a, 'fin', v)} /> : <Fecha d={a.fin} />}</td>}
         {mostrar('estado') && <td data-t={t('Estado')}><div className="celda-est">
