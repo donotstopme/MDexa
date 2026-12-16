@@ -130,6 +130,26 @@ describe('Sesion', () => {
     s.destruir();
   });
 
+  it('se suelta solo tras 5 min sin cambios tuyos; los latidos no cuentan y un cambio reinicia la cuenta', async () => {
+    vi.useFakeTimers();
+    const { d, almacen } = disco(MD);
+    const { s } = persona(almacen(), 'Ana');
+    await s.abrir(); await s.tomar();
+    const cambio = () => s.editar(x => ({ ...x, actividades: x.actividades.map(a => (a.id === 1 ? { ...a, actividad: a.actividad + '.' } : a)) }));
+    await vi.advanceTimersByTimeAsync(4 * 60e3);
+    cambio(); await s.esperar();   // reinicia la cuenta
+    await vi.advanceTimersByTimeAsync(4 * 60e3);
+    expect(s.getSnapshot().modo).toBe('edicion');   // 8 min desde que se tomó, 4 desde el último cambio
+    expect(parseMD(d.texto).candado?.usuario).toBe('Ana');
+    await vi.advanceTimersByTimeAsync(61e3);
+    await s.esperar();
+    expect(s.getSnapshot().modo).toBe('lectura');
+    expect(parseMD(d.texto).candado).toBeNull();
+    expect(s.getSnapshot().soltadoPorInactividad).toBe(5);
+    s.cerrarAvisoInactividad(); expect(s.getSnapshot().soltadoPorInactividad).toBeNull();
+    s.destruir();
+  });
+
   it('en lectura, refrescar trae los cambios de otra persona', async () => {
     const { d, almacen } = disco(MD);
     const { s } = persona(almacen(), 'Ana');

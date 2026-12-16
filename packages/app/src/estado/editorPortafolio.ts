@@ -167,6 +167,7 @@ export class EditorPortafolio {
     s = new Sesion({
       almacen: this.almacenDe(ref), ui: this.ui(() => this.nombreDe(ref)), usuario: this.op.usuario(),
       guardarUsuario: this.op.guardarUsuario, latidoMs: this.op.latidoMs, local: this.local,
+      inactividadMs: 0,   // la suelta por inactividad la maneja el editor (con su aviso y su contabilidad)
     });
     if (!(await s.abrirRef(ref))) { s.destruir(); return null; }
     this.sesiones.set(ref, s); this.modoPrevio.set(ref, s.getSnapshot().modo);

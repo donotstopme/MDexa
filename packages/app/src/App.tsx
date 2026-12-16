@@ -51,6 +51,7 @@ import { DialogoAbrir } from './componentes/DialogoAbrir';
 import { DialogoAtajos } from './componentes/DialogoAtajos';
 import { DialogoIcs } from './componentes/DialogoIcs';
 import { DialogoUsuario } from './componentes/DialogoUsuario';
+import { DialogoInactividad } from './componentes/DialogoInactividad';
 import { DialogoImagenes } from './componentes/DialogoImagenes';
 import { DialogoEtiquetasAdmin } from './componentes/DialogoEtiquetasAdmin';
 import { DialogoNegocios } from './componentes/DialogoNegocios';
@@ -923,7 +924,7 @@ export function App() {
   const novIds = novedades.porId;
   
   const banner = <Banner hayArchivo={!!doc} modo={modo} masNuevo={e.masNuevo} versionArchivo={doc?.meta.versionTxt || String(doc?.meta.version ?? '')} puedeEscribir={e.puedeEscribir} copiaLocal={e.copiaLocal ? { restaurada: e.copiaRestaurada, sinDescargar: e.sinDescargar } : undefined}
-        candado={doc?.candado ?? null} usuario={e.usuario} guardado={e.guardado} puedeDeshacer={e.puedeDeshacer} puedeRehacer={e.puedeRehacer}
+        candado={doc?.candado ?? null} usuario={e.usuario} guardado={e.guardado} sueltaEn={enP ? null : e.sueltaEn} puedeDeshacer={e.puedeDeshacer} puedeRehacer={e.puedeRehacer}
         onTomar={() => sesion.tomar()} onSoltar={() => sesion.soltar()} onLiberar={() => sesion.liberar()} onDeshacer={() => sesion.deshacer()} onRehacer={() => sesion.rehacer()} onAbrir={abrirArchivo} onManual={() => setDlg('manual')} pendiente={e.pendiente} onAbrirPendiente={() => void sesion.abrirPendiente()}
         portafolio={enP ? { proyectos: pf.proyectos.filter(p => p.doc).length, hayProyecto: !!docSesion, onVolver: cerrarPortafolio, tomados: ep.tomados.size, minutos: Math.round(INACTIVIDAD_SUELTA / 60e3), onSoltarTodos: () => void editor.soltarTodos(),
           puedeDeshacer: ep.puedeDeshacer, puedeRehacer: ep.puedeRehacer, onDeshacer: () => editor.deshacer(), onRehacer: () => editor.rehacer() } : undefined} />;
@@ -1068,6 +1069,7 @@ export function App() {
       {docDe(cAdm) && dlg === 'etqadmin' && <DialogoEtiquetasAdmin doc={docDe(cAdm)!} editando={editando} onRenombrar={renombrarEtq} onColor={(t, c) => editarEn(cAdm, d => conColorEtiqueta(d, t, c))} onBorrar={borrarEtq} onCerrar={() => setDlg(null)} />}
       {doc && dlg === 'sprint' && <DialogoSprint doc={doc} archivo={e.nombre} hoy={hoy} onCrear={o => void crearSprintDe(o)} onCerrar={() => setDlg(null)} />}
       {dlgPf && <DialogoNombrePortafolio inicial={dlgPf === 'renombrar' ? nombrePf : ''} onCerrar={() => setDlgPf(null)} onListo={n => void (dlgPf === 'renombrar' ? portafolio.renombrar(pf.activoId, n).then(resultadoPf) : portafolio.crear(n).then(() => { if (!enPRef.current) void irAPortafolio(portafolio.getSnapshot().activoId); }))} />}
+      {!enP && e.soltadoPorInactividad !== null && <DialogoInactividad minutos={e.soltadoPorInactividad} onCerrar={() => sesion.cerrarAvisoInactividad()} onTomar={() => { sesion.cerrarAvisoInactividad(); void sesion.tomar(); }} />}
       {pideUsuario && <DialogoUsuario inicial={e.usuario} onListo={n => { pideUsuario.resolver(n); setPideUsuario(null); }} />}
       {toast && <div id="toast" className="ver" role="status">{toast}</div>}
     </div>

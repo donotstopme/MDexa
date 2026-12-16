@@ -5,7 +5,7 @@ import { fmtHora, hace } from '../original/piezas';
 
 export interface Props {
   hayArchivo: boolean; modo: 'lectura' | 'edicion'; masNuevo: boolean; versionArchivo: string; puedeEscribir: boolean;
-  candado: Candado | null; usuario: string; guardado: Date | null; puedeDeshacer: boolean; puedeRehacer: boolean; textoDeshacer?: string;
+  candado: Candado | null; usuario: string; guardado: Date | null; sueltaEn?: number | null; puedeDeshacer: boolean; puedeRehacer: boolean; textoDeshacer?: string;
   onTomar(): void; onSoltar(): void; onLiberar(): void; onDeshacer(): void; onRehacer(): void; onAbrir(): void; onManual?(): void;
   pendiente?: string; onAbrirPendiente?(): void;
   /** Navegador sin File System Access: se edita una copia en memoria, sin candado ni escritura al archivo compartido */
@@ -70,7 +70,10 @@ export function describirEstado(p: Props) {
     ayuda = t('Este navegador no puede bloquear ni escribir el archivo compartido; usa Chrome o Edge para trabajo en equipo.');
   } else if (p.modo === 'edicion') {
     cls = 'mio'; icono = 'lapiz';
-    titulo = <b>{t('Estás editando')}</b>; detalle = p.guardado ? t('Guardado {h}', { h: p.guardado.toLocaleTimeString(idiomaActual() === 'en' ? 'en-US' : 'es-MX') }) : t('Cada cambio se guarda al momento');
+    const loc = idiomaActual() === 'en' ? 'en-US' : 'es-MX';
+    titulo = <b>{t('Estás editando')}</b>;
+    detalle = <>{p.guardado ? t('Guardado {h}', { h: p.guardado.toLocaleTimeString(loc) }) : t('Cada cambio se guarda al momento')}
+      {p.sueltaEn ? <><br />{t('Se soltará a las {h} si no haces cambios', { h: new Date(p.sueltaEn).toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' }) })}</> : null}</>;
     ayuda = t('Nadie más puede editar hasta que sueltes el archivo. Cada cambio se guarda al momento.');
     acciones = <>
       <button className="ico-btn" disabled={!p.puedeDeshacer} onClick={p.onDeshacer} title={p.puedeDeshacer ? t('Deshacer {t} (Ctrl+Z)', { t: p.textoDeshacer ?? '' }) : t('Nada que deshacer')} aria-label={t('Deshacer')}><Ico n="deshacer" /></button>

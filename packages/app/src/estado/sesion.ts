@@ -46,6 +46,10 @@ export interface EstadoSesion {
   sinDescargar: boolean;
   /** Cuándo viste por última vez este archivo (base de las novedades) */
   vistoFecha: string;
+  /** Momento (ms) en que el archivo tomado se soltará solo por inactividad; null si no hay cuenta */
+  sueltaEn: number | null;
+  /** Se soltó solo por inactividad: minutos sin cambios (la app lo muestra en una pantalla hasta que se cierre); null = nada que mostrar */
+  soltadoPorInactividad: number | null;
   /** Último archivo, a la espera de un clic para reabrirlo ('' = ninguno) */
   pendiente: string;
 }
@@ -57,10 +61,14 @@ export interface OpcionesSesion {
   guardarUsuario?: (u: string) => void;
   /** ms entre renovaciones del candado (por defecto 60 s) */
   latidoMs?: number;
+  /** ms sin cambios tuyos tras los que el archivo se suelta solo (por defecto 5 min; 0 = no soltar solo) */
+  inactividadMs?: number;
   /** Datos locales: lo que has visto y los respaldos */
   local?: Local;
 }
 
+/** Sin cambios del usuario durante este tiempo, el archivo tomado se suelta solo */
+export const INACTIVIDAD_ARCHIVO = 5 * 60e3;
 const MAX_RESPALDOS = 40, RESPALDO_AUTO = 10 * 60e3, VISITA_MIN = 60e3;
 
 const fmtHora = (iso: string) => new Date(iso).toLocaleString(localeCore(), { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -77,6 +85,8 @@ export class Sesion {
   private textoCargado = '';
   private cola: Promise<void> = Promise.resolve();
   private timer: ReturnType<typeof setInterval> | null = null;
+  private timerInact: ReturnType<typeof setTimeout> | null = null;
+  private ultimoCambio = 0;
   private readonly alm: Almacenamiento;
   private readonly copiaLocal: boolean;
   private readonly ui: Interaccion;
@@ -93,7 +103,7 @@ export class Sesion {
 
   constructor(private op: OpcionesSesion) {
     this.alm = op.almacen; this.ui = op.ui; this.copiaLocal = !!op.almacen.copiaLocal;
-    this.estado = { doc: null, nombre: '', modo: 'lectura', usuario: op.usuario ?? '', masNuevo: false, error: '', guardado: null, puedeDeshacer: false, puedeRehacer: false, novedades: sinNovedades(), puedeEscribir: true, copiaLocal: !!op.almacen.copiaLocal, copiaRestaurada: false, sinDescargar: false, vistoFecha: '', pendiente: '' };
+    this.estado = { doc: null, nombre: '', modo: 'lectura', usuario: op.usuario ?? '', masNuevo: false, error: '', guardado: null, puedeDeshacer: false, puedeRehacer: false, novedades: sinNovedades(), puedeEscribir: true, copiaLocal: !!op.almacen.copiaLocal, copiaRestaurada: false, sinDescargar: false, vistoFecha: '', sueltaEn: null, soltadoPorInactividad: null, pendiente: '' };
     this.local = op.local ?? localEnMemoria();
   }
 
@@ -302,12 +312,37 @@ export class Sesion {
 
   private iniciarLatido() {
     this.detenerLatido();
+    this.actividad(); if (this.op.inactividadMs !== 0) this.armarInactividad();
     this.timer = setInterval(() => {
       this.guardar();
       if (Date.now() - this.ultimoRespaldoT > RESPALDO_AUTO) void this.respaldar('Automático mientras editabas');
     }, this.op.latidoMs ?? 60e3);
   }
-  private detenerLatido() { if (this.timer) clearInterval(this.timer); this.timer = null; }
+  private detenerLatido() {
+    if (this.timer) clearInterval(this.timer); this.timer = null;
+    if (this.timerInact) clearTimeout(this.timerInact); this.timerInact = null;
+    if (this.estado.sueltaEn !== null) this.set({ sueltaEn: null });
+  }
+  /** Un cambio tuyo reinicia la cuenta de inactividad (los latidos no cuentan) */
+  private actividad() {
+    this.ultimoCambio = Date.now();
+    if (this.timerInact) this.set({ sueltaEn: this.ultimoCambio + (this.op.inactividadMs ?? INACTIVIDAD_ARCHIVO) });
+  }
+  private armarInactividad(ms = this.op.inactividadMs ?? INACTIVIDAD_ARCHIVO) {
+    if (this.timerInact) clearTimeout(this.timerInact);
+    this.timerInact = setTimeout(() => void this.alInactividad(), ms);
+    this.set({ sueltaEn: Date.now() + ms });
+  }
+  /** La persona cerró la pantalla de «soltado por inactividad» */
+  cerrarAvisoInactividad() { if (this.estado.soltadoPorInactividad !== null) this.set({ soltadoPorInactividad: null }); }
+  private async alInactividad() {
+    this.timerInact = null;
+    if (this.estado.modo !== 'edicion' || this.copiaLocal) return;
+    const limite = this.op.inactividadMs ?? INACTIVIDAD_ARCHIVO, falta = limite - (Date.now() - this.ultimoCambio);
+    if (falta > 0) { this.armarInactividad(falta); return; }   // hubo un cambio mientras esperaba
+    if (!(await this.soltar())) return;
+    this.set({ soltadoPorInactividad: Math.max(1, Math.round(limite / 60e3)) });
+  }
   /** Libera recursos (timers); no escribe */
   destruir() { this.detenerLatido(); this.oyentes.clear(); }
 
@@ -384,6 +419,7 @@ export class Sesion {
     if (modo !== 'edicion' || !doc) return;
     const cambiado = fn(doc);
     if (cambiado === doc) return;
+    this.actividad();
     // Una actividad que cambia de negocio deja el hito que ya no le corresponde
     const { doc: nuevo, quitados } = quitarHitosAjenos(doc, cambiado);
     this.set({ doc: nuevo });
@@ -443,6 +479,7 @@ export class Sesion {
     if (modo !== 'edicion' || !doc) { this.ui.avisar(tr('Toma el archivo para deshacer cambios')); return; }
     const r = f(this.historial, doc);
     if (!r) { this.ui.avisar(vacio); return; }
+    this.actividad();
     this.historial = r.h; this.set({ doc: r.doc });
     this.guardar(true);
     this.ui.avisar(`${ok}: ${r.d}`);

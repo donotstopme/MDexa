@@ -25,6 +25,7 @@ export const MANUAL_PLANTILLA_EN = `<div class="manual">
     <li><b>Take to edit</b>: writes your name into the file. While you hold it, nobody else can edit it; the others will see “<i>Your name</i> is editing”.</li>
     <li>While you edit, <b>every change is saved to the file immediately</b>. There is no Save button to press.</li>
     <li><b>Release file</b>: free it when you finish so someone else can take it.</li>
+    <li>After <b>5 minutes without changes from you</b>, the file is <b>released automatically</b> and a notice appears; take it again to keep editing. The heartbeats that keep the lock alive do not count as activity.</li>
     <li>If someone closes the browser without releasing, after <b>5 minutes</b> without activity the others can <b>Take anyway</b>.</li>
     <li>If you reload the page while you were editing, you will see “The file is still taken in your name” with the options <b>Keep editing</b> or <b>Release file</b>.</li>
   </ul>
